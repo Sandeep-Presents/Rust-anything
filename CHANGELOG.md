@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `enable` on a crate that was never recorded names the crate in its hint, ``run `rust-anything
+  record rust/calc-rs` first``, as `gate`'s fix line does. `--json` still reports `not_recorded`
+  (#2234).
 - `cases --stats` says "1 case" for a function or class with one recorded case, as `cases` does,
   not "1 cases" (#2232).
 - TS/JS: a function that reads `process.argv` or `process.execPath` stays in TS/JS, and `analyze`
