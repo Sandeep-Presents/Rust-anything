@@ -257,7 +257,7 @@ static field, the clock or the default locale keeps that reason, and a project c
 | `LinkedHashSet<String>` | `Vec<String>` | in the set's order; repeated elements are a mismatch |
 | `List<out CharSequence>` | `Vec<String>` | in a parameter; refused in a result |
 | `List<in String>` | refused | uses a projection |
-| `UInt`, `ULong` | refused | uses the class |
+| `UInt`, `ULong` | refused | an unsigned type the Java wire cannot carry |
 | `ByteArray`, `ShortArray`, `FloatArray` | refused | which the Java wire cannot carry yet |
 | `Char`, `CharArray` | refused | UTF-16 code unit |
 | `Any` | refused | values of any type |

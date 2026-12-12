@@ -469,6 +469,11 @@ fn kotlin_to_ts_inner(t: &str, in_param: bool) -> Result<String, String> {
                 "uses `{head}`, which the Java wire cannot carry yet"
             ));
         }
+        "UInt" | "ULong" | "UShort" | "UByte" => {
+            return Err(format!(
+                "uses `{head}`, an unsigned type the Java wire cannot carry"
+            ));
+        }
         "Char" => return Err("uses `Char`, a UTF-16 code unit".into()),
         "CharArray" => return Err("uses `CharArray`, UTF-16 code units".into()),
         "Any" | "Any?" => return Err("takes or returns `Any`: values of any type".into()),
@@ -2264,6 +2269,12 @@ fun stamp(n: Long): Long = System.nanoTime() + n
         let reason = kotlin_to_ts("CharArray").unwrap_err();
         assert!(reason.contains("UTF-16"), "CharArray: {reason}");
         assert!(!reason.contains("uses the class"), "CharArray: {reason}");
+        // Unsigned primitives are refused for the Java wire, not as user classes.
+        for kotlin in ["UInt", "ULong", "UShort", "UByte"] {
+            let reason = kotlin_to_ts(kotlin).unwrap_err();
+            assert!(reason.contains("unsigned type"), "{kotlin}: {reason}");
+            assert!(!reason.contains("uses the class"), "{kotlin}: {reason}");
+        }
     }
 
     #[test]
