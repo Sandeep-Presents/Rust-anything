@@ -81,10 +81,12 @@ pub fn guard_as(
                 crate::app::cli_path(crate_dir)
             );
         }
+        let shown = crate::app::cli_path(crate_dir);
+        let logged = crate::shadow::relative(&manifest.root, crate_dir);
         notes.extend(pre.problems.iter().map(|p| {
             format!(
                 "FORCED past a failing check: {}",
-                p.lines().next().unwrap_or(p)
+                p.lines().next().unwrap_or(p).replace(&shown, &logged)
             )
         }));
     }
