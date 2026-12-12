@@ -293,3 +293,70 @@ fn agent_settings_with_comments_are_read_and_a_broken_file_is_named() {
         "{opencode}"
     );
 }
+
+/// `mcpServers` that is there but not an object is named, with a fix that makes it one first:
+/// `setup` refuses to add the server to anything else. A file without the key is still `missing`.
+#[test]
+fn agent_settings_with_mcp_servers_not_an_object_are_named() {
+    let home = std::env::temp_dir().join(format!(
+        "rust-anything-doctor-mcpservers-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(home.join(".gemini")).unwrap();
+    std::fs::create_dir_all(home.join(".cursor")).unwrap();
+    let gemini_config = home.join(".gemini/settings.json");
+    std::fs::write(&gemini_config, "{\"mcpServers\": []}").unwrap();
+    std::fs::write(home.join(".cursor/mcp.json"), "{}").unwrap();
+    let out = common::cli()
+        .args(["doctor", "--json"])
+        .env("HOME", &home)
+        .env("USERPROFILE", &home)
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&home).unwrap();
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let row = |name: &str| {
+        report["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == name)
+            .unwrap_or_else(|| panic!("no {name} row: {report:#}"))
+            .clone()
+    };
+    let gemini = row("Gemini CLI mcp");
+    assert_eq!(gemini["status"], "unknown", "{gemini}");
+    assert_eq!(
+        gemini["detail"],
+        format!(
+            "`mcpServers` in {} is not an object",
+            gemini_config.display()
+        ),
+        "{gemini}"
+    );
+    let fix = gemini["fix"].as_str().unwrap();
+    assert!(
+        fix.starts_with(&format!(
+            "make `mcpServers` in {} an object (`{{}}`), then run `",
+            gemini_config.display()
+        )) && fix.ends_with(" setup --agent gemini`"),
+        "{gemini}"
+    );
+    let cursor = row("Cursor mcp");
+    assert_eq!(cursor["status"], "missing", "{cursor}");
+    assert!(
+        cursor["detail"]
+            .as_str()
+            .unwrap()
+            .starts_with("no `rust-anything` server in "),
+        "{cursor}"
+    );
+    assert!(
+        cursor["fix"]
+            .as_str()
+            .unwrap()
+            .ends_with(" setup --agent cursor"),
+        "{cursor}"
+    );
+}
