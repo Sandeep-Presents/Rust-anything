@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `doctor` says when `mcpServers` in a Claude Code, Cursor or Gemini CLI settings file is there but
+  is not an object (`[]`, a string, `null`): the row is `unknown` and its fix makes `mcpServers` an
+  object (`{}`) before `setup --agent ...`. Before, the row said there was no `rust-anything`
+  server and suggested `setup`, which refuses such a file (#2263).
 - `diff --help` and the MCP `diff` tool's `redact` option no longer call redacted output safe to
   paste into an issue: they say the hashes are unsalted, so a short or guessable value can be found
   by trying candidates, as `docs/privacy.md` does (#2237).
