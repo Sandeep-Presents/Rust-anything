@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Docs: the stdout bullet of "What a call is compared on" in how-it-works names every call `record`
+  keeps as `stdout`: Ruby `printf`, `putc` and `p`, Kotlin `print`, PHP `vprintf` and C#
+  `Console.Out` were missing. A new `tests/printers_doc.rs` fails when a printer is added to the
+  code and not to the doc (#2259).
 - `doctor` grades an OpenCode server entry with `"enabled": false` as `outdated`, says it is
   disabled and suggests `setup --agent opencode`, as it did for `"disabled": true`. Before, the row
   said `ok` while `setup --dry-run` said it would update the file (#2233).
