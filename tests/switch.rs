@@ -1336,6 +1336,10 @@ fn enable_checks_the_recording_before_it_edits_a_source_file() {
         )),
         "{stderr}"
     );
+    let out = enable_cli(&crate_dir, &["--json"]);
+    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(!out.status.success(), "{stdout}");
+    assert!(stdout.contains(r#""code":"not_recorded""#), "{stdout}");
     assert_eq!(std::fs::read(root.join("fuzzy.py")).unwrap(), original);
     let out = enable_cli(&crate_dir, &["--force"]);
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();

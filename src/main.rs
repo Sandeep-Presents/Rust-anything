@@ -1588,8 +1588,12 @@ fn error_code(e: &anyhow::Error) -> &'static str {
     {
         "not_bridged"
     } else if text.contains("run `rust-anything record` first")
-        // `enable`'s preflight names the crate to record (#2234).
-        || text.contains("no cases.jsonl: nothing was recorded (run `rust-anything record ")
+        // `enable`'s preflight names the crate to record (#2234). It is one line of the
+        // "not switching ... on" error, so a path that holds the same words is not read as it.
+        || (text.starts_with("not switching ")
+            && text.lines().any(|l| {
+                l.starts_with("no cases.jsonl: nothing was recorded (run `rust-anything record ")
+            }))
     {
         "not_recorded"
     } else if text.contains("is older than the crate's sources") {
@@ -4333,6 +4337,17 @@ mod tests {
             )),
             "not_recorded"
         );
+        // A missing folder whose path holds the same words is still a missing folder, also when
+        // a newline in the path puts them at the start of a line.
+        for path in ["/tmp/", "/tmp/x\n"] {
+            assert_eq!(
+                error_code(&anyhow::anyhow!(
+                    "no folder {path}no cases.jsonl: nothing was recorded (run `rust-anything record x` first)"
+                )),
+                "not_found",
+                "{path:?}"
+            );
+        }
     }
 
     #[test]
