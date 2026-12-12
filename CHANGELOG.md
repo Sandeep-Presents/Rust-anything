@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `rules` and every agent prompt read a hand-written `rust/RULES.md` saved with a byte-order mark
+  or as UTF-16 (Notepad, PowerShell 5's `>`), as the other hand-edited files are read. Before, the
+  mark hid the first rule and a UTF-16 file read as no rules (#2258).
 - `doctor` prints a broken Codex `config.toml` as one line in the `Codex mcp` row, the position and
   the message (`TOML parse error at line 3, column 13: unclosed array`), so the table and the `fix:`
   line stay in place. `--json` carries the same line (#2262).
