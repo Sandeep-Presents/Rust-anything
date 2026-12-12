@@ -2571,13 +2571,13 @@ pub fn enable_preflight(crate_dir: &Path, manifest: &Manifest, whole: bool) -> P
                 "the recording shrank: {before} cases at the last passing gate, {} now: run \
                  `rust-anything gate {}` (with --accept-smaller-recording if that is meant)",
                 verified.cases,
-                crate::app::cli_path(crate_dir)
+                crate::shadow::relative(&manifest.root, crate_dir)
             ));
         }
     } else {
         pre.problems.push(format!(
             "no {CASES}: nothing was recorded (run `rust-anything record {}` first)",
-            crate::app::cli_path(crate_dir)
+            crate::shadow::relative(&manifest.root, crate_dir)
         ));
     }
     for check in [
