@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `cases --stats` says "1 case" for a function or class with one recorded case, as `cases` does,
+  not "1 cases" (#2232).
 - TS/JS: a function that reads `process.argv` or `process.execPath` stays in TS/JS, and `analyze`
   lists it as reading shared state, like Python's `sys.argv` and `sys.executable` already did.
   Before, `bridge` scaffolded it and the recording held the record driver's command line or this
