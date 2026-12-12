@@ -616,7 +616,10 @@ pub fn scan_in(source: &str, tree: Option<&tree_sitter::Tree>) -> FileFacts {
                 | "datetime.datetime.utcnow"
                 | "datetime.datetime.today"
                 | "datetime.date.today"
-                | "os.urandom" => add(&mut facts, Risk::ClockAndRandom, node),
+                | "os.urandom"
+                // A new temp file or folder has a random name on each call (#2228).
+                | "tempfile.mkstemp"
+                | "tempfile.mkdtemp" => add(&mut facts, Risk::ClockAndRandom, node),
                 _ if callee.starts_with("random.")
                     || callee.starts_with("secrets.")
                     || callee.starts_with("uuid.uuid") =>
@@ -4834,6 +4837,14 @@ class Reader:
             ),
             (
                 "import time\ndef f():\n    return time.localtime().tm_year\n",
+                Risk::ClockAndRandom,
+            ),
+            (
+                "import tempfile\ndef f():\n    return tempfile.mkdtemp(prefix='job-')\n",
+                Risk::ClockAndRandom,
+            ),
+            (
+                "from tempfile import mkstemp\ndef f():\n    return mkstemp(suffix='.txt')[1]\n",
                 Risk::ClockAndRandom,
             ),
             (
