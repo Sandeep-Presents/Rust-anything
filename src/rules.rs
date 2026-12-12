@@ -114,8 +114,15 @@ fn collapse_whitespace(rule: &str) -> String {
 }
 
 /// The rules in the repository's rules file, in order; none when it does not exist.
+///
+/// The file is written by hand, so it is read as the other hand-edited files are
+/// (`known_failures`, `known_diffs`, `analyze::read_source`): a byte-order mark is not part of the
+/// first rule, and a file a Windows editor saved as UTF-16 still gives its rules instead of none.
 pub fn load(root: &Path) -> Vec<String> {
-    parse(&std::fs::read_to_string(file(root)).unwrap_or_default())
+    let Some((text, _)) = crate::analyze::read_source(&file(root)) else {
+        return Vec::new();
+    };
+    parse(crate::lang::without_bom(&text))
 }
 
 /// Appends each rule that is not in the file yet, creating the file when needed. With no rules
@@ -247,6 +254,44 @@ mod tests {
         );
         assert_eq!(out.skipped, ["keep key order"]);
         assert!(out.added.is_empty());
+    }
+
+    #[test]
+    fn a_rules_file_a_windows_editor_saved_keeps_every_rule() {
+        let dir = crate::app::temp_dir("rules-encoded").unwrap();
+        std::fs::create_dir_all(dir.join("rust")).unwrap();
+        let path = dir.join(FILE);
+        let rules = ["keep the empty array first", "tabs count as one column"];
+        // Notepad saves UTF-8 with a byte-order mark; Windows PowerShell 5's `>` and `Out-File`
+        // save UTF-16 with one. The first line here is a rule and not a heading, as in a file
+        // written by hand or emptied and started again.
+        for text in [
+            format!("- {}\n- {}\n", rules[0], rules[1]),
+            format!("# Port rules\n\n- {}\n- {}\n", rules[0], rules[1]),
+        ] {
+            std::fs::write(&path, format!("\u{feff}{text}").as_bytes()).unwrap();
+            let marked = load(&dir);
+            let wide: Vec<u8> = format!("\u{feff}{text}")
+                .encode_utf16()
+                .flat_map(u16::to_le_bytes)
+                .collect();
+            std::fs::write(&path, wide).unwrap();
+            let utf16 = load(&dir);
+            let asked = section(&dir);
+            assert_eq!(
+                marked, rules,
+                "a byte-order mark is not part of the first rule ({text:?})"
+            );
+            assert_eq!(
+                utf16, rules,
+                "a UTF-16 rules file keeps its rules ({text:?})"
+            );
+            assert!(
+                utf16.iter().all(|r| asked.contains(&format!("- {r}\n"))),
+                "an agent prompt keeps every rule ({text:?}): {asked}"
+            );
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
