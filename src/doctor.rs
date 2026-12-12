@@ -1712,16 +1712,26 @@ fn agents(exe: &Path) -> Vec<Check> {
         let entry = match read_entry(agent, &config) {
             Ok(entry) => entry,
             Err(e) => {
+                let not_object =
+                    e.starts_with("`mcpServers` in ") && e.ends_with("is not an object");
                 checks.push(Check {
                     name: format!("{} mcp", agent.name()),
                     status: Status::Unknown,
                     required: true,
                     detail: e,
-                    fix: Some(format!(
-                        "fix the syntax error in {}, then run `{}`",
-                        config.display(),
-                        setup_fix(agent)
-                    )),
+                    fix: Some(if not_object {
+                        format!(
+                            "make `mcpServers` in {} an object (`{{}}`), then run `{}`",
+                            config.display(),
+                            setup_fix(agent)
+                        )
+                    } else {
+                        format!(
+                            "fix the syntax error in {}, then run `{}`",
+                            config.display(),
+                            setup_fix(agent)
+                        )
+                    }),
                 });
                 checks.extend(skill_check(agent, &home, &setup_fix));
                 continue;
@@ -1872,7 +1882,16 @@ fn read_entry(agent: Agent, path: &Path) -> Result<Option<Entry>, String> {
     }
     let doc =
         setup::parse_jsonc(&text).map_err(|e| format!("can't read {}: {e}", path.display()))?;
-    let Some(server) = doc["mcpServers"].get(NAME) else {
+    let Some(servers) = doc.get("mcpServers") else {
+        return Ok(None);
+    };
+    let Some(servers) = servers.as_object() else {
+        return Err(format!(
+            "`mcpServers` in {} is not an object",
+            path.display()
+        ));
+    };
+    let Some(server) = servers.get(NAME) else {
         return Ok(None);
     };
     Ok(Some(Entry {

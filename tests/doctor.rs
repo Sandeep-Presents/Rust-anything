@@ -293,3 +293,44 @@ fn agent_settings_with_comments_are_read_and_a_broken_file_is_named() {
         "{opencode}"
     );
 }
+
+/// An mcpServers key whose value is not an object is reported clearly instead of looking missing.
+#[test]
+fn agent_settings_with_non_object_mcp_servers_are_named() {
+    let home = std::env::temp_dir().join(format!(
+        "rust-anything-doctor-mcp-shape-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(home.join(".gemini")).unwrap();
+    std::fs::write(home.join(".gemini/settings.json"), "{\"mcpServers\": []}\n").unwrap();
+    let out = common::cli()
+        .args(["doctor", "--json"])
+        .env("HOME", &home)
+        .env("USERPROFILE", &home)
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&home).unwrap();
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let gemini = report["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "Gemini CLI mcp")
+        .unwrap_or_else(|| panic!("no Gemini CLI mcp row: {report:#}"));
+    assert_eq!(gemini["status"], "unknown", "{gemini}");
+    let detail = gemini["detail"].as_str().unwrap();
+    assert!(
+        detail.starts_with("`mcpServers` in ")
+            && detail.ends_with("is not an object")
+            && detail.contains("settings.json"),
+        "{gemini}"
+    );
+    let fix = gemini["fix"].as_str().unwrap();
+    assert!(
+        fix.starts_with("make `mcpServers` in ")
+            && fix.contains(" an object (`{}`), then run `")
+            && fix.contains("setup --agent gemini"),
+        "{gemini}"
+    );
+}
