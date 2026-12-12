@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A forced `enable` logs its failing checks with the crate folder relative to the repository, as
+  the entry's `crate_dir` is, so `rust/audit.jsonl` keeps no absolute path. The error `enable`
+  prints still names the crate as `gate`'s fix line does (#2271).
 - Docs: the stdout bullet of "What a call is compared on" in how-it-works names every call `record`
   keeps as `stdout`: Ruby `printf`, `putc` and `p`, Kotlin `print`, PHP `vprintf` and C#
   `Console.Out` were missing. A new `tests/printers_doc.rs` fails when a printer is added to the
