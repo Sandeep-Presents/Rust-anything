@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `doctor` grades an OpenCode server entry with `"enabled": false` as `outdated`, says it is
+  disabled and suggests `setup --agent opencode`, as it did for `"disabled": true`. Before, the row
+  said `ok` while `setup --dry-run` said it would update the file (#2233).
 - `enable` on a crate that was never recorded names the crate in its hint, ``run `rust-anything
   record rust/calc-rs` first``, as `gate`'s fix line does. `--json` still reports `not_recorded`
   (#2234).
