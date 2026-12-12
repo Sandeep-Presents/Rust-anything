@@ -328,7 +328,8 @@ enum Cmd {
         #[arg(long)]
         allow_large_tolerance: bool,
         /// Print mismatches as shapes only: where they differ, types, lengths and hashes, never
-        /// values or arguments; safe to paste into an issue or hand to another agent.
+        /// values or arguments. The hashes are unsalted, so a short or guessable value can be
+        /// found by trying candidates: read it before you paste it anywhere public.
         #[arg(long)]
         redact: bool,
         /// Compare only the recorded cases of this function or class (repeatable or
