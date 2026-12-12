@@ -2057,6 +2057,9 @@ fn literal_default(node: Node) -> bool {
         "default_expression" => named_children(node)
             .iter()
             .all(|t| t.kind() == "predefined_type"),
+        "member_access_expression" => node
+            .child_by_field_name("expression")
+            .is_some_and(|lhs| lhs.kind() == "predefined_type"),
         "prefix_unary_expression" => {
             let operand = named_children(node);
             operand.len() == 1
@@ -3386,6 +3389,7 @@ mod tests {
                    public static int Twice(int n = Width * 2) => n;\n\
                    public static string Name(string @event, int @params = 0) => @event;\n\
                    public static string Lit(int n = 0, string s = \"a\", bool b = false, double d = -1.5, int m = -3, string? t = null, int z = default, long l = 10L, string v = @\"x\\y\") => s;\n\
+                   public static int Bounds(int max = int.MaxValue, long min = long.MinValue) => max;\n\
                    public static int Typed(int n = default(int)) => n;\n\
                    public static int Hidden(System.Collections.Generic.List<int> xs = default(Inner)) => 1;\n\
                    }\n";
@@ -3414,6 +3418,7 @@ mod tests {
         );
         assert_eq!(blocker("Name"), None);
         assert_eq!(blocker("Lit"), None);
+        assert_eq!(blocker("Bounds"), None);
         assert_eq!(blocker("Typed"), None);
         assert!(
             blocker("Hidden")
