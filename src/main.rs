@@ -1587,7 +1587,10 @@ fn error_code(e: &anyhow::Error) -> &'static str {
         || text.contains(bridge::PASS_THE_CRATE)
     {
         "not_bridged"
-    } else if text.contains("run `rust-anything record` first") {
+    } else if text.contains("run `rust-anything record` first")
+        // `enable`'s preflight names the crate to record (#2234).
+        || text.contains("no cases.jsonl: nothing was recorded (run `rust-anything record ")
+    {
         "not_recorded"
     } else if text.contains("is older than the crate's sources") {
         "stale_build"
@@ -4318,6 +4321,17 @@ mod tests {
                 rust_anything::bridge::PASS_THE_CRATE
             )),
             "not_bridged"
+        );
+    }
+
+    #[test]
+    fn enable_without_a_recording_keeps_the_not_recorded_error_code() {
+        // #2234: the preflight hint names the crate, as `enable` prints it.
+        assert_eq!(
+            error_code(&anyhow::anyhow!(
+                "not switching calc-rs on: `gate` fails these checks, and a unit that does not pass them says nothing about the original:\nno cases.jsonl: nothing was recorded (run `rust-anything record rust/calc-rs` first)\nFix them and run `rust-anything gate rust/calc-rs`; `--force` switches it on anyway and records that it did"
+            )),
+            "not_recorded"
         );
     }
 
