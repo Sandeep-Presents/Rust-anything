@@ -250,12 +250,18 @@ fn agent_settings_with_comments_are_read_and_a_broken_file_is_named() {
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(home.join(".gemini")).unwrap();
     std::fs::create_dir_all(home.join(".config/opencode")).unwrap();
+    std::fs::create_dir_all(home.join(".codex")).unwrap();
     std::fs::write(
         home.join(".gemini/settings.json"),
         "{\n  // my theme\n  \"theme\": \"Dracula\",\n  \"mcpServers\": {\"rust-anything\": {\"command\": \"/old/rust-anything\", \"args\": [\"mcp\"]}},\n}\n",
     )
     .unwrap();
     std::fs::write(home.join(".config/opencode/opencode.json"), "{ \"theme\": ").unwrap();
+    std::fs::write(
+        home.join(".codex/config.toml"),
+        "[mcp_servers.other]\ncommand = \"x\"\nargs = [\"a\",\n",
+    )
+    .unwrap();
     let out = common::cli()
         .args(["doctor", "--json"])
         .env("HOME", &home)
@@ -292,4 +298,121 @@ fn agent_settings_with_comments_are_read_and_a_broken_file_is_named() {
         fix.starts_with("fix the syntax error in ") && fix.contains("setup --agent opencode"),
         "{opencode}"
     );
+    let codex = row("Codex mcp");
+    assert_eq!(codex["status"], "unknown", "{codex}");
+    let detail = codex["detail"].as_str().unwrap();
+    assert!(!detail.contains('\n'), "{codex}");
+    assert!(
+        detail.starts_with("can't read ")
+            && detail.contains("line 3, column 13")
+            && detail.contains("unclosed array"),
+        "{codex}"
+    );
+    let fix = codex["fix"].as_str().unwrap();
+    assert!(
+        fix.starts_with("fix the syntax error in ") && fix.contains("setup --agent codex"),
+        "{codex}"
+    );
+}
+
+/// `mcpServers` that is there but not an object is named, with a fix that makes it one first:
+/// `setup` refuses to add the server to anything else. A file without the key is still `missing`.
+#[test]
+fn agent_settings_with_mcp_servers_not_an_object_are_named() {
+    let home = std::env::temp_dir().join(format!(
+        "rust-anything-doctor-mcpservers-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(home.join(".gemini")).unwrap();
+    std::fs::create_dir_all(home.join(".cursor")).unwrap();
+    let gemini_config = home.join(".gemini/settings.json");
+    std::fs::write(&gemini_config, "{\"mcpServers\": []}").unwrap();
+    std::fs::write(home.join(".cursor/mcp.json"), "{}").unwrap();
+    let out = common::cli()
+        .args(["doctor", "--json"])
+        .env("HOME", &home)
+        .env("USERPROFILE", &home)
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&home).unwrap();
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let row = |name: &str| {
+        report["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == name)
+            .unwrap_or_else(|| panic!("no {name} row: {report:#}"))
+            .clone()
+    };
+    let gemini = row("Gemini CLI mcp");
+    assert_eq!(gemini["status"], "unknown", "{gemini}");
+    assert_eq!(
+        gemini["detail"],
+        format!(
+            "`mcpServers` in {} is not an object",
+            gemini_config.display()
+        ),
+        "{gemini}"
+    );
+    let fix = gemini["fix"].as_str().unwrap();
+    assert!(
+        fix.starts_with(&format!(
+            "make `mcpServers` in {} an object (`{{}}`), then run `",
+            gemini_config.display()
+        )) && fix.ends_with(" setup --agent gemini`"),
+        "{gemini}"
+    );
+    let cursor = row("Cursor mcp");
+    assert_eq!(cursor["status"], "missing", "{cursor}");
+    assert!(
+        cursor["detail"]
+            .as_str()
+            .unwrap()
+            .starts_with("no `rust-anything` server in "),
+        "{cursor}"
+    );
+    assert!(
+        cursor["fix"]
+            .as_str()
+            .unwrap()
+            .ends_with(" setup --agent cursor"),
+        "{cursor}"
+    );
+}
+
+#[test]
+fn a_stale_android_ndk_home_error_names_the_variable() {
+    let dir = std::env::temp_dir().join(format!("rust-anything-doctor-ndk-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let home = dir.join("home");
+    let old_ndk = dir.join("old-ndk");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&old_ndk).unwrap();
+
+    let out = common::cli()
+        .args(["doctor", "--json"])
+        .env("HOME", &home)
+        .env("USERPROFILE", &home)
+        .env("ANDROID_NDK_HOME", &old_ndk)
+        .env_remove("ANDROID_NDK_ROOT")
+        .env_remove("ANDROID_HOME")
+        .env_remove("ANDROID_SDK_ROOT")
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let ndk = report["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "Android NDK")
+        .unwrap();
+    assert_eq!(ndk["status"], "missing", "{ndk}");
+    let detail = ndk["detail"].as_str().unwrap();
+    assert!(detail.starts_with("ANDROID_NDK_HOME"), "{ndk}");
+    assert!(detail.contains("is not a usable Android NDK"), "{ndk}");
+    assert!(detail.contains("unset it"), "{ndk}");
 }

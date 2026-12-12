@@ -395,6 +395,28 @@ fn shadow_out_says_it_is_the_module_file_in_help_and_in_the_tool() {
 }
 
 #[test]
+fn diff_redact_help_and_mcp_warn_hashes_are_unsalted() {
+    let out = common::cli().args(["diff", "--help"]).output().unwrap();
+    let help = String::from_utf8(out.stdout).unwrap();
+    let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+    let tools = tools();
+    let diff = tools.iter().find(|t| t["name"] == "diff").unwrap();
+    let mcp = diff["inputSchema"]["properties"]["redact"]["description"]
+        .as_str()
+        .unwrap();
+    for text in [help.as_str(), mcp] {
+        assert!(
+            !text.to_lowercase().contains("safe to paste"),
+            "redact text should not claim safe to paste: {text}"
+        );
+        assert!(
+            text.to_lowercase().contains("unsalted"),
+            "redact text should say hashes are unsalted: {text}"
+        );
+    }
+}
+
+#[test]
 fn record_help_and_mcp_test_command_name_ruby() {
     // Check record --help mentions Ruby for --from-tests
     let out = common::cli().args(["record", "--help"]).output().unwrap();
@@ -424,6 +446,27 @@ fn record_help_and_mcp_test_command_name_ruby() {
     assert!(
         mcp_description.contains(r#"["bundle", "exec", "rspec"]"#),
         "MCP record test_command description does not give the rspec example: {mcp_description}"
+    );
+}
+
+#[test]
+fn log_help_and_mcp_log_tool_name_go() {
+    // `go` appends a `"command": "go"` entry when it switches a unit on, so both
+    // descriptions of the audit log must name it next to enable and disable.
+    let out = common::cli().args(["log", "--help"]).output().unwrap();
+    let help = String::from_utf8(out.stdout).unwrap();
+    let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        help.contains("each unit `go` switches on"),
+        "`log --help` does not name `go`: {help}"
+    );
+
+    let tools = tools();
+    let log = tools.iter().find(|t| t["name"] == "log").unwrap();
+    let description = log["description"].as_str().unwrap();
+    assert!(
+        description.contains("each unit `go` switches on"),
+        "MCP log tool description does not name `go`: {description}"
     );
 }
 

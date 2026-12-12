@@ -328,7 +328,8 @@ enum Cmd {
         #[arg(long)]
         allow_large_tolerance: bool,
         /// Print mismatches as shapes only: where they differ, types, lengths and hashes, never
-        /// values or arguments; safe to paste into an issue or hand to another agent.
+        /// values or arguments. The hashes are unsalted, so a short or guessable value can be
+        /// found by trying candidates: read it before you paste it anywhere public.
         #[arg(long)]
         redact: bool,
         /// Compare only the recorded cases of this function or class (repeatable or
@@ -779,8 +780,9 @@ enum Cmd {
     },
     #[command(flatten)]
     Docs(explain::Cmd),
-    /// The audit log (rust/audit.jsonl): every enable, disable, app wire and app lift, and each
-    /// gate result, oldest first, with the time, the version and the commit.
+    /// The audit log (rust/audit.jsonl): every enable, disable, app wire and app lift, each unit
+    /// `go` switches on, and each gate result, oldest first, with the time, the version and the
+    /// commit.
     Log {
         /// Repository root, or a crate folder made by `bridge`.
         #[arg(default_value = ".")]

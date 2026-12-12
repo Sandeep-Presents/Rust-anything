@@ -246,7 +246,15 @@ pub fn ndk_root(explicit: Option<&Path>) -> Result<PathBuf> {
     }
     for var in ["ANDROID_NDK_HOME", "ANDROID_NDK_ROOT"] {
         if let Some(path) = std::env::var_os(var) {
-            return valid_ndk(Path::new(&path));
+            let path = Path::new(&path);
+            return match valid_ndk_reason(path) {
+                Ok(()) => Ok(path.to_path_buf()),
+                Err(reason) => bail!(
+                    "{var} is set to {}, which is not a usable Android NDK ({reason}): \
+                     point it at an installed NDK or unset it",
+                    path.display()
+                ),
+            };
         }
     }
     for var in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
@@ -269,20 +277,23 @@ pub fn ndk_root(explicit: Option<&Path>) -> Result<PathBuf> {
 
 /// A usable NDK needs its clang toolchain for this host, not just a `source.properties` file:
 /// an interrupted `sdkmanager` download often leaves an empty newer directory behind.
-fn valid_ndk(path: &Path) -> Result<PathBuf> {
+fn valid_ndk_reason(path: &Path) -> Result<(), String> {
     if path
         .join("toolchains/llvm/prebuilt")
         .join(host_tag())
         .join("bin")
         .is_dir()
     {
-        Ok(path.to_path_buf())
+        Ok(())
     } else {
-        bail!(
-            "{} is not a usable Android NDK (no toolchains/llvm/prebuilt/{}/bin)",
-            path.display(),
-            host_tag()
-        )
+        Err(format!("no toolchains/llvm/prebuilt/{}/bin", host_tag()))
+    }
+}
+
+fn valid_ndk(path: &Path) -> Result<PathBuf> {
+    match valid_ndk_reason(path) {
+        Ok(()) => Ok(path.to_path_buf()),
+        Err(reason) => bail!("{} is not a usable Android NDK ({reason})", path.display()),
     }
 }
 

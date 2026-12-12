@@ -140,7 +140,7 @@ Runs the built port against recorded cases.
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 | `float_tolerance` | number |  | Floats match within this tolerance for this run (the one saved by record otherwise). Above 1e-6 needs allow_large_tolerance. |
 | `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
-| `redact` | boolean |  | Mismatches as shapes only: where they differ, types, lengths and hashes, never values or arguments; safe to paste into an issue or hand to another agent. |
+| `redact` | boolean |  | Mismatches as shapes only: where they differ, types, lengths and hashes, never values or arguments. The hashes are unsalted, so a short or guessable value can be found by trying candidates: read it before you paste it anywhere public. |
 | `fn` | string[] |  | Compare only the recorded cases of these functions or classes; `left_out` counts the rest. Leaves last-diff.json alone. |
 | `group` | string |  | Return the mismatches of one distinct difference, by the id in `groups`. |
 | `show` | integer |  | How many mismatches of `group` to return (default 5). |
@@ -299,7 +299,7 @@ Read-only.
 
 Tool `log` · CLI `rust-anything log`
 
-The audit log of a repository (rust/audit.jsonl, append-only, committed with the port): every enable, disable, app_wire and app_lift, and each gate result, oldest first. Each entry has the UTC time, the command, the unit and crate, what changed (functions switched on or off, `forced: true` when switched on without matching cases, routes wired, units lifted), gate pass or fail with check and case counts, the rust-anything version and the repository's git commit. Read it to see what changed what runs in production, and when; it holds no user names or emails.
+The audit log of a repository (rust/audit.jsonl, append-only, committed with the port): every enable, disable, app_wire and app_lift, each unit `go` switches on, and each gate result, oldest first. Each entry has the UTC time, the command, the unit and crate, what changed (functions switched on or off, `forced: true` when switched on without matching cases, routes wired, units lifted), gate pass or fail with check and case counts, the rust-anything version and the repository's git commit. Read it to see what changed what runs in production, and when; it holds no user names or emails.
 
 Read-only.
 
