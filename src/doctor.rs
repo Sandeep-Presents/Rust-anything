@@ -1712,16 +1712,31 @@ fn agents(exe: &Path) -> Vec<Check> {
         let entry = match read_entry(agent, &config) {
             Ok(entry) => entry,
             Err(e) => {
+                let (detail, fix) = match e {
+                    Unreadable::Syntax(e) => (
+                        e,
+                        format!(
+                            "fix the syntax error in {}, then run `{}`",
+                            config.display(),
+                            setup_fix(agent)
+                        ),
+                    ),
+                    // `setup` refuses to add the server to it, so it has to become one first.
+                    Unreadable::ServersNotObject => (
+                        format!("`mcpServers` in {} is not an object", config.display()),
+                        format!(
+                            "make `mcpServers` in {} an object (`{{}}`), then run `{}`",
+                            config.display(),
+                            setup_fix(agent)
+                        ),
+                    ),
+                };
                 checks.push(Check {
                     name: format!("{} mcp", agent.name()),
                     status: Status::Unknown,
                     required: true,
-                    detail: e,
-                    fix: Some(format!(
-                        "fix the syntax error in {}, then run `{}`",
-                        config.display(),
-                        setup_fix(agent)
-                    )),
+                    detail,
+                    fix: Some(fix),
                 });
                 checks.extend(skill_check(agent, &home, &setup_fix));
                 continue;
@@ -1806,19 +1821,37 @@ fn skill_check(agent: Agent, home: &Path, setup_fix: &dyn Fn(Agent) -> String) -
     })
 }
 
+/// Why an agent's settings file cannot be read as settings.
+#[derive(Debug)]
+enum Unreadable {
+    /// The file cannot be read or does not parse; the message names it.
+    Syntax(String),
+    /// `mcpServers` is there but is not an object, which `setup` cannot add the server to.
+    ServersNotObject,
+}
+
 /// The agent's `rust-anything` entry; `Err` when the settings file cannot be read as settings.
-fn read_entry(agent: Agent, path: &Path) -> Result<Option<Entry>, String> {
+fn read_entry(agent: Agent, path: &Path) -> Result<Option<Entry>, Unreadable> {
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(format!("reading {}: {e}", path.display())),
+        Err(e) => {
+            return Err(Unreadable::Syntax(format!(
+                "reading {}: {e}",
+                path.display()
+            )));
+        }
     };
     if text.trim().is_empty() {
         return Ok(None);
     }
     if agent == Agent::Codex {
         let doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| {
-            format!("can't read {}: {}", path.display(), e.to_string().trim())
+            Unreadable::Syntax(format!(
+                "can't read {}: {}",
+                path.display(),
+                e.to_string().trim()
+            ))
         })?;
         let Some(server) = doc
             .get("mcp_servers")
@@ -1846,8 +1879,8 @@ fn read_entry(agent: Agent, path: &Path) -> Result<Option<Entry>, String> {
         }));
     }
     if agent == Agent::OpenCode {
-        let doc =
-            setup::parse_jsonc(&text).map_err(|e| format!("can't read {}: {e}", path.display()))?;
+        let doc = setup::parse_jsonc(&text)
+            .map_err(|e| Unreadable::Syntax(format!("can't read {}: {e}", path.display())))?;
         // Current OpenCode keeps servers under `mcp.servers`; older files list them in `mcp`.
         let mcp = &doc["mcp"];
         let servers = if mcp.get("servers").is_some() {
@@ -1870,9 +1903,14 @@ fn read_entry(agent: Agent, path: &Path) -> Result<Option<Entry>, String> {
                 || server["enabled"].as_bool() == Some(false),
         }));
     }
-    let doc =
-        setup::parse_jsonc(&text).map_err(|e| format!("can't read {}: {e}", path.display()))?;
-    let Some(server) = doc["mcpServers"].get(NAME) else {
+    let doc = setup::parse_jsonc(&text)
+        .map_err(|e| Unreadable::Syntax(format!("can't read {}: {e}", path.display())))?;
+    let servers = match doc.get("mcpServers") {
+        None => return Ok(None),
+        Some(servers) if !servers.is_object() => return Err(Unreadable::ServersNotObject),
+        Some(servers) => servers,
+    };
+    let Some(server) = servers.get(NAME) else {
         return Ok(None);
     };
     Ok(Some(Entry {
@@ -2664,6 +2702,38 @@ mod tests {
         .unwrap();
         let entry = read_entry(Agent::OpenCode, &config).unwrap();
         assert_eq!(entry_state(entry.as_ref(), exe), Install::Current);
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn mcp_servers_that_is_not_an_object_is_unreadable() {
+        let home = std::env::temp_dir().join(format!(
+            "rust-anything-doctor-mcpservers-unit-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        let config = home.join("settings.json");
+        for servers in ["[]", "\"rust-anything\"", "null"] {
+            std::fs::write(&config, format!("{{\"mcpServers\": {servers}}}")).unwrap();
+            for agent in [Agent::Claude, Agent::Cursor, Agent::Gemini] {
+                assert!(
+                    matches!(
+                        read_entry(agent, &config),
+                        Err(Unreadable::ServersNotObject)
+                    ),
+                    "{servers}"
+                );
+            }
+        }
+        // No `mcpServers` at all, or no entry in it: nothing installed yet.
+        for text in ["{}", r#"{"theme": "Dracula"}"#, r#"{"mcpServers": {}}"#] {
+            std::fs::write(&config, text).unwrap();
+            assert!(
+                matches!(read_entry(Agent::Gemini, &config), Ok(None)),
+                "{text}"
+            );
+        }
         std::fs::remove_dir_all(&home).unwrap();
     }
 
