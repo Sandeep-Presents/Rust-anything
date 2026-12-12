@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `log --help` and the MCP `log` tool name the entry `go` writes when it switches a unit on: the
+  list of what the audit log holds now includes "each unit `go` switches on" (#2260).
 - PowerShell: a function that reads `$PSScriptRoot` or `$PSCommandPath` stays in PowerShell, and
   `analyze` lists it as reading shared state, like `$PSHOME` already did. Both hold where the
   module sits on this machine, so the recording held a path no other checkout has. They match as
