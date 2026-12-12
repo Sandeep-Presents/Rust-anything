@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `diff --help` and the MCP `diff` tool's `redact` option no longer call redacted output safe to
+  paste into an issue: they say the hashes are unsalted, so a short or guessable value can be found
+  by trying candidates, as `docs/privacy.md` does (#2237).
 - A forced `enable` logs its failing checks with the crate folder relative to the repository, as
   the entry's `crate_dir` is, so `rust/audit.jsonl` keeps no absolute path. The error `enable`
   prints still names the crate as `gate`'s fix line does (#2271).

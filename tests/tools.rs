@@ -404,7 +404,7 @@ fn diff_redact_help_and_mcp_warn_hashes_are_unsalted() {
     let mcp = diff["inputSchema"]["properties"]["redact"]["description"]
         .as_str()
         .unwrap();
-    for text in [&help, &mcp] {
+    for text in [help.as_str(), mcp] {
         assert!(
             !text.to_lowercase().contains("safe to paste"),
             "redact text should not claim safe to paste: {text}"
