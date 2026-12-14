@@ -355,16 +355,33 @@ pub fn probe_bind(addr: SocketAddr) -> std::io::Result<(TcpListener, u16)> {
 /// (on dual-stack hosts a port free on `127.0.0.1` can still be bound on `[::1]`, which
 /// `listening()` treats as in use).
 pub fn free_port() -> Result<u16> {
-    for _ in 0..16 {
+    let handed = handed_out();
+    for _ in 0..64 {
         // Held through the IPv6 check, so that no other port-0 bind is given it meanwhile.
         let (_v4, port) = probe_bind(SocketAddr::from(([127, 0, 0, 1], 0)))?;
         match probe_bind(SocketAddr::from((Ipv6Addr::LOCALHOST, port))) {
-            Ok(_) => return Ok(port),
+            Ok(_) => {}
             Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => continue,
-            Err(_) => return Ok(port),
+            Err(_) => {}
+        }
+        // The socket is let go before the server binds the same port, and the kernel hands a
+        // just-released port straight back: without this a parallel run gets the same number
+        // twice and `start_ephemeral`'s retry keeps drawing it, so all five attempts lose the
+        // race the same way.
+        let mut seen = handed.lock().unwrap_or_else(|e| e.into_inner());
+        if seen.insert(port) {
+            return Ok(port);
         }
     }
     bail!("could not find a free loopback port")
+}
+
+/// The ports this process has handed out from [`free_port`], so the next call does not offer one
+/// of them again. Bounded by the ports a single process picks, not by wall-clock time.
+fn handed_out() -> &'static std::sync::Mutex<std::collections::HashSet<u16>> {
+    static HANDED: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<u16>>> =
+        std::sync::OnceLock::new();
+    HANDED.get_or_init(|| std::sync::Mutex::new(std::collections::HashSet::new()))
 }
 
 /// The loopback addresses a server may listen on. A server that binds to `localhost` can get only
@@ -4718,5 +4735,30 @@ binary = true
         for kept in [r#""abc"#, r#""a"b"#, r#""a\"#] {
             assert_eq!(unquote_form_value(kept), kept);
         }
+    }
+
+    /// A test binary runs its tests on several threads at once. Each of them binds port 0 and
+    /// lets the socket go before the server binds that same port, so the kernel can hand the
+    /// number out again — two servers then race for it, and `start_ephemeral`'s five attempts
+    /// keep drawing the one port that just lost. `free_port` has to remember what it gave.
+    #[test]
+    fn free_port_gives_a_parallel_run_no_port_twice() {
+        let threads: Vec<_> = (0..32)
+            .map(|_| {
+                std::thread::spawn(|| (0..64).map(|_| free_port().unwrap()).collect::<Vec<u16>>())
+            })
+            .collect();
+        let mut all: Vec<u16> = threads
+            .into_iter()
+            .flat_map(|t| t.join().unwrap())
+            .collect();
+        let total = all.len();
+        all.sort_unstable();
+        all.dedup();
+        assert_eq!(
+            all.len(),
+            total,
+            "a port was handed out twice in one process"
+        );
     }
 }
