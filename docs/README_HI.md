@@ -28,6 +28,28 @@
 
 <p align="center"><a href="translations.md">🌐 अन्य भाषाएँ</a></p>
 
+**[केस स्टडी · Three-rs](examples/three-rs/README.md)** · [Thomas O’Neill](https://github.com/oneilltomhq) · [three-rs](https://github.com/oneilltomhq/three-rs)
+
+<p align="center">
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="webgpu_ocean"></a>
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="webgpu_tsl_vfx_tornado"></a>
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="webgpu_compute_particles_snow"></a>
+</p>
+
+जानबूझकर बदली गई कॉपी में 504 नए इनपुट से 63 अंतर मिले। मूल Rust कोड के नतीजे सभी 4,812 कॉल में JavaScript से मिले।
+
+[GET /posts · HTTP 200](https://rustanything.ai/verify#replay) · [परियोजना की गतिविधि](assets/activity.svg) · [CSV](assets/activity.csv)
+
+<details>
+<summary>जाँच उपकरण आज़माएँ · Node.js 22.6+, Cargo, rustfmt, Clippy</summary>
+
+```sh
+rust-anything selftest --lang ts --only hard-coded-table --only good-port
+```
+
+</details>
+
+
 <p align="center">किसी कोडबेस को Rust में ले जा रहे हैं? मैं Rust माइग्रेशन के लिए कंसल्टिंग देता हूँ: <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
 
 <p align="center"><sub>इस अनुवाद का रखरखाव समुदाय करता है, इसलिए यह <a href="../README.md">अंग्रेज़ी README</a> से पीछे हो सकता है।</sub></p>

@@ -28,6 +28,28 @@
 
 <p align="center"><a href="translations.md">🌐 다른 언어</a></p>
 
+**[검증 사례 · Three-rs](examples/three-rs/README.md)** · [Thomas O’Neill](https://github.com/oneilltomhq) · [three-rs](https://github.com/oneilltomhq/three-rs)
+
+<p align="center">
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="webgpu_ocean"></a>
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="webgpu_tsl_vfx_tornado"></a>
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="webgpu_compute_particles_snow"></a>
+</p>
+
+의도적으로 수정한 사본에 입력 504개를 추가하자 차이가 63건 발견됐습니다. 원래 Rust 코드는 4,812번의 호출 모두 JavaScript와 결과가 같았습니다.
+
+[GET /posts · HTTP 200](https://rustanything.ai/verify#replay) · [프로젝트 활동](assets/activity.svg) · [CSV](assets/activity.csv)
+
+<details>
+<summary>검증 도구 테스트 · Node.js 22.6+, Cargo, rustfmt, Clippy</summary>
+
+```sh
+rust-anything selftest --lang ts --only hard-coded-table --only good-port
+```
+
+</details>
+
+
 <p align="center">코드베이스를 Rust로 옮기시나요? Rust 마이그레이션 컨설팅을 제공합니다: <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
 
 <p align="center"><sub>이 번역은 커뮤니티에서 관리하며 <a href="../README.md">영어 README</a>보다 늦게 반영될 수 있습니다.</sub></p>

@@ -17,7 +17,34 @@
 <a href="https://rustanything.ai/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Frustanything.ai%2Fbadge-downloads.json&style=flat" alt="Total downloads, crates.io and npm"></a>
 </p>
 
-Your coding agent writes Rust. Rust Anything records how the original behaves, replays the same inputs against the port and shows you where the two differ. It runs locally, with no account or telemetry.
+Rust Anything records what a program does, replays the same inputs against Rust and shows you where the two differ. Run it locally with or without a coding agent. No account or telemetry.
+
+[Install](#install) · [Try it](#try-it) · [Three-rs](#three-rs) · [Results](#results) · [Languages](#languages) · [Commands](#commands) · [Privacy](#security-and-privacy) · [Activity](#project-activity) · [Translations](docs/translations.md)
+
+## Three-rs
+
+**A broken animation curve passed 4,308 checks.** We used [Thomas O’Neill](https://github.com/oneilltomhq)’s [three-rs](https://github.com/oneilltomhq/three-rs), a Rust port of [Three.js](https://github.com/mrdoob/three.js), to test whether our recordings would catch a bad rewrite.
+
+<p align="center">
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="Sunset over the ocean"></a>
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="Glowing particle tornado"></a>
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="Snow falling around a pine tree"></a>
+</p>
+
+*Frames from the Three-rs gallery. Select one to see the Rust code. The renderer has [separate visual tests](docs/examples/three-rs/README.md#what-about-the-renderer).*
+
+We planted a shortcut in a copy of the Rust code. When the two Bézier handles coincided inside a segment, it returned the input time. Only 33 of the first 449 curve calls sampled a time between the endpoints. None triggered the shortcut.
+
+We added 504 inputs. Here’s one curve sample at time `0.015625` with handles `[0, 1, 0, 1]`.
+
+```diff
+- Three.js          0.5781250002259539
++ Rust shortcut     0.015625
+```
+
+The shortcut now failed **63 times**. The unchanged Rust implementation matched **4,812 of 4,812** calls across 15 functions. Eight exports were outside the adapter.
+
+[Read the case study](docs/examples/three-rs/README.md) · [Inspect three replay reports](docs/examples/three-rs/README.md#what-rust-anything-checked) · [See our contribution to Thomas’s project](https://github.com/oneilltomhq/three-rs/pull/367)
 
 **What a pass means.** `diff` compares the port with the recording under the selected rules. A passing `gate` means the port cleared the configured checks for behavior, build quality and tests. Where supported, `gate` also tries new inputs. Check the report for [accepted differences, known failures and skipped inputs](docs/how-it-works.md#what-loosens-a-verdict). Untested inputs can still behave differently.
 
@@ -36,6 +63,18 @@ rust-anything analyze .
 [npm, Homebrew, Scoop, Debian and Nix](docs/install.md) · [Connect your coding agent](docs/install.md#agents) · [Documentation](https://rustanything.ai/) · [Agent reference](https://rustanything.ai/llms.txt)
 
 ## Try it
+
+### Can a port get away with memorizing the answers?
+
+With Node.js 22.6+, Rust, Cargo, rustfmt and Clippy, run this built-in experiment. It creates a temporary project.
+
+```sh
+rust-anything selftest --lang ts --only hard-coded-table --only good-port
+```
+
+In our v6.1.0 run, the first port copied **35 recorded values** into its source. The gate caught it. The correct port passed. [Inspect the test](tests/selftest.rs).
+
+### Catch a mistake in your own port
 
 A TypeScript function checks whether a string contains `@`. The first Rust port uses `starts_with`. It compiles and correctly rejects `"plain"`, but misses `"a@b"`.
 
@@ -62,11 +101,19 @@ Gate passed.
 
 [Run the example from scratch](docs/examples/first-port.md) without an agent. The excerpts above show the two recorded calls and the 100 additional comparisons from one gate run.
 
-**Would these tests catch a different bug?** Run `rust-anything next rust/check-rs` for the next step and `rust-anything confidence rust/check-rs` for current evidence. [Find input gaps and test deliberate changes](docs/verification-confidence.md) or see [the Three-rs experiment](docs/examples/three-rs/README.md), where the recording caught a wrong curve shortcut on 63 calls.
+[Check what the recording missed](docs/verification-confidence.md) with `rust-anything coverage rust/check-rs`. Run `rust-anything confidence rust/check-rs` to review the evidence.
 
 For your own project, `rust-anything setup` connects your agent. If you benchmark with `node bench.mjs`, for example, `rust-anything go -- node bench.mjs` profiles that workload and prepares a porting task. Add `--agent codex` before `--` to [run the full workflow](docs/how-it-works.md#the-loop), which can switch callers to Rust on supported projects.
 
-[Why](#why) · [Results](#results) · [How it works](#how-it-works) · [Migration checklist](#migration-checklist) · [How Shopify did it](#how-shopify-did-it) · [Languages](#languages) · [Commands](#commands) · [Security and privacy](#security-and-privacy) · [Consulting](#consulting) · [Sponsors](#sponsors) · [License](#license) · [Community](#community)
+## Where should I start?
+
+| Your question | First step |
+| --- | --- |
+| Which module should I move first? | [Read the migration plan](docs/how-it-works.md#reading-a-recommendation) from `rust-anything analyze .`. |
+| Can I start before writing Rust? | [Capture local HTTP traffic](#whole-apps). Save full requests and responses only with synthetic data. |
+| Both servers returned 200. Did the response change? | [See a changed title fail replay](https://rustanything.ai/verify#replay), then [run the same check](demo/real-world/json-server-rs/README.md#check-the-verifier). |
+| How much still runs on the original? | [Compare matches with fallbacks](#results) before removing it. |
+| Will Rust speed up a tight loop? | [Measure the cost of crossing the language boundary](docs/examples/three-rs/README.md#at-what-size-did-batching-pay-off). |
 
 > [!IMPORTANT]
 > **No crypto token.** This project has no coin or token, and never will. Any token using its name or mine (for example on pump.fun) is not mine: I did not create it, I don't endorse it, and I take no money from it. Don't buy it.
@@ -110,7 +157,7 @@ recorded responses. The standalone build was verified separately.
 | [ffmpeg libavutil](docs/real-world.md#ffmpeg) | 225,980 / 226,447 | The remaining 467 calls had undefined C behavior. The driver skipped them and included them in its pass count. |
 | [Fuse.js](docs/real-world.md#fusejs) | 3,414 / 3,414 | Fuzzy search over 50,000 strings was **32×** faster on all cores and 5.3× on one. |
 | [vercel/ms](docs/real-world.md#vercelms) | 975 / 975 | Parsing a batch of 100,000 strings was **18×** faster on all cores, 3.4× including the initial transfer. |
-| [Three-rs math](docs/examples/three-rs/README.md) | 4,812 / 4,812 | JS won all 15 per-call comparisons. A separate packed Rust prototype reached **1.34×** JS throughput on 600 curves on one Apple M4. Eight exports stayed outside the adapter. |
+| [Three-rs math](#three-rs) | 4,812 / 4,812 | On one Apple M4, the custom Rust binding beat JS in 0/15 timing pairs at one curve per call, 2/15 at 20 and 14/15 at 50. [All 150 pairs](website/content/three-rs-sweeps.json) |
 | [Maskito](docs/real-world.md#maskito) | 16,256 / 16,256 | Another 964 held-out inputs matched. A number mask was **7.6×** faster per call. A phone pattern (0.52×) and `parseDate` (0.72×) were slower than JavaScript. |
 
 Use `bench` to measure the cost of crossing the language boundary. For small functions, batching calls can matter more than the speed of one call. [Full runs, commands and limitations](docs/real-world.md)
@@ -301,6 +348,14 @@ Licensed under [MIT](./LICENSE-MIT). © [Erkam Yaman](https://github.com/erkamya
 Unless you explicitly state otherwise, any contribution you intentionally submit for inclusion in rust-anything is licensed under MIT, without any additional terms or conditions.
 
 ## Community
+
+### Project activity
+
+![Sampled GitHub stars and daily npm package downloads](docs/assets/activity.svg)
+
+Each dot marks the date of every thousandth GitHub star still present when sampled. The chart labels show the highest plotted values. The bars count daily downloads of the main npm package. CI and repeat installs count too. [Dated data](docs/assets/activity.csv) · [Refresh with Python and the GitHub CLI](scripts/readme-activity.py) using `python3 scripts/readme-activity.py --refresh`.
+
+### Get involved
 
 Questions and ideas on [Discord](https://discord.gg/FXhUEA8eBR). Bugs and requests in [issues](https://github.com/erkamyaman/rust-anything/issues).
 

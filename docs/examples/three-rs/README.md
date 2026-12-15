@@ -1,5 +1,59 @@
 # Three-rs on Apple M4
 
+[Thomas O’Neill](https://github.com/oneilltomhq) created [three-rs](https://github.com/oneilltomhq/three-rs), a Rust port of [Three.js](https://github.com/mrdoob/three.js). We built on his renderer, examples and image tests. [Our upstream contribution](https://github.com/oneilltomhq/three-rs/pull/367) includes the Metal work, additional scenes and optional Rust Anything checks. The [independent checkout](https://github.com/erkamyaman/three-rs) has its own dependency history.
+
+## A wrong curve that passed every recorded call
+
+Two animation curves can start and end at the same positions and take different paths in between. To check our recording, we deliberately returned the input time for coincident handles inside a segment. The first 4,308 calls all matched. Just 33 of the 449 curve inputs were inside the segment, and none triggered that branch.
+
+We added 63 interior times for each of eight shapes. At time `0.015625` with handles `[0, 1, 0, 1]`, Three.js returned `0.5781250002259539`. The shortcut returned `0.015625`.
+
+| Implementation | Mismatches in the expanded 4,812 calls |
+| --- | ---: |
+| Always interpolate linearly | 542 |
+| Swap time and value coordinates | 466 |
+| Linearize coincident handles | 63 |
+| Original Rust implementation | 0 |
+
+These are deliberate changes in disposable builds. [Inspect the experiment](https://github.com/erkamyaman/three-rs-upstream/blob/288b223/docs/verification.md#a-green-result-that-missed-a-bug) and [check your own input coverage](../../verification-confidence.md#find-a-gap-in-recorded-inputs). The extra cases still left a gap in the upper quarter of the first control point’s x coordinate.
+
+## What Rust Anything checked
+
+On 15 December 2026 we replayed three recordings against [the standalone wgpu 31 checkout](https://github.com/erkamyaman/three-rs/tree/c66660ca21546b09274d4a63e6b9351b8206b761) derived from [Thomas O’Neill’s three-rs](https://github.com/oneilltomhq/three-rs). We used Rust Anything 6.1.0, Rust 1.100.0, Node 24.15.0 and Three.js [5f610f5](https://github.com/mrdoob/three.js/tree/5f610f516730eb11e0166d9fc21dfc34538dcdeb) on macOS arm64.
+
+| Adapter | Matched calls | Recording | Replay |
+| --- | ---: | --- | --- |
+| Math and Bézier interpolation, 15 functions | 4,812 / 4,812 | [JS](evidence/math-original.json) | [Rust](evidence/math-rust.json) |
+| State, geometry, textures and other native probes, 16 functions | 6,383 / 6,383 | [JS](evidence/native-original.json) | [Rust](evidence/native-rust.json) |
+| Shadow cascade splits, rounded to nine decimal places | 181 / 181 | [JS](evidence/shadows-original.json) | [Rust](evidence/shadows-rust.json) |
+
+Each pair has the same recording digest. These totals include generated and repeated inputs. The adapters called selected functions in the full crate. Only four isolated math modules ran through the [additional gate checks](evidence/math-gate-summary.json), including 383 fresh and 592 perturbed inputs.
+
+To repeat this run, use a fresh checkout of the linked standalone revision. Set `THREE_JS_DIR` to the pinned Three.js Git checkout and put Rust Anything 6.1.0, Cargo, rustfmt, Clippy and Node on your path. Run from the standalone root.
+
+```sh
+sh tools/verify/run.sh
+sh tools/verify/native/run.sh
+bash tools/verify/cascades.sh
+```
+
+Each command prints its evidence directory. Compare `sha256` between the two reports from that run and check `passed`, `matched` and `missing`. A different generator or runtime can produce a different recording. The timing experiments below used an earlier revision.
+
+## What about the renderer?
+
+We used Rust Anything for recorded calls. Thomas’s image tests use Three.js’s pixel comparator. A single matching frame can miss animation drift. In the fire scene, the first frame matched, but 1,384 of 100,000 pixels differed at step 119 with fixed 34 ms steps.
+
+The [contribution at 288b223](https://github.com/erkamyaman/three-rs-upstream/tree/288b223) has Rust examples for all 215 eligible WebGPU pages from the pinned revision. Another 16 pages require different checks. Of the 215, **155** have default image checks, **56** are opt-in and **4** have no image test. This inventory leaves APIs, user interactions and other platforms to verify.
+
+| Default image suite on the wgpu 30 contribution | Matched |
+| --- | ---: |
+| Chrome 159 with SwiftShader | 155 / 155 |
+| Apple M4 with Metal | 152 / 155 |
+
+The same three scenes missed the reference JPEGs in the original JavaScript on that Mac. Comparing Rust directly with JavaScript found zero pixels above Three’s threshold for those scenes. Smaller differences remain. [Inspect the comparison](https://github.com/erkamyaman/three-rs-upstream/blob/288b223/docs/metal.md) · [Review the page inventory](https://github.com/erkamyaman/three-rs-upstream/blob/288b223/docs/parity.md#pages)
+
+## What changed performance?
+
 **A single call per curve lost time at the Node boundary.** On the same 600 curves, sending one packed array to Rust delivered 1.34× the throughput of JavaScript. This was a prototype using the isolated math modules. The renderer measurements below cover Rust alone.
 
 Measured 13 December 2026 on Apple M4, 16 GiB, macOS 27.3 arm64, Rust 1.100.0 and Node 24.22.3. [Three-rs at `6b2b965`](https://github.com/erkamyaman/three-rs/tree/6b2b96501e5bd5c6db78f831cb86102bdad4530c) and [Three.js at `5f610f5`](https://github.com/mrdoob/three.js/tree/5f610f516730eb11e0166d9fc21dfc34538dcdeb) supplied the implementations. Rust Anything was built from the 5.3.1 development tree. The tables give the median of five trial means on a shared machine. Ranges show the smallest and largest trial means. Lower is faster. See [all five runs](trials.csv).

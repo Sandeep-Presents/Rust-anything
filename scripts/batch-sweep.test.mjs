@@ -167,3 +167,34 @@ test('the published Three-rs table can be recomputed from all 150 paired trials'
   assert.equal(wins(50), 14)
   assert.equal(wins(600), 15)
 })
+
+test('Three-rs case study pairs the original and Rust reports for each adapter', async () => {
+  const {readFile} = await import('node:fs/promises')
+  const load = async name => JSON.parse(await readFile(
+    new URL(`../docs/examples/three-rs/evidence/${name}.json`, import.meta.url), 'utf8'))
+  const guide = await readFile(new URL('../docs/examples/three-rs/README.md', import.meta.url), 'utf8')
+  for (const name of ['math', 'native', 'shadows']) {
+    const original = await load(name + '-original')
+    const replay = await load(name + '-rust')
+    assert.equal(original.side, 'original')
+    assert.equal(replay.side, 'rust')
+    assert.match(original.sha256, /^[0-9a-f]{64}$/)
+    assert.equal(replay.sha256, original.sha256)
+    assert.deepEqual(replay.functions, original.functions)
+    assert.ok(original.cases > 0 && original.functions.length > 0)
+    for (const report of [original, replay]) {
+      assert.equal(report.passed, true)
+      assert.deepEqual(report.missing, [])
+    }
+    assert.equal(replay.matched, original.cases)
+    assert.equal(replay.cases, original.cases)
+    const count = original.cases.toLocaleString('en-US')
+    const row = guide.split('\n').find(line => line.includes(`(evidence/${name}-original.json)`))
+    assert.ok(row?.includes(`| ${count} / ${count} |`) && row.includes(`(evidence/${name}-rust.json)`))
+  }
+  const gate = await load('math-gate-summary')
+  assert.equal(gate.passed, true)
+  assert.equal(gate.behavior.matched, (await load('math-rust')).matched)
+  assert.equal(gate.held_out.failed, 0)
+  assert.ok(guide.includes(`${gate.held_out.fresh} fresh and ${gate.held_out.perturbed} perturbed`))
+})

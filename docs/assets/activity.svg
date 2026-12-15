@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 210" font-family="sans-serif" fill="#f6ede4">
+<title>GitHub stargazer milestones and daily npm downloads</title>
+<rect width="840" height="210" rx="12" fill="#19191d"/>
+<text x="32" y="34" font-size="19" font-weight="600">GitHub stars · sampled</text>
+<text x="386" y="34" font-size="16" text-anchor="end">16,000</text>
+<path d="M32 160h354" stroke="#aaa"/>
+<circle cx="38.0" cy="153.6" r="4" fill="#ff965c"/>
+<circle cx="52.2" cy="147.2" r="4" fill="#ff965c"/>
+<circle cx="52.2" cy="140.9" r="4" fill="#ff965c"/>
+<circle cx="66.5" cy="134.5" r="4" fill="#ff965c"/>
+<circle cx="66.5" cy="128.1" r="4" fill="#ff965c"/>
+<circle cx="80.8" cy="121.8" r="4" fill="#ff965c"/>
+<circle cx="95.0" cy="115.4" r="4" fill="#ff965c"/>
+<circle cx="123.5" cy="109.0" r="4" fill="#ff965c"/>
+<circle cx="137.8" cy="102.6" r="4" fill="#ff965c"/>
+<circle cx="166.2" cy="96.2" r="4" fill="#ff965c"/>
+<circle cx="194.8" cy="89.9" r="4" fill="#ff965c"/>
+<circle cx="223.2" cy="83.5" r="4" fill="#ff965c"/>
+<circle cx="251.8" cy="77.1" r="4" fill="#ff965c"/>
+<circle cx="294.5" cy="70.8" r="4" fill="#ff965c"/>
+<circle cx="337.2" cy="64.4" r="4" fill="#ff965c"/>
+<circle cx="380.0" cy="58.0" r="4" fill="#ff965c"/>
+<text x="32" y="188" font-size="14" text-anchor="start">2026-11-17</text>
+<text x="386" y="188" font-size="14" text-anchor="end">2026-12-11</text>
+<text x="454" y="34" font-size="19" font-weight="600">npm downloads · daily</text>
+<text x="808" y="34" font-size="16" text-anchor="end">1,052</text>
+<path d="M454 160h354" stroke="#aaa"/>
+<rect x="456.0" y="103.8" width="8" height="56.2" fill="#7bd7cb"/>
+<rect x="468.2" y="122.0" width="8" height="38.0" fill="#7bd7cb"/>
+<rect x="480.4" y="87.7" width="8" height="72.3" fill="#7bd7cb"/>
+<rect x="492.6" y="60.4" width="8" height="99.6" fill="#7bd7cb"/>
+<rect x="504.9" y="100.0" width="8" height="60.0" fill="#7bd7cb"/>
+<rect x="517.1" y="98.6" width="8" height="61.4" fill="#7bd7cb"/>
+<rect x="529.3" y="90.6" width="8" height="69.4" fill="#7bd7cb"/>
+<rect x="541.5" y="91.0" width="8" height="69.0" fill="#7bd7cb"/>
+<rect x="553.7" y="85.1" width="8" height="74.9" fill="#7bd7cb"/>
+<rect x="565.9" y="106.5" width="8" height="53.5" fill="#7bd7cb"/>
+<rect x="578.1" y="83.6" width="8" height="76.4" fill="#7bd7cb"/>
+<rect x="590.4" y="80.9" width="8" height="79.1" fill="#7bd7cb"/>
+<rect x="602.6" y="69.4" width="8" height="90.6" fill="#7bd7cb"/>
+<rect x="614.8" y="92.7" width="8" height="67.3" fill="#7bd7cb"/>
+<rect x="627.0" y="72.3" width="8" height="87.7" fill="#7bd7cb"/>
+<rect x="639.2" y="97.4" width="8" height="62.6" fill="#7bd7cb"/>
+<rect x="651.4" y="58.0" width="8" height="102.0" fill="#7bd7cb"/>
+<rect x="663.6" y="79.9" width="8" height="80.1" fill="#7bd7cb"/>
+<rect x="675.9" y="77.4" width="8" height="82.6" fill="#7bd7cb"/>
+<rect x="688.1" y="96.2" width="8" height="63.8" fill="#7bd7cb"/>
+<rect x="700.3" y="119.0" width="8" height="41.0" fill="#7bd7cb"/>
+<rect x="712.5" y="82.0" width="8" height="78.0" fill="#7bd7cb"/>
+<rect x="724.7" y="94.7" width="8" height="65.3" fill="#7bd7cb"/>
+<rect x="736.9" y="105.4" width="8" height="54.6" fill="#7bd7cb"/>
+<rect x="749.1" y="64.6" width="8" height="95.4" fill="#7bd7cb"/>
+<rect x="761.4" y="86.3" width="8" height="73.7" fill="#7bd7cb"/>
+<rect x="773.6" y="105.3" width="8" height="54.7" fill="#7bd7cb"/>
+<rect x="785.8" y="104.4" width="8" height="55.6" fill="#7bd7cb"/>
+<rect x="798.0" y="75.6" width="8" height="84.4" fill="#7bd7cb"/>
+<text x="454" y="188" font-size="14" text-anchor="start">2026-11-16</text>
+<text x="808" y="188" font-size="14" text-anchor="end">2026-12-14</text>
+</svg>

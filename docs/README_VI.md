@@ -28,6 +28,28 @@ Viết lại ứng dụng bằng Rust, và chứng minh nó vẫn hoạt động
 
 <p align="center"><a href="translations.md">🌐 Ngôn ngữ khác</a></p>
 
+**[Tình huống thực tế · Three-rs](examples/three-rs/README.md)** · [Thomas O’Neill](https://github.com/oneilltomhq) · [three-rs](https://github.com/oneilltomhq/three-rs)
+
+<p align="center">
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="webgpu_ocean"></a>
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="webgpu_tsl_vfx_tornado"></a>
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="webgpu_compute_particles_snow"></a>
+</p>
+
+Với 504 đầu vào bổ sung, chúng tôi phát hiện 63 khác biệt trong bản sao đã cố ý chỉnh sửa. Mã Rust gốc cho kết quả giống JavaScript trong cả 4.812 lần gọi.
+
+[GET /posts · HTTP 200](https://rustanything.ai/verify#replay) · [Hoạt động dự án](assets/activity.svg) · [CSV](assets/activity.csv)
+
+<details>
+<summary>Thử công cụ kiểm tra · Node.js 22.6+, Cargo, rustfmt, Clippy</summary>
+
+```sh
+rust-anything selftest --lang ts --only hard-coded-table --only good-port
+```
+
+</details>
+
+
 <p align="center">Đang chuyển một codebase sang Rust? Tôi cung cấp dịch vụ tư vấn chuyển đổi sang Rust: <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
 
 <p align="center"><sub>Bản dịch này do cộng đồng duy trì và có thể chậm hơn <a href="../README.md">README tiếng Anh</a>.</sub></p>

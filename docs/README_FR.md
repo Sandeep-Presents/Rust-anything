@@ -28,6 +28,28 @@ Réécrivez votre application en Rust, et prouvez qu'elle se comporte toujours d
 
 <p align="center"><a href="translations.md">🌐 Autres langues</a></p>
 
+**[Étude de cas · Three-rs](examples/three-rs/README.md)** · [Thomas O’Neill](https://github.com/oneilltomhq) · [three-rs](https://github.com/oneilltomhq/three-rs)
+
+<p align="center">
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="webgpu_ocean"></a>
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="webgpu_tsl_vfx_tornado"></a>
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="webgpu_compute_particles_snow"></a>
+</p>
+
+Avec 504 entrées supplémentaires, nous avons détecté 63 écarts dans une copie volontairement modifiée. Le code Rust initial a reproduit les résultats de JavaScript pour les 4 812 appels.
+
+[GET /posts · HTTP 200](https://rustanything.ai/verify#replay) · [Activité du projet](assets/activity.svg) · [CSV](assets/activity.csv)
+
+<details>
+<summary>Tester le vérificateur · Node.js 22.6+, Cargo, rustfmt, Clippy</summary>
+
+```sh
+rust-anything selftest --lang ts --only hard-coded-table --only good-port
+```
+
+</details>
+
+
 <p align="center">Vous migrez une base de code vers Rust ? Je propose du conseil pour les migrations vers Rust : <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
 
 <p align="center"><sub>Cette traduction est maintenue par la communauté et peut être en retard sur le <a href="../README.md">README anglais</a>.</sub></p>
