@@ -442,7 +442,7 @@ test('Pro skill examples work from the keyboard and remain readable on phones', 
     expect(body).toContain('https://rustanything.ai/pro#' + id)
     await expect(catalog.locator('#' + id + ' a[href="#' + id + '"]')).toHaveText(id)
   }
-  await expect(descriptions.locator('a')).toHaveCount(15)
+  await expect(descriptions.locator('a')).toHaveCount(16)
   for (const detail of await descriptions.all()) {
     const toggle = detail.locator('summary')
     await toggle.focus()
