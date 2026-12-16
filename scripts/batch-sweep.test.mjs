@@ -198,3 +198,28 @@ test('Three-rs case study pairs the original and Rust reports for each adapter',
   assert.equal(gate.held_out.failed, 0)
   assert.ok(guide.includes(`${gate.held_out.fresh} fresh and ${gate.held_out.perturbed} perturbed`))
 })
+
+test('Three-rs lighting replay catches drift after frame zero', async () => {
+  const {readFile} = await import('node:fs/promises')
+  const data = JSON.parse(await readFile(new URL('../docs/examples/three-rs/evidence/lights.json', import.meta.url), 'utf8'))
+  assert.equal(data.length, 384)
+  for (const [i, sample] of data.entries()) {
+    assert.equal(sample.frame, i % 192)
+    assert.equal(sample.version, i < 192 ? 'before' : 'fixed')
+    assert.ok(Number.isInteger(sample.different) && sample.different >= 0 && sample.different <= 100000)
+    assert.equal(sample.different < 100, i === 0 || i >= 192)
+  }
+  assert.equal(data[48].different, 4346)
+})
+
+test('Three-rs CPU timings in the guide follow the archived medians', async () => {
+  const {readFile} = await import('node:fs/promises')
+  const read = name => readFile(new URL('../docs/examples/three-rs/' + name, import.meta.url), 'utf8')
+  const guide = await read('README.md')
+  const rows = JSON.parse(await read('evidence/m4.json'))
+  for (const name of ['cloth', 'parse']) {
+    const row = rows.find(r => r.name === name)
+    assert.equal(row.pairs, 12)
+    assert.ok(guide.includes(row.js[0].toFixed(2) + ' ms in Node and ' + row.rs[0].toFixed(2) + ' ms in Rust'))
+  }
+})

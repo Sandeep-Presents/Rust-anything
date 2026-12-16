@@ -25,14 +25,6 @@ Rust Anything records what a program does, replays the same inputs against Rust 
 
 **A broken animation curve passed 4,308 checks.** We used [Thomas O’Neill](https://github.com/oneilltomhq)’s [three-rs](https://github.com/oneilltomhq/three-rs), a Rust port of [Three.js](https://github.com/mrdoob/three.js), to test whether our recordings would catch a bad rewrite.
 
-<p align="center">
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="Sunset over the ocean"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="Glowing particle tornado"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="Snow falling around a pine tree"></a>
-</p>
-
-*Frames from the Three-rs gallery. Select one to see the Rust code. The renderer has [separate visual tests](docs/examples/three-rs/README.md#what-about-the-renderer).*
-
 We planted a shortcut in a copy of the Rust code. When the two Bézier handles coincided inside a segment, it returned the input time. Only 33 of the first 449 curve calls sampled a time between the endpoints. None triggered the shortcut.
 
 We added 504 inputs. Here’s one curve sample at time `0.015625` with handles `[0, 1, 0, 1]`.
@@ -44,7 +36,13 @@ We added 504 inputs. Here’s one curve sample at time `0.015625` with handles `
 
 The shortcut now failed **63 times**. The unchanged Rust implementation matched **4,812 of 4,812** calls across 15 functions. Eight exports were outside the adapter.
 
-[Read the case study](docs/examples/three-rs/README.md) · [Inspect three replay reports](docs/examples/three-rs/README.md#what-rust-anything-checked) · [See our contribution to Thomas’s project](https://github.com/oneilltomhq/three-rs/pull/367)
+**The same problem showed up in a real scene.** The lights in the Rust port moved twice as fast. At time zero, both versions put them in exactly the same place. Two seconds later, 4,346 pixels crossed the comparison threshold.
+
+[![Three.js and three-rs lighting before and after correcting the orbit speed](docs/examples/three-rs/lights.gif)](https://github.com/oneilltomhq/three-rs/pull/382)
+
+Three.js’s image comparator caught the drift. Separately, Rust Anything replayed [four CPU checks](docs/examples/three-rs/README.md#four-workloads-on-apple-m4) covering scene visibility, cloth motion and two model loads. All four matched.
+
+[Read the case study](docs/examples/three-rs/README.md) · [Inspect three replay reports](docs/examples/three-rs/README.md#what-rust-anything-checked) · [See the upstream benchmarks](https://github.com/oneilltomhq/three-rs/pull/383)
 
 **What a pass means.** `diff` compares the port with the recording under the selected rules. A passing `gate` means the port cleared the configured checks for behavior, build quality and tests. Where supported, `gate` also tries new inputs. Check the report for [accepted differences, known failures and skipped inputs](docs/how-it-works.md#what-loosens-a-verdict). Untested inputs can still behave differently.
 

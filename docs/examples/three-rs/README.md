@@ -37,9 +37,34 @@ sh tools/verify/native/run.sh
 bash tools/verify/cascades.sh
 ```
 
-Each command prints its evidence directory. Compare `sha256` between the two reports from that run and check `passed`, `matched` and `missing`. A different generator or runtime can produce a different recording. The timing experiments below used an earlier revision.
+Each command prints its evidence directory. Compare `sha256` between the two reports from that run and check `passed`, `matched` and `missing`. A different generator or runtime can produce a different recording. The binding timing experiments use an earlier revision.
+
+## Four workloads on Apple M4
+
+On 16 December we ran a separate experiment with [Thomas’s project](https://github.com/oneilltomhq/three-rs) at [faa26286](https://github.com/oneilltomhq/three-rs/pull/382). [Erkam Yaman](https://github.com/erkamyaman) used Rust Anything 6.1.0 to record deterministic outputs from Node and replay them against native Rust. The [replay report](https://github.com/erkamyaman/three-rs-upstream/blob/46780c9e50f4a1fbd66427e8df9e907deef38d9a/docs/m4/stress/validation/rust/app-cases/replay-report.md) shows four matches and zero skips.
+
+| Case | Output checked |
+| --- | --- |
+| Scene graph | Visible count and visibility hash for 50,000 leaves at each of 100 steps |
+| Cloth | Hash of 16,384 particle positions at each of 100 steps |
+| Generated terrain | Count and hash of 4,320,000 position, normal and UV values |
+| Cerberus OBJ | Count and hash of 804,984 values from the same attributes |
+
+The first cloth trial diverged at step 64. Both implementations now round the driving inputs for wind and sphere motion to Float32 before each step. The adapter compares 32-bit fingerprints of the resulting Float32 coordinates. Rounding can hide smaller differences and hashes can collide.
+
+Timing was separate. On this M4, median cloth solver time was **2.31 ms in Node and 1.13 ms in Rust**. Parsing the terrain from memory took **162.39 ms in Node and 83.19 ms in Rust**. Neither measurement includes drawing. See the [paired measurements](evidence/m4.json), [benchmark PR](https://github.com/oneilltomhq/three-rs/pull/383) and [reproduction instructions](https://github.com/erkamyaman/three-rs-upstream/tree/46780c9e50f4a1fbd66427e8df9e907deef38d9a/docs/m4#reproduce).
 
 ## What about the renderer?
+
+In [the Phong lighting fix](https://github.com/oneilltomhq/three-rs/pull/382), the original Rust scene passed frame zero and failed the next 191 frames. Restoring the half-speed orbit brought all 192 frames within tolerance. The [per-frame counts](evidence/lights.json) use Three.js’s comparator at threshold 0.1 on 400 × 250 images. Fewer than 100 flagged pixels passes. The GIF in the main README samples this replay at eight frames per second.
+
+<p align="center">
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="Sunset over the ocean"></a>
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="Glowing particle tornado"></a>
+  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="Snow falling around a pine tree"></a>
+</p>
+
+*Frames from the Three-rs gallery. Select one to see the Rust code. The renderer has [separate visual tests](#what-about-the-renderer).*
 
 We used Rust Anything for recorded calls. Thomas’s image tests use Three.js’s pixel comparator. A single matching frame can miss animation drift. In the fire scene, the first frame matched, but 1,384 of 100,000 pixels differed at step 119 with fixed 34 ms steps.
 
