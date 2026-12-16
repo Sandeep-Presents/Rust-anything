@@ -221,8 +221,8 @@ impl Bindings {
         if flow.capture.is_empty() && flow.response_refs.is_empty() {
             return Ok(());
         }
-        let mut body: Value =
-            serde_json::from_slice(&resp.body).context("flow response is not valid JSON")?;
+        let mut body: Value = crate::replay_json::parse(&resp.body)
+            .context("flow response must be valid JSON with unique keys")?;
         for (name, pointer) in &flow.capture {
             let captured = body
                 .pointer(pointer)
@@ -255,5 +255,30 @@ impl Bindings {
         }
         resp.body = serde_json::to_vec(&body)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod replay_tests {
+    use super::*;
+
+    #[test]
+    fn duplicate_ids_cannot_seed_followup_requests() {
+        let flow = Flow {
+            expect_status: 200,
+            capture: BTreeMap::from([("order".into(), "/id".into())]),
+            response_refs: BTreeMap::new(),
+        };
+        let mut bindings = Bindings::default();
+        let mut resp = Resp {
+            status: 200,
+            headers: BTreeMap::new(),
+            body: br#"{"id":1,"\u0069d":2}"#.to_vec(),
+        };
+        assert!(bindings.response(&flow, &mut resp).is_err());
+        assert!(bindings.0.is_empty());
+        resp.body = br#"{"id":2}"#.to_vec();
+        bindings.response(&flow, &mut resp).unwrap();
+        assert_eq!(bindings.0["order"], 2);
     }
 }

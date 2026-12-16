@@ -625,7 +625,7 @@ fn sort_value(v: Value) -> Value {
 fn sort_json_text(text: &str) -> String {
     let trimmed = text.trim();
     if trimmed.starts_with(['{', '['])
-        && let Ok(v) = serde_json::from_str::<Value>(trimmed)
+        && let Ok(v) = crate::replay_json::parse(trimmed.as_bytes())
     {
         return serde_json::to_string_pretty(&sort_value(v)).unwrap_or_default() + "\n";
     }
@@ -633,7 +633,7 @@ fn sort_json_text(text: &str) -> String {
         .map(|line| {
             let t = line.trim();
             if t.starts_with(['{', '['])
-                && let Ok(v) = serde_json::from_str::<Value>(t)
+                && let Ok(v) = crate::replay_json::parse(t.as_bytes())
             {
                 return sort_value(v).to_string();
             }
@@ -4454,7 +4454,7 @@ fn line_ending_cause(expected: &str, actual: &str) -> Option<String> {
 /// Two texts that hold the same JSON object or array, written differently.
 fn same_json(expected: &str, actual: &str) -> bool {
     let parse = |text: &str| {
-        serde_json::from_str::<serde_json::Value>(text)
+        crate::replay_json::parse(text.as_bytes())
             .ok()
             .filter(|v| v.is_object() || v.is_array())
     };
@@ -4496,8 +4496,8 @@ fn locate_in_text(
     let structured = |v: &serde_json::Value| v.is_object() || v.is_array();
     if !unordered
         && let (Ok(ej), Ok(aj)) = (
-            serde_json::from_str::<serde_json::Value>(&e),
-            serde_json::from_str::<serde_json::Value>(&a),
+            crate::replay_json::parse(e.as_bytes()),
+            crate::replay_json::parse(a.as_bytes()),
         )
         && structured(&ej)
         && structured(&aj)
@@ -7089,6 +7089,19 @@ mod tests {
         assert_eq!(merge_line("k2Pq_x9Lm4", "Zt7w_bR3nV"), "[..]");
         let merged = merge_noise("x 1\n", "x 2\n");
         assert!(text_matches_exact(&merged, "x 3\n"));
+    }
+
+    #[test]
+    fn repeated_json_members_are_not_formatting() {
+        let ambiguous = r#"{"items":[{"id":1,"\u0069d":2}]}"#;
+        let single = r#"{"items":[{"id":2}]}"#;
+        assert_ne!(sort_json_text(ambiguous), sort_json_text(single));
+        assert!(!same_json(ambiguous, single));
+        assert_eq!(sort_json_text(ambiguous), ambiguous);
+        assert_eq!(
+            sort_json_text(&format!("{ambiguous}\n{{\"b\":1,\"a\":2}}")),
+            format!("{ambiguous}\n{{\"a\":2,\"b\":1}}")
+        );
     }
 
     #[test]

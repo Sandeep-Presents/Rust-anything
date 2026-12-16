@@ -71,6 +71,7 @@ pub mod http;
 mod js_number;
 #[cfg(test)]
 mod js_sort;
+mod replay_json;
 mod path_params {
     use std::collections::HashMap;
     include!("path_params.rs");

@@ -294,3 +294,35 @@ fn a_server_that_fails_only_on_its_error_bodies_says_so_and_status_only_is_saved
     let (ok, out) = run(&repo, &["app", "replay", ".", "--build", &build]);
     assert!(ok, "{out}");
 }
+
+#[test]
+fn json_replay_does_not_hide_a_duplicate_key() {
+    let repo = scratch("duplicate-key");
+    write(&repo, "orig.sh", r#"echo '{"id":2,"ok":true}'"#);
+    write(&repo, "inputs.jsonl", "{\"name\":\"order\",\"args\":[]}\n");
+    let (ok, out) = run(
+        &repo,
+        &[
+            "app",
+            "record",
+            ".",
+            "--normalize",
+            "json",
+            "--inputs",
+            "inputs.jsonl",
+            "--no-traps",
+            "--",
+            "sh",
+            "orig.sh",
+        ],
+    );
+    assert!(ok, "{out}");
+    let replay = || run(&repo, &["app", "replay", ".", "--build", "sh port.sh"]);
+    write(&repo, "port.sh", r#"echo '{"ok":true,"id":2}'"#);
+    let (ok, out) = replay();
+    assert!(ok, "{out}");
+    write(&repo, "port.sh", r#"echo '{"ok":true,"id":1,"id":2}'"#);
+    let (ok, out) = replay();
+    assert!(!ok && out.contains("- order: stdout"), "{out}");
+    assert!(!report(&repo).contains("Same JSON value"));
+}
