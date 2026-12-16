@@ -1,0 +1,30 @@
+name: Shadow replay platforms
+on:
+  push:
+    branches: [test/shadow-platforms]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: cargo test --locked --test shadow_replay
+      - run: python scripts/shadow-platform.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: transport-${{ matrix.os }}
+          path: transport-*.json
+          if-no-files-found: error
