@@ -155,6 +155,10 @@ container. While you work, and when a port you are making needs a fix in rust-an
     to refresh the blocks and both mirrors. Run `npm run proof` to verify the result.
     The offline check `node --test scripts/skillunit/cli-proof.test.mjs` runs from the repo
     root without an npm install. `cargo test --test cli_help` checks the CLI snapshot itself.
+    The library test `review_skills_when_mcp_inputs_change` names tools whose input contract
+    changed. Check affected examples and helper calls before running
+    `UPDATE_MCP_INPUTS=1 cargo test --lib review_skills_when_mcp_inputs_change`.
+    Review the diff in `tests/fixtures/mcp-inputs.json` alongside the guidance.
   - `tests/skill.rs`: every command the skill names exists in the CLI, and this guide names every
     file in `tests/`.
   - `tests/rust_guide.rs`: the Rust error-code explanation works in the CLI and MCP prompts, including caller-domain context, project rules, and invalid arguments.

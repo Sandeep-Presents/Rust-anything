@@ -2690,6 +2690,56 @@ fn call(name: &str, args: &Value) -> Result<Value> {
 mod tests {
     use super::*;
 
+    // A change here needs a review of skill examples even if the CLI flags did not change.
+    fn input_contract(list: &Value) -> std::collections::BTreeMap<String, Value> {
+        let mut rows = std::collections::BTreeMap::new();
+        for tool in list.as_array().unwrap() {
+            let name = tool["name"].as_str().unwrap().to_owned();
+            let mut schema = tool["inputSchema"].clone();
+            if let Some(required) = schema.get_mut("required").and_then(Value::as_array_mut) {
+                required.sort_by_key(Value::to_string);
+            }
+            for property in schema["properties"].as_object_mut().unwrap().values_mut() {
+                if let Some(obj) = property.as_object_mut() {
+                    obj.remove("description");
+                }
+            }
+            schema.sort_all_objects();
+            assert!(rows.insert(name, schema).is_none(), "duplicate MCP tool");
+        }
+        rows
+    }
+
+    #[test]
+    fn review_skills_when_mcp_inputs_change() {
+        let actual = input_contract(&tools());
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mcp-inputs.json");
+        if std::env::var("UPDATE_MCP_INPUTS").as_deref() == Ok("1") {
+            std::fs::write(&path, serde_json::to_string_pretty(&actual).unwrap() + "\n").unwrap();
+        }
+        let reviewed: std::collections::BTreeMap<String, Value> =
+            serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let mut changed: Vec<_> = reviewed
+            .keys()
+            .chain(actual.keys())
+            .filter(|name| reviewed.get(*name) != actual.get(*name))
+            .collect();
+        changed.sort();
+        changed.dedup();
+        assert!(
+            changed.is_empty(),
+            "Review skill examples for {changed:?}, then run UPDATE_MCP_INPUTS=1 cargo test --lib review_skills_when_mcp_inputs_change"
+        );
+    }
+
+    #[test]
+    fn a_new_required_parameter_changes_the_skill_contract() {
+        let mut list = tools();
+        let before = input_contract(&list);
+        list[0]["inputSchema"]["required"] = json!(["new_required_input"]);
+        assert_ne!(before, input_contract(&list));
+    }
+
     #[test]
     fn evidence_tools_return_a_step_separately_from_a_verdict() {
         let path = crate::app::temp_dir("mcp-next").unwrap();

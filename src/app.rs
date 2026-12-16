@@ -75,9 +75,14 @@ pub(crate) const STDIN_TRAPS: [&str; 4] = [
     "日本語 テキスト\r\nline two\r\n",
     "  spaced   out  \n\n",
 ];
-pub(crate) const JSON_TRAPS: [&str; 2] = [
+pub(crate) const JSON_TRAPS: [&str; 6] = [
     r#"{"zebra":1,"apple":2,"10":3,"2":4,"é":5,"Apple":6}"#,
     r#"{"n":9007199254740993,"f":1e21,"t":0.1,"neg":-7}"#,
+    // Keep every other member identical to isolate omission, clearing and falsy values.
+    r#"{"extra":{"keep":"v1"}}"#,
+    r#"{"extra":{"keep":"v1"},"value":null}"#,
+    r#"{"extra":{"keep":"v1"},"value":false}"#,
+    r#"{"extra":{"keep":"v1"},"value":0}"#,
 ];
 const NOT_APP_NAMES: [&str; 29] = [
     "node", "nodejs", "python", "python3", "py", "ruby", "java", "go", "deno", "bun", "tsx",
@@ -7468,6 +7473,24 @@ mod tests {
                 vec!["count", "c.txt"],
             ]
         );
+    }
+
+    #[test]
+    fn json_traps_distinguish_missing_null_false_and_zero() {
+        let mut base = Case::new(Vec::new());
+        base.stdin = Some(b"{}".to_vec());
+        let (traps, dropped) = trap_cases(&[base]);
+        assert_eq!(dropped, 0);
+        let values: Vec<_> = traps
+            .iter()
+            .filter_map(|case| {
+                let v: Value = serde_json::from_slice(case.stdin.as_ref()?).ok()?;
+                (v["extra"]["keep"] == "v1").then(|| v.get("value").cloned())
+            })
+            .collect();
+        for expected in [None, Some(Value::Null), Some(false.into()), Some(0.into())] {
+            assert!(values.contains(&expected), "missing {expected:?}");
+        }
     }
 
     #[test]

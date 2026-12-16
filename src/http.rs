@@ -4213,10 +4213,9 @@ binary = true
             t.iter()
                 .all(|r| r.path.starts_with("/div/") || r.path == "/rust-anything-missing")
         );
-        assert!(
-            t.iter()
-                .any(|r| r.body.as_deref() == Some(app::JSON_TRAPS[0]))
-        );
+        for body in app::JSON_TRAPS {
+            assert!(t.iter().any(|r| r.body.as_deref() == Some(body)));
+        }
         assert_eq!(percent_decode("a%20b%zz"), "a b%zz");
         // `from_str_radix` accepts a sign, so `%+1` and `%-1` used to decode as an escape.
         assert_eq!(percent_decode("%+1"), "%+1");

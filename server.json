@@ -8,13 +8,13 @@
     "source": "github"
   },
   "websiteUrl": "https://rustanything.ai",
-  "version": "6.1.0",
+  "version": "6.2.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "rust-anything",
-      "version": "6.1.0",
+      "version": "6.2.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

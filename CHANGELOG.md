@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 6.2.0 (2026-12-16)
+
+- Preserve duplicate JSON members during app replay and reject ambiguous response bindings.
+  Record again from the original if an older normalized recording lost repeated keys.
+- Exercise omitted, null, false and zero values with the same nested JSON field.
+- Check MCP input schemas alongside SkillUnit examples when reviewing changes.
+
 - Convert a saved check report to JUnit XML with `gate --junit-from gate.json`.
   The export includes check names and outcomes and keeps raw inputs and diagnostics private.
 - The gate shares one recording parse between its literal and runtime checks.
