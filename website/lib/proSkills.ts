@@ -171,6 +171,20 @@ export const skillGroups: { id: string; title: string; skills: ProSkill[] }[] = 
         source: 'Protobuf unknown fields',
       },
       {
+        id: 'verify-message-streams',
+        title: 'Check when a streamed answer is safe to save',
+        description: 'Compare what appeared on screen, how the stream ended and which messages reached storage.',
+        example: 'A client that saved at message_stop passed 6 of 7 offline cases. It missed a late overload error. Reading through the end with the Anthropic Rust SDK mock passed all 7.',
+        reference: 'https://github.com/anthropics/anthropic-sdk-rust',
+        source: 'Anthropic Rust SDK',
+      },
+      {
+        id: 'verify-agent-effects',
+        title: 'Catch duplicate tool calls',
+        description: 'Test incomplete arguments, cancellations and retries against an offline receiver. Count both requests and saved orders.',
+        example: 'The receiver saved a tea order but the reply was lost. Retrying with a new key saved it twice. The client passed 9 of 12 cases. Reusing the key with a receiver that enforces it passed all 12.',
+      },
+      {
         id: 'verify-stream-boundaries',
         title: 'Check streamed text',
         description: 'Split a byte stream at different positions to catch damaged UTF-8 characters and broken line endings.',
@@ -285,6 +299,42 @@ export const skillGroups: { id: string; title: string; skills: ProSkill[] }[] = 
         title: 'Check scrolling and zoom',
         description: 'Compare wheel and pixel input across display scales. Check the final scroll position and zoom level against the chosen policy.',
         example: 'All 96 inputs decoded correctly. Under the selected policy, 16 scroll positions and 16 zoom levels still differed.',
+      },
+    ],
+  },
+  {
+    id: 'media',
+    title: 'Media exports',
+    skills: [
+      {
+        id: 'verify-audio-cuts',
+        title: 'Locate audio differences at a cut',
+        description: 'Find the first changed PCM frame and channel after a seek, trim or resample.',
+      },
+      {
+        id: 'verify-frame-reuse',
+        title: 'Check cached video frames',
+        description: 'Compare pixels, transparency and presentation times to catch stale overlays or missing holds.',
+      },
+      {
+        id: 'verify-keyframe-seeks',
+        title: 'Check keyframe seeks',
+        description: 'Compare an MP4 or MOV seek index with packet timestamps to find missing keyframes or shifted edits.',
+      },
+      {
+        id: 'verify-parallel-exports',
+        title: 'Compare serial and parallel exports',
+        description: 'Find missing frames, repeated frames and stale overlays where workers join their output.',
+      },
+      {
+        id: 'verify-thumbnail-refresh',
+        title: 'Check thumbnail refreshes',
+        description: 'Catch cached previews that reappear after an image is hidden, redacted or deleted.',
+      },
+      {
+        id: 'verify-track-selection',
+        title: 'Check selected tracks',
+        description: 'Verify which decoders started and which files were exported when a user left a track unchecked.',
       },
     ],
   },
