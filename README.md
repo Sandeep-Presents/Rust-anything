@@ -155,7 +155,7 @@ recorded responses. The standalone build was verified separately.
 | [ffmpeg libavutil](docs/real-world.md#ffmpeg) | 225,980 / 226,447 | The remaining 467 calls had undefined C behavior. The driver skipped them and included them in its pass count. |
 | [Fuse.js](docs/real-world.md#fusejs) | 3,414 / 3,414 | Fuzzy search over 50,000 strings was **32×** faster on all cores and 5.3× on one. |
 | [vercel/ms](docs/real-world.md#vercelms) | 975 / 975 | Parsing a batch of 100,000 strings was **18×** faster on all cores, 3.4× including the initial transfer. |
-| [Three-rs math](#three-rs) | 4,812 / 4,812 | On one Apple M4, the custom Rust binding beat JS in 0/15 timing pairs at one curve per call, 2/15 at 20 and 14/15 at 50. [All 150 pairs](website/content/three-rs-sweeps.json) |
+| [Three-rs math](#three-rs) by [Thomas O’Neill](https://github.com/oneilltomhq) | 4,812 / 4,812 | On one Apple M4, the custom Rust binding beat JS in 0/15 timing pairs at one curve per call, 2/15 at 20 and 14/15 at 50. [All 150 pairs](website/content/three-rs-sweeps.json) |
 | [Maskito](docs/real-world.md#maskito) | 16,256 / 16,256 | Another 964 held-out inputs matched. A number mask was **7.6×** faster per call. A phone pattern (0.52×) and `parseDate` (0.72×) were slower than JavaScript. |
 
 Use `bench` to measure the cost of crossing the language boundary. For small functions, batching calls can matter more than the speed of one call. [Full runs, commands and limitations](docs/real-world.md)

@@ -21,7 +21,7 @@ This helps you see what kinds of calls the recording contains. Choose numeric do
 
 ### Inspect numeric gaps
 
-For a numeric example, use the `sampleCurve` recording created by the [Three-rs verification setup](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/three-rs/README.md#reproduce). The verification guide runs:
+For a numeric example, use the `sampleCurve` recording from [Thomas O’Neill](https://github.com/oneilltomhq)’s [three-rs](https://github.com/oneilltomhq/three-rs). Follow the [verification setup](https://github.com/erkamyaman/rust-anything/blob/main/docs/examples/three-rs/README.md#reproduce). The verification guide runs:
 
 ```sh
 rust-anything coverage "$VERIFY_DIR/bridge" \

@@ -83,9 +83,8 @@ overwriting the main verification recording.
   the tested inputs, sizes and machine. `recommended_size` is `null` when none qualify.
 
 The MCP `bench` tool accepts `batch_sweep` and `batch_sizes`. This experiment leaves
-the saved scalar timings and activation decision unchanged. See the
-[Three-rs example](/verify#three-rs) for a custom five-parameter batch using the
-same timing algorithm.
+the saved scalar timings and activation decision unchanged. The
+[batching example](/verify#three-rs) uses math from [Thomas O’Neill](https://github.com/oneilltomhq)’s [three-rs](https://github.com/oneilltomhq/three-rs) in a custom five-parameter batch with the same timing algorithm.
 
 ## Why a port can be slower
 

@@ -199,7 +199,7 @@ function CurveProof() {
         <Head
           id="three-rs"
           title="When did batching beat JavaScript?"
-          desc="JavaScript won all 15 scalar comparisons in our Three-rs math port. We tried a custom Rust batch on 600 curves. On one Apple M4, all three runs found the first sustained win at 50 curves per call."
+          desc="JavaScript won all 15 scalar comparisons in the three-rs math benchmark. We tried a custom Rust batch on 600 curves. On one Apple M4, all three runs found the first sustained win at 50 curves per call."
           locale={LOCALE}
         />
         <div className="panel vs-panel">
@@ -233,6 +233,8 @@ function CurveProof() {
           trials out of five and a median speedup of 1.05× or more at that size and every larger size tested.
         </p>
         <p className="vs-more">
+          We tested the math modules from <a href="https://github.com/oneilltomhq/three-rs">three-rs</a>,
+          the Rust port of Three.js created by <a href="https://github.com/oneilltomhq">Thomas O’Neill</a>.
           Each trial includes packing the inputs and checking every result. This custom Node addon
           uses the isolated math modules. Browser rendering and end-to-end app performance are outside this test.
         </p>

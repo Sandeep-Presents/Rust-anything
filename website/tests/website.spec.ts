@@ -52,6 +52,8 @@ for (const width of [320, 1360]) {
     const table = page.getByRole('table', { name: 'Rust batch throughput relative to Three.js' })
     await expect(table.getByRole('rowheader')).toHaveCount(10)
     await expect(table.locator('tr').filter({ has: page.getByRole('rowheader', { name: '50', exact: true }) })).toContainText('14 / 15')
+    await expect(page.getByRole('link', { name: 'Thomas O’Neill' })).toHaveAttribute('href', 'https://github.com/oneilltomhq')
+    await expect(page.getByRole('link', { name: 'three-rs', exact: true })).toHaveAttribute('href', 'https://github.com/oneilltomhq/three-rs')
     await expect(page.getByRole('link', { name: 'All 150 timing pairs' })).toHaveAttribute('href', /three-rs-sweeps\.json$/)
     expect(await page.locator('body').evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(width)
   })
