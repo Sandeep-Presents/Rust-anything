@@ -24,15 +24,21 @@ fn table() -> &'static BTreeMap<String, Vec<Entry>> {
 
 fn parse(text: &str) -> Result<BTreeMap<String, Vec<Entry>>, String> {
     let doc: toml_edit::DocumentMut = text.parse().map_err(|e| format!("crates.toml: {e}"))?;
-    let strings = |t: &toml_edit::Table, key: &str| -> Vec<String> {
-        t.get(key)
-            .and_then(|v| v.as_array())
-            .map(|a| {
-                a.iter()
-                    .filter_map(|v| v.as_str().map(String::from))
-                    .collect()
+    let strings = |t: &toml_edit::Table, at: &str, key: &str| -> Result<Vec<String>, String> {
+        let Some(value) = t.get(key) else {
+            return Ok(Vec::new());
+        };
+        let array = value
+            .as_array()
+            .ok_or_else(|| format!("crates.toml: {at}: `{key}` must be an array of strings"))?;
+        array
+            .iter()
+            .map(|item| {
+                item.as_str()
+                    .map(String::from)
+                    .ok_or_else(|| format!("crates.toml: {at}: `{key}` must contain only strings"))
             })
-            .unwrap_or_default()
+            .collect()
     };
     let mut out = BTreeMap::new();
     for (lang, item) in doc.iter() {
@@ -40,21 +46,47 @@ fn parse(text: &str) -> Result<BTreeMap<String, Vec<Entry>>, String> {
             .as_array_of_tables()
             .ok_or_else(|| format!("crates.toml: `{lang}` must be a list of [[{lang}]] entries"))?;
         let mut entries = Vec::new();
-        for t in tables.iter() {
-            let text = |key: &str| t.get(key).and_then(|v| v.as_str()).unwrap_or_default();
-            let fit = match text("fit") {
+        for (index, t) in tables.iter().enumerate() {
+            let at = format!("[[{lang}]] #{}", index + 1);
+            let required = |key: &str| -> Result<String, String> {
+                t.get(key)
+                    .and_then(|v| v.as_str())
+                    .map(String::from)
+                    .ok_or_else(|| format!("crates.toml: {at}: `{key}` must be a string"))
+            };
+            let fit = match required("fit")?.as_str() {
                 "good" => Fit::Good,
                 "partial" => Fit::Partial,
                 "none" => Fit::None,
-                other => return Err(format!("crates.toml: [[{lang}]] fit `{other}`")),
+                other => return Err(format!("crates.toml: {at}: fit `{other}`")),
             };
+            let note = match t.get("note") {
+                None => String::new(),
+                Some(v) => v
+                    .as_str()
+                    .map(String::from)
+                    .ok_or_else(|| format!("crates.toml: {at}: `note` must be a string"))?,
+            };
+            let tooling = match t.get("tooling") {
+                None => false,
+                Some(v) => v
+                    .as_bool()
+                    .ok_or_else(|| format!("crates.toml: {at}: `tooling` must be true or false"))?,
+            };
+            let names = strings(t, &at, "names")?;
+            let prefixes = strings(t, &at, "prefixes")?;
+            if names.is_empty() && prefixes.is_empty() {
+                return Err(format!(
+                    "crates.toml: {at}: an entry needs `names` or `prefixes`"
+                ));
+            }
             entries.push(Entry {
-                names: strings(t, "names"),
-                prefixes: strings(t, "prefixes"),
-                crates: text("crates").to_string(),
+                names,
+                prefixes,
+                crates: required("crates")?,
                 fit,
-                note: text("note").to_string(),
-                tooling: t.get("tooling").and_then(|v| v.as_bool()).unwrap_or(false),
+                note,
+                tooling,
             });
         }
         out.insert(lang.to_string(), entries);
@@ -118,6 +150,50 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn malformed_fields_are_reported_with_language_entry_and_field() {
+        let bad = |toml: &str, needle: &str| {
+            let Err(err) = parse(toml) else {
+                panic!("parsed: {toml}");
+            };
+            assert!(
+                err.contains("[[ts]] #1") && err.contains(needle),
+                "{toml}: {err}"
+            );
+        };
+        bad(
+            "[[ts]]\nnames = [\"a\", 1]\ncrates = \"x\"\nfit = \"good\"\n",
+            "`names`",
+        );
+        bad(
+            "[[ts]]\nnames = \"a\"\ncrates = \"x\"\nfit = \"good\"\n",
+            "`names`",
+        );
+        bad("[[ts]]\nnames = [\"a\"]\nfit = \"good\"\n", "`crates`");
+        bad("[[ts]]\nnames = [\"a\"]\ncrates = \"x\"\n", "`fit`");
+        bad(
+            "[[ts]]\nnames = [\"a\"]\ncrates = \"x\"\nfit = \"good\"\ntooling = \"yes\"\n",
+            "`tooling`",
+        );
+        bad(
+            "[[ts]]\nprefixes = [true]\ncrates = \"x\"\nfit = \"good\"\n",
+            "`prefixes`",
+        );
+        bad(
+            "[[ts]]\nnames = [\"a\"]\ncrates = 3\nfit = \"good\"\n",
+            "`crates`",
+        );
+        bad(
+            "[[ts]]\nname = [\"a\"]\ncrates = \"x\"\nfit = \"good\"\n",
+            "`names` or `prefixes`",
+        );
+        bad(
+            "[[ts]]\nnames = []\ncrates = \"x\"\nfit = \"good\"\n",
+            "`names` or `prefixes`",
+        );
+        assert!(parse("[[ts]]\nnames = [\"a\"]\ncrates = \"x\"\nfit = \"good\"\n").is_ok());
     }
 
     #[test]
