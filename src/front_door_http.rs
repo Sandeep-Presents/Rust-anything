@@ -17,6 +17,32 @@ pub(crate) struct Route {
     pub path: String,
 }
 
+/// Axum takes a catch-all parameter (`{*name}`) only as a whole final path segment:
+/// `/files/{*rest}`. Our matcher also reads `/asset_{*rest}`, but axum panics building that
+/// router, so `Route::parse` refuses it before a front door is generated.
+fn catch_all_is_a_whole_final_segment(path: &str) -> bool {
+    let segments: Vec<&str> = path.split('/').collect();
+    for (index, segment) in segments.iter().enumerate() {
+        let mut at = 0;
+        while let Some(i) = segment[at..].find('{').map(|i| at + i) {
+            if segment[i..].starts_with("{{") {
+                at = i + 2;
+                continue;
+            }
+            let Some(end) = segment[i..].find('}').map(|j| i + j) else {
+                break;
+            };
+            if segment[i + 1..end].starts_with('*')
+                && (i != 0 || end + 1 != segment.len() || index + 1 != segments.len())
+            {
+                return false;
+            }
+            at = end + 1;
+        }
+    }
+    true
+}
+
 impl Route {
     pub fn parse(text: &str) -> Result<Route> {
         let text = text.trim();
@@ -40,6 +66,10 @@ impl Route {
         ensure!(
             path.starts_with('/') && !path.contains(' ') && !path.contains('?'),
             "route `{text}`: give `METHOD /path` (axum syntax: /users/{{id}}, /files/{{*rest}}), `/path` for any method, or `*`"
+        );
+        ensure!(
+            catch_all_is_a_whole_final_segment(path),
+            "route `{text}`: a catch-all `{{*name}}` must be the whole last path segment (like `/files/{{*rest}}`); axum cannot register one with static text around it"
         );
         Ok(Route {
             method,
@@ -934,6 +964,16 @@ mod tests {
     }
 
     #[test]
+    fn catch_all_must_be_a_whole_last_segment() {
+        assert!(Route::parse("GET /files/{*rest}").is_ok());
+        assert!(Route::parse("GET /files/x/{*rest}").is_ok());
+        assert!(Route::parse("GET /users/id{id}").is_ok());
+        assert!(Route::parse("GET /asset_{*rest}").is_err());
+        assert!(Route::parse("GET /files/x{*rest}").is_err());
+        assert!(Route::parse("GET /files/{*rest}/more").is_err());
+    }
+
+    #[test]
     fn a_parameter_named_differently_at_the_same_place_is_refused() {
         let s = state(&["GET /users/{id}", "GET /files/{*rest}"]);
         for clash in [
@@ -964,8 +1004,8 @@ mod tests {
         assert!(check_routes(&s, "other", &["GET /cmd/{xxx}/names".into()]).is_ok());
         assert!(check_routes(&s, "other", &["GET /cmd/{xxx}/{sub}".into()]).is_err());
         assert!(check_routes(&s, "other", &["GET /cmd/{xxx}/{*rest}".into()]).is_err());
-        let s = state(&["GET /asset_{*rest}"]);
-        assert!(check_routes(&s, "other", &["GET /asset_{id}/foo".into()]).is_err());
+        // A catch-all with a static prefix (`/asset_{*rest}`) is refused by `Route::parse` now;
+        // see `catch_all_must_be_a_whole_last_segment`.
     }
 
     #[test]
