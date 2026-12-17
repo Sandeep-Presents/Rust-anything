@@ -138,6 +138,9 @@ container. While you work, and when a port you are making needs a fix in rust-an
     command's `--help`. `UPDATE_CLI_HELP=1 cargo test --test cli_help` rewrites it.
   - `tests/types_doc.rs`: every row of `docs/types.md` matches what the type mappings give. Update
     the table there when a mapping changes.
+  - `tests/shadow_replay.rs`: `app shadow-replay` replays a recorded dependency reply
+    (matching inputs with different replies, a hung or unsuccessful adapter) and
+    `app client-check transport --local` reports only its own platform.
   - `tests/app_error_text.rs`: a case that fails only on the wording of its error says which exit
     code or status matched, and `app record --stderr status-only` / `--error-bodies status-only`
     saves the looser comparison.

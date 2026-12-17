@@ -16,7 +16,7 @@ diff: loop diff_before_build diff_missing_folder missing_crate float_files error
 gate: confidence held_out selftest end_state known_failures gate_junit
 fuzz: fuzz explore held_out
 switch: switch audit package card report
-app: app app_capture app_fresh app_stale http effects mime library app_error_text
+app: app app_capture app_fresh app_stale http effects mime library app_error_text shadow_replay
 obligations: obligations*
 cli: cli_help go_contract json_output delivery doctor rules spec port_map profile profile_hotpath tools
 docs: skill plugin cli_help tools types_doc risks_doc printers_doc rust_guide
