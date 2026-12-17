@@ -247,22 +247,44 @@ fn base64_digit(b: u8) -> Option<u8> {
 fn base64(text: &str) -> Result<Vec<u8>, String> {
     let mut out = Vec::with_capacity(text.len() / 4 * 3);
     let (mut acc, mut bits) = (0u32, 0u32);
+    let (mut data, mut pad) = (0usize, 0usize);
     for b in text.bytes() {
-        if b == b'=' {
-            break;
-        }
         if b.is_ascii_whitespace() {
             continue;
+        }
+        if b == b'=' {
+            pad += 1;
+            continue;
+        }
+        if pad > 0 {
+            return Err(format!(
+                "its inline map holds `{}` after base64 padding",
+                char::from(b)
+            ));
         }
         let digit = base64_digit(b)
             .ok_or_else(|| format!("its inline map holds `{}`, not base64", char::from(b)))?;
         acc = (acc << 6) | u32::from(digit);
         bits += 6;
+        data += 1;
         if bits >= 8 {
             bits -= 8;
             out.push(u8::try_from((acc >> bits) & 0xff).unwrap_or(0));
             acc &= (1 << bits) - 1;
         }
+    }
+    if data % 4 == 1 {
+        return Err("its inline map is not base64: a single trailing character".to_string());
+    }
+    if pad > 0 && (pad > 2 || (data + pad) % 4 != 0) {
+        return Err(
+            "its inline map is not base64: `=` does not pad a 4-character group".to_string(),
+        );
+    }
+    if acc != 0 {
+        return Err(
+            "its inline map is not base64: bits after the last whole byte are not zero".to_string(),
+        );
     }
     Ok(out)
 }
@@ -537,6 +559,22 @@ mod tests {
         );
         assert_eq!(mapping_url("const s = '//# sourceMappingURL=x';"), None);
         assert_eq!(mapping_url("x();"), None);
+    }
+
+    #[test]
+    fn base64_rejects_bad_padding_and_trailing_bits() {
+        for (good, expected) in [
+            ("QQ==", "A"),
+            ("QQ", "A"),
+            ("QUJD", "ABC"),
+            ("QUJDRA==", "ABCD"),
+            ("QQ == \n", "A"),
+        ] {
+            assert_eq!(super::base64(good).unwrap(), expected.as_bytes(), "{good}");
+        }
+        for bad in ["QQ==A", "QQ=A", "QQ=", "Q===", "Q", "QR==", "QUJ="] {
+            assert!(super::base64(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
