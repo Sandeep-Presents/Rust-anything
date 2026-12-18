@@ -204,17 +204,18 @@ fn load_approvals(dir: &Path) -> Result<Approvals> {
 /// Whether `path` is a symlink whose target is a directory. Symlinks to files remain
 /// ordinary inputs; directory symlinks are skipped so recursive scans cannot loop.
 fn is_directory_symlink(path: &Path) -> bool {
-    let link = match std::fs::symlink_metadata(path) {
-        Ok(link) => link,
-        // The parent path itself may already contain a symlink cycle.
-        Err(error) => return error.kind() == std::io::ErrorKind::FilesystemLoop,
+    let Ok(link) = std::fs::symlink_metadata(path) else {
+        // An unresolved path must not be followed during a recursive scan.
+        return true;
     };
     if !link.file_type().is_symlink() {
         return false;
     }
+    // If a symlink target cannot be resolved, do not recurse through it.
+    // This avoids relying on unstable ErrorKind variants for filesystem-loop errors.
     match std::fs::metadata(path) {
         Ok(target) => target.is_dir(),
-        Err(error) => error.kind() == std::io::ErrorKind::FilesystemLoop,
+        Err(_) => true,
     }
 }
 
