@@ -22,21 +22,21 @@ export default function LookupDemo() {
     >
       <figcaption id="lookup-caption" className="flex flex-wrap justify-between gap-2 border-b border-white/15 px-5 py-4 font-mono text-xs text-[#c4c6c6]">
         <span>Pro · {lookup.tool}</span>
-        <span>Local MCP run · 13 Dec 2026</span>
+        <span>Local MCP run · 18 Dec 2026</span>
       </figcaption>
       <div className="p-5 sm:px-6">
         <h2 className="flex flex-wrap items-baseline gap-3 font-mono text-xl font-medium sm:text-2xl">
           {result.package} <span className="text-[#e0763f]">→</span> {result.crates[0].name}
         </h2>
         <p className="mt-3 text-[15px] leading-relaxed">
-          Axios rejects a 404. The lookup suggests <code>error_for_status()</code> to make Reqwest reject it too.
+          Axios rejects anything outside 2xx. The lookup points to the check below: only <code>status().is_success()</code> matched it on every response.
         </p>
         <details className="group mt-1">
           <summary className={summary}>
             Inspect the lookup <span aria-hidden="true" className="group-open:rotate-45">+</span>
           </summary>
           <div className="pb-4 text-sm leading-relaxed">
-            <p>We ran the Pro server locally with a test account. The catalog marks this entry as {result.reviewed ? 'reviewed' : 'unreviewed'}.</p>
+            <p>We ran the Pro server locally with a test account. Each difference says whether a recorded check backs it (<code>verified</code>). The catalog marks the entry as a whole {result.reviewed ? 'reviewed' : 'unreviewed'}.</p>
             <pre className="my-3 whitespace-pre-wrap rounded-md bg-white/5 p-3 text-xs [overflow-wrap:anywhere]">
               <code>{JSON.stringify(lookup, null, 2)}</code>
             </pre>

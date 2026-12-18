@@ -2460,6 +2460,42 @@ fn python_gate_uses_the_selected_pyo3_interpreter() {
             );
         }
     }
+
+    let venv_first = std::env::join_paths(
+        std::env::split_paths(&gate_path)
+            .take(1)
+            .chain(std::iter::once(venv.join("bin")))
+            .chain(std::env::split_paths(&gate_path).skip(1)),
+    )
+    .unwrap();
+    for (path, user) in [(&venv_first, None), (&gate_path, Some(&selected))] {
+        let _ = std::fs::remove_file(&trace_path);
+        let mut gate = common::cli();
+        gate.args(["gate", "port", "--json"])
+            .env_remove("PYO3_PYTHON")
+            .env("PATH", path)
+            .env("CARGO_SHIM_TRACE", &trace_path)
+            .env("CARGO_SHIM_REAL", &real_cargo)
+            .current_dir(root_path);
+        if let Some(user) = user {
+            gate.env("PYO3_PYTHON", user);
+        }
+        let out = gate.output().unwrap();
+        let trace = std::fs::read_to_string(&trace_path).unwrap_or_default();
+        for cmd in ["clippy", "test", "build"] {
+            let seen: Vec<&str> = trace
+                .lines()
+                .filter_map(|line| line.split_once('\t'))
+                .filter(|(logged, _)| *logged == cmd)
+                .map(|(_, pyo3_python)| pyo3_python)
+                .collect();
+            assert!(
+                !seen.is_empty() && seen.iter().all(|p| *p == expected_python),
+                "cargo {cmd} with user PYO3_PYTHON {user:?}:\n{trace}\n{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
+    }
 }
 
 #[test]
@@ -6978,6 +7014,7 @@ fn go_lets_its_agent_run_diff_while_it_holds_the_recording() {
     std::fs::write(
         &agent,
         "cat > /dev/null\n\
+         printf '%s' \"$PYO3_PYTHON\" > pyo3_python\n\
          cat > src/port.rs <<'RS'\n\
          pub fn score(s: String) -> Result<i64, String> {\n    \
          Ok(s.chars().map(|c| i64::from(u32::from(c) % 7)).sum())\n\
@@ -7001,8 +7038,17 @@ fn go_lets_its_agent_run_diff_while_it_holds_the_recording() {
         .output()
         .unwrap();
     let diffed = std::fs::read_to_string(repo.join("rust/score-rs/diffed")).unwrap_or_default();
+    let pinned =
+        std::fs::read_to_string(repo.join("rust/score-rs/pyo3_python")).unwrap_or_default();
     let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_default();
     std::fs::remove_dir_all(&repo).unwrap();
+    match std::env::var_os("PYO3_PYTHON") {
+        Some(user) => assert_eq!(std::ffi::OsStr::new(&pinned), user),
+        None => assert!(
+            Path::new(&pinned).is_absolute() && Path::new(&pinned).is_file(),
+            "the agent ran without a pinned PYO3_PYTHON: {pinned:?}"
+        ),
+    }
     assert_eq!(
         diffed.trim(),
         "0",

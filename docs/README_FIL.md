@@ -6,62 +6,300 @@
 
 <h1 align="center">Rust Anything</h1>
 
-<p align="center">
-<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="bersyon sa crates.io"></a>
-<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="bersyon sa npm"></a>
-<a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
-<a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="sumali sa Discord"></a>
-<a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="lisensyang MIT"></a><br>
-<a href="https://rustanything.ai/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Frustanything.ai%2Fbadge-downloads.json&style=flat" alt="kabuuang downloads"></a>
-</p>
+<p align="center"><b>Suriin ang isang Rust port laban sa programang papalitan nito.</b></p>
 
 <p align="center">
-I-port ang iyong app sa Rust gamit ang coding agent mo, at patunayang pareho pa rin ang kilos nito. Libre at open source, tumatakbo sa sarili mong makina, at hindi nangangailangan ng account.
+<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="Bersyon sa crates.io"></a>
+<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="Bersyon sa npm"></a>
+<a href="#aktibidad-ng-proyekto"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="Mga GitHub star"></a>
+<a href="#lisensya"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Lisensyang MIT"></a>
 </p>
 
-<p align="center">
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="Rust Anything sa Trendshift" width="250" height="55"/></a>
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="Rust Anything sa Trendshift" width="250" height="55"/></a>
-</p>
+Nire-record ng Rust Anything ang ginagawa ng isang programa, nire-replay ang parehong mga input laban sa Rust, at ipinapakita kung saan nagkakaiba ang dalawa. Patakbuhin ito nang lokal, may coding agent man o wala. Walang account o telemetry.
 
-<p align="center"><b>Dokumentasyon:</b> <a href="https://rustanything.ai/">https://rustanything.ai/</a></p>
+<table>
+<tr>
+<td width="33%" valign="top">
+<img src="assets/mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything</b><br>
+Ang libre at open source na CLI. I-record ang original, i-replay laban sa Rust, at i-gate ang resulta.<br>
+<a href="#i-install">I-install</a>
+</td>
+<td width="33%" valign="top">
+<img src="assets/pro-mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything Pro</b><br>
+Sulit ba ang Rust? Makatotohanang saklaw ng pagbilis at ang token cost ng bawat plano, kasama ang 52 migration skill.<br>
+<a href="https://rustanything.ai/pro">Tingnan ang Pro</a>
+</td>
+<td width="33%" valign="top">
+<a href="https://github.com/erkamyaman/rustify"><img src="https://raw.githubusercontent.com/erkamyaman/rustify/main/assets/rustify.png" width="44" height="44" alt=""></a><br>
+<b>Rustify</b><br>
+Ang Mac app. Suriin ang isang proyekto, pagkatapos ay i-port ang isang function, CLI o HTTP server.<br>
+<a href="https://github.com/erkamyaman/rustify/releases/latest">I-download para sa Mac</a>
+</td>
+</tr>
+</table>
 
-<p align="center"><a href="translations.md">🌐 Iba pang mga wika</a></p>
+[I-install](#i-install) · [Sulit ba ang Rust?](#sulit-ba-ang-rust) · [Subukan](#subukan) · [Mga Resulta](#mga-resulta) · [Mga Wika](#mga-wika) · [Mga Command](#mga-command) · [Privacy](#seguridad-at-privacy) · [Docs](https://rustanything.ai/) · [Mga salin](translations.md)
 
-**[Halimbawa · Three-rs](examples/three-rs/README.md)** · [Thomas O’Neill](https://github.com/oneilltomhq) · [three-rs](https://github.com/oneilltomhq/three-rs)
+## I-install
 
-<p align="center">
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="webgpu_ocean"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="webgpu_tsl_vfx_tornado"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="webgpu_compute_particles_snow"></a>
-</p>
+Kapag naka-install na ang Cargo, patakbuhin ang mga command na ito nang isa-isa sa isang proyektong pinagkakatiwalaan mo.
 
-Sa 504 na dagdag na input, nakakita kami ng 63 pagkakaiba sa kopyang sinadya naming baguhin. Tumugma sa JavaScript ang orihinal na Rust code sa lahat ng 4,812 na tawag.
+```sh
+cargo install rust-anything
+rust-anything doctor
+rust-anything analyze .
+```
 
-[GET /posts · HTTP 200](https://rustanything.ai/verify#replay) · [Aktibidad ng proyekto](assets/activity.svg) · [CSV](assets/activity.csv)
+Sinusuri ng `doctor` ang mga tool mo. Kung ang iniuulat lang nito ay kulang na agent setup, puwede mo pa ring patakbuhin ang `analyze` at subukan ang halimbawa sa ibaba. [Inaayos ng `analyze` ang mga kandidato ayon sa runtime dependency](how-it-works.md#reading-a-recommendation) at minamarkahan ang mga panganib nang hindi gumagamit ng model o binabago ang code mo.
 
-<details>
-<summary>Subukan ang verifier · Node.js 22.6+, Cargo, rustfmt, Clippy</summary>
+[npm, Homebrew, Scoop, Debian at Nix](install.md) · [Ikonekta ang coding agent mo](install.md#agents) · [Dokumentasyon](https://rustanything.ai/) · [Reference para sa agents](https://rustanything.ai/llms.txt)
+
+## Sulit ba ang Rust?
+
+Bago mag-port ng kahit ano, sukatin ang isang totoong run. Pina-profile ito ng `worth-it` at sumasagot batay sa ceiling: ang pinakamalaking posibleng pagbilis ng buong run kung walang oras na kinukuha ang isang function.
+
+```sh
+rust-anything worth-it . -- python3 bench.py
+```
+
+```text
+# Is Rust worth it? Worth a closer look
+
+Porting levenshtein (text.py:1) alone could make the whole run up to 9.34x faster,
+at or above the 1.30x target. That is a ceiling: a real port lands below it.
+
+- Best single function: levenshtein (text.py:1), 89% of the run including the calls
+  it makes, ceiling 9.34x
+- Rough agent cost per function: 0.3M to 3.9M tokens (middle 1.1M); 21 of 32
+  recorded ports passed
+```
+
+Kapag kahit ang pag-port ng lahat ng sariling code ng proyekto ay hindi aabot sa target, sinasabi nito ang **keep the original** (panatilihin ang original). Kinuha ang token cost mula sa 32 agent port na ni-record namin. [Paano kinukuwenta ang sagot](https://rustanything.ai/docs/concepts/worth-it)
+
+Ginagawa ng [Pro](https://rustanything.ai/pro#worth-it) ang parehong sukat na isang makatotohanang saklaw ng pagbilis, kasama ang token cost at pass rate ng bawat plano, mula sa mga na-record na port. Mga ref, numero at pangalan ng public package lang ang ipinapadala; nananatili sa computer mo ang mga pangalan ng function at file. Ginagawa ng [Rustify](https://github.com/erkamyaman/rustify) ang dalawa mula sa Assess page nito.
+
+## Subukan
+
+### Makakalusot ba ang isang port kung kinabisado lang nito ang mga sagot?
+
+Gamit ang Node.js 22.6+, Rust, Cargo, rustfmt at Clippy, patakbuhin ang built-in na experiment na ito. Gumagawa ito ng pansamantalang proyekto.
 
 ```sh
 rust-anything selftest --lang ts --only hard-coded-table --only good-port
 ```
 
+Sa run namin gamit ang v6.1.0, kinopya ng unang port ang **35 na-record na value** sa source nito. Nahuli ito ng gate. Pumasa ang tamang port. [Tingnan ang test](../tests/selftest.rs).
+
+### Hulihin ang mali sa sarili mong port
+
+Sinusuri ng isang TypeScript function kung may `@` ang isang string. Gumagamit ng `starts_with` ang unang Rust port. Nagko-compile ito at tama nitong tinatanggihan ang `"plain"`, pero nalalampasan nito ang `"a@b"`.
+
+```text
+comparison: exact
+1/2 cases match
+- hasAt("a@b"): expected {"ok":true}, got {"ok":false}
+  at return $ (value): expected true, got false
+  from inputs (inputs.jsonl:1)
+```
+
+Baguhin ang isang linya at i-replay ang **parehong recording**.
+
+```diff
+-    Ok(text.starts_with('@'))
++    Ok(text.contains('@'))
+```
+
+```text
+2/2 cases match
+pass  held-out    50 fresh and 50 perturbed inputs match the original
+Gate passed.
+```
+
+[Patakbuhin ang halimbawa mula sa simula](examples/first-port.md) nang walang agent. Ipinapakita ng mga sipi sa itaas ang dalawang na-record na tawag at ang 100 dagdag na paghahambing mula sa isang gate run.
+
+**Ano ang ibig sabihin ng pagpasa.** Ikinukumpara ng `diff` ang port sa recording ayon sa mga napiling rule. Ang pumasang `gate` ay nangangahulugang nalampasan ng port ang mga naka-configure na check para sa behavior, kalidad ng build at tests. Kung suportado, sumusubok din ang `gate` ng mga bagong input. Tingnan sa report ang [mga tinanggap na pagkakaiba, mga kilalang failure at mga nilaktawang input](how-it-works.md#what-loosens-a-verdict). Puwede pa ring kumilos nang iba ang mga input na hindi pa nasusubukan.
+
+[Tingnan kung ano ang hindi nakuha ng recording](verification-confidence.md) gamit ang `rust-anything coverage rust/check-rs`. Patakbuhin ang `rust-anything confidence rust/check-rs` para suriin ang ebidensya.
+
+Para sa sarili mong proyekto, ikinokonekta ng `rust-anything setup` ang agent mo. Kung nagbe-benchmark ka gamit ang `node bench.mjs`, halimbawa, pina-profile ng `rust-anything go -- node bench.mjs` ang workload na iyon at naghahanda ng porting task. Idagdag ang `--agent codex` bago ang `--` para [patakbuhin ang buong workflow](how-it-works.md#the-loop), na puwedeng maglipat ng callers sa Rust sa mga suportadong proyekto.
+
+## Saan ako magsisimula?
+
+| Ang tanong mo | Unang hakbang |
+| --- | --- |
+| Sulit ba ang Rust para sa proyekto ko? | Patakbuhin ang `rust-anything worth-it . -- <your workload>`. Sinusukat nito ang isang totoong run at sinasabi kung kailan dapat panatilihin ang original. |
+| Aling module ang dapat kong unang ilipat? | [Basahin ang migration plan](how-it-works.md#reading-a-recommendation) mula sa `rust-anything analyze .`. |
+| Puwede ba akong magsimula bago magsulat ng Rust? | [I-capture ang lokal na HTTP traffic](#buong-app). I-save lang ang buong requests at responses kung synthetic data ang gamit. |
+| Parehong nagbalik ng 200 ang dalawang server. Nagbago ba ang response? | [Tingnan ang binagong title na bumagsak sa replay](https://rustanything.ai/verify#replay), pagkatapos ay [patakbuhin ang parehong check](../demo/real-world/json-server-rs/README.md#check-the-verifier). |
+| Gaano karami pa ang tumatakbo sa original? | [Ikumpara ang matches sa fallbacks](#mga-resulta) bago ito alisin. |
+| Bibilis ba ng Rust ang isang masikip na loop? | [Sukatin ang cost ng pagtawid sa hangganan ng mga wika](examples/three-rs/README.md#at-what-size-did-batching-pay-off). |
+
+## Bakit
+
+Pinatakbo ng dalawang tawag sa itaas ang bawat linya ng TypeScript function. Palitan ang `"a@b"` ng `"@ab"` at papasa ang maling port sa parehong case na may parehong line coverage. Ang mahirap sa isang migration ay ang pagpapasya kung **aling behavior ang dapat manatiling pareho** at ang pagpili ng mga input na makakahuli sa pagbabago.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-dark.svg">
+    <img src="assets/how-it-works-light.svg" width="880" alt="Suriin ang proyekto, i-record ang original, i-port ang isang unit at suriin ang resulta">
+  </picture>
+</p>
+
+## Mga Resulta
+
+Puwedeng ibalik ng isang Rust front door ang isang request sa orihinal na programa. Puwede pa ring tumugma sa recording ang request na iyon. Binibilang ng **Rust lang** ang mga run na natapos nang walang ganoong fallback.
+
+| Proyekto | Mga na-record na match | Rust lang | Fallback sa original |
+| --- | ---: | ---: | ---: |
+| [Prettier](real-world.md#prettier) | 17,224 / 17,224 | 15,861 (92.1%) | 1,363 (7.9%) |
+| [ESLint](real-world.md#eslint) | 10,585 / 10,585 | 10,204 (96.4%) | 381 (3.6%) |
+| [json-server](real-world.md#json-server) | 514 / 514 | 514 (100%) | 0 (0%) |
+
+Gumawa ang Prettier ng output na byte-identical. Tumugma ang ESLint sa stdout, stderr at exit codes. Pinagsilbihan ng final na json-server binary ang lahat ng 514 na na-record na HTTP request nang walang Node.
+
+Nagbalik pa rin ng 200 ang isang binagong post title, at minarkahan ng replay ang body sa linya 4, column 17. [Tingnan ang bumagsak na replay at ang pag-ayos](https://rustanything.ai/verify#replay).
+
+**Nakadepende sa workload ang bilis.** Umabot ng 0.20 s ang Prettier CLI kumpara sa 3.63 s sa 59 na file ng repository (**18×**). Karamihan sa pakinabang na iyon ay galing sa pag-iwas sa Node startup. Sa isang hiwalay at warmed-up na benchmark sa 2,360 file, mga **7×** ang median na pagbilis bawat file. Gamit ang 50 connection, nagsilbi ang json-server ng 115,000 kumpara sa 19,700 `GET /posts` request bawat segundo sa isang run.
+
+| Library | Tugma / na-record | Ang ipinakita ng mga run |
+| --- | ---: | --- |
+| [ffmpeg libavutil](real-world.md#ffmpeg) | 225,980 / 226,447 | May undefined C behavior ang natitirang 467 tawag. Nilaktawan ito ng driver at isinama sa bilang ng pumasa. |
+| [Fuse.js](real-world.md#fusejs) | 3,414 / 3,414 | **32×** mas mabilis ang fuzzy search sa 50,000 string sa lahat ng core at 5.3× sa isa. |
+| [vercel/ms](real-world.md#vercelms) | 975 / 975 | **18×** mas mabilis ang pag-parse ng batch na 100,000 string sa lahat ng core, 3.4× kasama ang unang transfer. |
+| [Three-rs math](case-studies.md#three-rs) ni [Thomas O’Neill](https://github.com/oneilltomhq) | 4,812 / 4,812 | Sa isang Apple M4, tinalo ng custom Rust binding ang JS sa 0/15 timing pair sa isang curve bawat tawag, 2/15 sa 20 at 14/15 sa 50. [Lahat ng 150 pair](../website/content/three-rs-sweeps.json) |
+| [Maskito](real-world.md#maskito) | 16,256 / 16,256 | Tumugma ang isa pang 964 held-out input. **7.6×** mas mabilis bawat tawag ang isang number mask. Mas mabagal kaysa JavaScript ang isang phone pattern (0.52×) at ang `parseDate` (0.72×). |
+
+Gamitin ang `bench` para sukatin ang cost ng pagtawid sa hangganan ng mga wika. Para sa maliliit na function, puwedeng mas mahalaga ang pag-batch ng mga tawag kaysa sa bilis ng isang tawag. [Buong runs, commands at limitasyon](real-world.md)
+
+## Paano Ito Gumagana
+
+Para sa isang unit, ginagawa ng `bridge` ang Rust crate at ang bindings nito. Patakbuhin ang `record` laban sa original, i-implement ang `src/port.rs`, pagkatapos ay patakbuhin ang `build`, `diff` at `gate`. Gamitin ang `bench` para tingnan kung talagang nakikinabang ang callers. [Tingnan ang mga command nang sunod-sunod](how-it-works.md#the-loop).
+
+<details>
+<summary>Migration checklist</summary>
+
+1. **Unahing i-record ang original.** Magsimula sa integration tests, golden files o nilinis na halimbawa ng totoong requests. Gamitin ang `record --from-tests` kung suportado. Isama ang failures at [mga side effect na nakikita](how-it-works.md#what-a-call-is-compared-on).
+2. **Isang bahagi lang ang ilipat bawat pagkakataon.** Pumili ng module at mga endpoint nito na kaya mong i-rollback nang hiwalay. Panatilihing tumatakbo ang parehong bersyon. Kung suportado, ikinukumpara ng `shadow` ang mga tawag habang sumasagot pa ang original.
+3. **Gawing malinaw ang interface.** Gumamit ng language bindings, C ABI o shared na request at response schema. Gamitin ang [`contract`](how-it-works.md#check-one-boundary-in-two-jobs) para i-verify ang recording ng original at i-replay ang parehong cases sa built na Rust bindings.
+4. **I-automate ang mga paulit-ulit na edit.** Para sa mga paulit-ulit na pagbabago gaya ng pag-rename ng symbols, suriin nang isang beses ang isang deterministic script, i-test ito sa fixtures at i-replay ang output nito sa CI. Ginagabayan ng [project rules](how-it-works.md#port-rules) ang agents. Ipinapatupad ng tests ang behavior.
+5. **Piliin kung kailan gagamit ng AI.** Hayaang hawakan ng generator ang bindings. Ipagawa sa agent ang draft ng hindi pamilyar na code o magmungkahi ng edge cases kapag nakakatulong. Kaya mong isulat ang port at patakbuhin ang bawat check nang walang model.
+6. **Suriin bago ang rollout.** Ipasuri sa isang tao ang generated code, mga hindi maipaliwanag na pagkakaiba at mga iminungkahing exception. Para sa isang service, [i-test ang rollback](rollout.md#exercise-the-kill-switch-before-anything-moves), pagkatapos ay gamitin ang proxy mo para magpadala ng maliit na bahagi ng traffic sa Rust at ikumpara ang mga resulta.
+7. **Magtakda ng petsa ng pagreretiro.** Pangalanan ang may-ari at pagkasunduan ang ebidensyang kailangan para burahin ang lumang path. Suriin ang totoong traffic, ayusin ang natitirang fallbacks at kumpirmahin ang rollback plan bago ang cutover.
+
+**Nag-a-upgrade ng dating port?** Kung ang huling gate ay nag-store lang ng bilang ng mga entry sa `known-diffs.jsonl`, suriin ang mga entry na iyon nang isang beses. Kung tinatanggap mo pa rin ang mga ito, patakbuhin ulit ang `gate` gamit ang `--accept-known-diffs N` na ipini-print nito. Ang pagpapalit ng isang nasuring exception ay nangangailangan na ngayon ng bagong review kahit pareho pa rin ang bilang.
+
 </details>
 
+### Buong app
 
-<p align="center"><sub>Ang saling ito ay pinananatili ng komunidad at maaaring hindi pa updated gaya ng <a href="../README.md">README sa English</a>.</sub></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-app-dark.svg">
+    <img src="assets/how-it-works-app-light.svg" width="880" alt="I-record ang totoong requests, ilipat ang units sa Rust at tingnan kung may natitirang fallbacks bago alisin ang original">
+  </picture>
+</p>
 
-> [!IMPORTANT]
-> **Walang crypto token.** Walang coin o token ang proyektong ito, at hindi kailanman magkakaroon. Anumang token na gumagamit ng pangalan nito o ng pangalan ko (halimbawa sa pump.fun) ay hindi akin: hindi ko ito ginawa, hindi ko ito sinusuportahan, at wala akong kinukuhang pera mula rito. Huwag itong bilhin.
+**Ang original na server lang ang mayroon ka?** [I-capture ang lokal na HTTP traffic](whole-apps.md#capture-http-traffic-from-one-server) bago magsulat ng Rust. Nire-record nito ang timings, status codes at laki ng body. Idagdag lang ang `--save-cases` para sa synthetic na test data para ma-save ang plaintext na requests at responses para sa replay.
+
+```sh
+rust-anything app capture --upstream 127.0.0.1:3000 --listen 8080 --out trace-01
+# After stopping capture, inspect the trace offline.
+rust-anything app inspect trace-01 --status 404
+```
+
+Para sa isang CLI o server, kinukuha ng `app record` ang totoong interactions. Isama ang side effects na mahalaga sa iyo, gaya ng [webhooks, mail o pagbabago sa database](whole-apps.md#side-effects-email-webhooks-and-databases). Hinahayaan ng `app front-door` na hawakan ng Rust ang ilang request at ipinapasa ang iba. Gamitin ang `app replay` para subaybayan ang matches at fallbacks habang inililipat mo ang bawat route.
+
+Patakbuhin ang `rust-anything obligations . --check` para hanapin ang mga puwang at suriin ang mga iminungkahing waiver. Kapag pumasa na ang replay nang walang fallback at pumasa ang bawat unit sa gate nito, kayang gumawa ng `app lift` ng standalone na Rust app. [Gabay sa buong app](whole-apps.md) · [Rollout at rollback](rollout.md) · [Mga limitasyon ng verification](how-it-works.md#what-it-cant-catch)
+
+## Mga case study
+
+- **[Three-rs](case-studies.md#three-rs)**: isang Rust port ng Three.js na dalawang beses na mas mabilis gumalaw ang mga ilaw. Na-replay at tumugma ang apat na CPU workload; pumasa sa 4,308 check ang isang sinadyang shortcut hanggang mahuli ito ng 504 na bagong input.
+- **[Paano ito ginawa ng Anthropic](case-studies.md#how-anthropic-did-it)**: patakbuhin ang model nang isang beses, i-replay ang output nito sa parehong bersyon. Mga 70% na mas kaunting CPU bawat request matapos ilipat ang Messages API sa Rust.
+- **[Paano ito ginawa ng Shopify](case-studies.md#how-shopify-did-it)**: ang Storefront Renderer, mula Ruby papuntang Rust sa mga 90 araw, na hinahatulan ng mga naka-save na halimbawa ang bawat pagbabago. Kalahati ng CPU at kalahati ng median response time.
+
+## Mga Wika
+
+| Wika | Status | Sinubukan sa |
+| --- | --- | --- |
+| TypeScript/JavaScript | Verified | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
+| Python | Verified | `colorsys` ng CPython (2,400/2,400 cases) |
+| Go | Verified | `path` ng Go (2,642/2,642) |
+| Ruby | Verified | `shellwords` ng Ruby 3.3 (1,617/1,617) |
+| Java | Verified | JDK 21 sa likod ng facade (4,492/4,492) |
+| C | Verified | libavutil ng ffmpeg, glibc |
+| C# | Verified | Google.Protobuf (2,941/2,941) |
+| PHP | Verified | PEAR `XML_Util` (1,838/1,838) |
+| Kotlin | Tested | fixtures ng repository na ito; Android sa isang TV, 279 sa 291 cases ang tumugma, 12 ang hindi pa sinisiyasat |
+| PowerShell | Tested | fixtures ng repository na ito |
+| Swift | Tested | fixtures ng repository na ito |
+
+Ang **Verified** ay nangangahulugang na-port nang end-to-end sa totoong code na isinulat ng ibang tao; ang **Tested** ay nangangahulugang saklaw ito ng tests ng repository na ito gamit ang fixtures. Bawat run, kasama ang petsa at kung paano ito sinuri: [STATUS.md](STATUS.md).
+
+## Mga Command
+
+<details>
+<summary>Ipakita ang command reference</summary>
+
+| Command | Gamit |
+| --- | --- |
+| `rust-anything go -- <workload>` | I-profile ang isang workload at maghanda ng port. Idagdag ang `--agent` para patakbuhin ng agent ito hanggang verification at benchmarking. |
+| `rust-anything worth-it <repo> -- <workload>` | Sulit ba ang port? Ang nasukat na ceiling, ang pinakamainam na function na i-port at tantiyang token cost (`--target 1.5`) |
+| `rust-anything analyze <repo>` | Naka-rank na migration plan: units, readiness, risks at dependencies |
+| `rust-anything profile <repo> -- <workload>` | Ano ang mainit sa totoong workload, at ano ang dapat i-port o i-batch |
+| `rust-anything bridge <repo> <unit>` | Rust crate na may bindings para sa isang unit, stubs sa `src/port.rs` |
+| `rust-anything record <crate>` | I-record ang ibinabalik, itinatapon at ipini-print ng original (`--inputs`, `--from-tests`, `--pin-clock`) |
+| `rust-anything explore <crate>` | Bawat state na naaabot ng isang class, bawat isa sa pinakamaikling sequence ng tawag (`--dot` ang gumuguhit ng graph) |
+| `rust-anything diff <crate>` | Ikumpara ang port sa recording at ipakita ang mga pagkakaiba |
+| `rust-anything bench <crate> --batch-sweep <function>` | Para sa isang generated na JS/TS N-API batch, hanapin ang pinakamaliit na nasubukang size na tuloy-tuloy na panalo laban sa JS. [Paraan at limitasyon](https://rustanything.ai/docs/concepts/bench#find-a-batch-size) |
+| `rust-anything bench <crate>` | Orasan ang original at Rust sa mga na-record na case, kasama ang bridge; binabanggit ang load average at bersyon ng Node at nagbababala kapag mali ang alinman |
+| `rust-anything fuzz <crate>` | Mga bagong input sa parehong panig: ang hindi nasaklaw ng recording |
+| `rust-anything gate <crate>` | Suriin ang recording, behavior, build, tests at mga desisyon sa review |
+| `rust-anything selftest` | Maglagay ng maling ports sa isang scratch folder at tiyaking tinatanggihan ng `diff` at `gate` ang bawat isa |
+| `rust-anything enable` / `disable <crate>` | Ilipat ang callers sa Rust, o ibalik |
+| `rust-anything report <crate>` | `REPORT.md` at isang card para sa pull request |
+| `rust-anything contract` | Suriin nang hiwalay ang [recording ng original at ang built na bridge](how-it-works.md#check-one-boundary-in-two-jobs) |
+| `rust-anything app inspect` | I-filter ang [offline na HTTP traces](whole-apps.md#inspect-a-capture-offline) ayon sa status, method at latency |
+| `rust-anything app shadow-replay` | [I-replay ang na-record na dependency calls](shadow-replay.md) nang sunod-sunod at hanapin ang unang mismatch. Source build. |
+| `rust-anything app client-check` | [Suriin ang behavior ng client](shadow-replay.md#check-a-client-port) laban sa pitong offline test plan. Source build. |
+| `rust-anything app shadow` | Ikumpara ang [bawat ika-N na read request sa ilalim ng isang route](whole-apps.md#shadow-live-traffic) habang sumasagot ang original |
+| `rust-anything app capture` | I-trace ang isang lokal na server at, kung gusto, i-save ang HTTP cases para sa replay |
+| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | I-port ang buong CLI o server |
+| `rust-anything obligations <repo>` | Ang iniaalok ng original, at gamit ang `--check`, ang humaharang pa sa `app lift` |
+| `rust-anything result <id>` | Basahin ang bahagi ng result na masyadong malaki para ibigay nang buo (`--detail summary` o `auto` ang nagtatago nito), gamit ang JSON pointer, `--match` at pages |
+| `rust-anything rules <repo> --add "<rule>"` | Behavior na itinama mo, pinapanatili ng bawat susunod na port |
+| `rust-anything map <repo>` | Bawat unit, ang crate nito, cases at huling diff |
+| `rust-anything cases <crate>` | Bawat function: mga case, bahaging nag-throw ng error, pinakamadalas na error; idinadagdag ng `--stats` ang uri ng value bawat argument at resulta; inililista ng `--minimize` ang mga case na walang bagong idinadagdag |
+| `rust-anything log <repo>` | Bawat pag-on o pag-off, wire, lift at gate result, mula sa `rust/audit.jsonl` |
+| `rust-anything setup` / `doctor` / `mcp` | I-install para sa agents, suriin ang runtimes, MCP server |
+
+</details>
+
+## Seguridad at Privacy
+
+Pinapatakbo ng recording ang totoong code ng original. Magtrabaho sa isang kopya, at ituro ang server sa isang test database.
+Pinapatakbo ito ng `record --sandbox` at `app record --sandbox` nang walang network, read-only ang repository
+at may CPU limit (sandbox-exec sa macOS, bubblewrap sa Linux; sinusuri ito ng `doctor`). Walang
+memory limit sa macOS, at hindi pa napapatakbo ang Linux path (tingnan ang [STATUS](STATUS.md)).
+
+Sa makina mo tumatakbo ang rust-anything. Walang ipinapadala ang CLI, ang lokal na MCP server nito at ang kasamang skill mula sa code, recordings o results mo kahit saan, walang kinokolektang telemetry, at hindi kailangan ng account. Ang umaabot sa network ay ang pinapatakbo mo o ng agent mo: Cargo, ang package managers na kailangan ng original mo, at ang RustSec database kapag pinapatakbo ng `gate` ang `cargo deny` o `cargo audit`. Detalye: [Privacy](privacy.md).
+
+## Konsultasyon
+
+Naglilipat ka ba ng codebase sa Rust? Nag-aalok ako ng konsultasyon para sa Rust migrations: [hello@rustanything.ai](mailto:hello@rustanything.ai)
 
 ## Mga Sponsor
 
-<p align="center">Ginawa sa Türkiye 🇹🇷 ni <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Libre at open source ang Rust Anything. Kung nakakatulong ito sa trabaho mo, makakatulong ang sponsorship mo para magpatuloy ang development.</p>
+<p align="center">
+  Ginawa sa Türkiye 🇹🇷 ni <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
+  X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+  Libre at open source ang Rust Anything. Kung nakakatulong ito sa trabaho mo, makakatulong ang sponsorship mo para magpatuloy ito.
+</p>
 
-<p align="center"><sub><b>Walang Rust Anything coin o token.</b> Hindi konektado sa proyektong ito ang sinumang nag-aalok o nagbebenta nito. Mag-ingat sa anumang kahina-hinalang gumagamit ng pangalang ito.</sub></p>
+<p align="center"><sub>Una ang kaligtasan mo: nakakakuha ang sponsors ng logo at link dito, at shout-out sa social media. Walang bayad na rekomendasyon at walang setup guide para sa mga third-party AI API reseller, kaya walang anuman dito na magtutulak sa code, keys o data mo sa lugar na hindi mo pinili.</sub></p>
+
+<p align="center"><sub><b>Walang Rust Anything coin o token.</b> Hindi konektado sa proyektong ito o sa akin ang sinumang nag-aalok o nagbebenta nito. Huwag magtiwala sa anumang kahina-hinalang gumagamit ng mga pangalang ito.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -115,133 +353,31 @@ Libre at open source ang Rust Anything. Kung nakakatulong ito sa trabaho mo, mak
 
 <p align="center">Sponsorship bilang kumpanya, o iba pa? <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
 
-## Mabilis na Pagsisimula
-
-Ilagay ito sa coding agent mo:
-
-```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
-```
-
-O ikaw mismo ang mag-install:
-
-```sh
-cargo install rust-anything   # o: npm install -g rust-anything
-rust-anything setup           # idagdag sa Claude Code, Codex, Cursor, Gemini CLI at OpenCode
-rust-anything doctor          # suriin ang mga runtime na kailangan ng original app
-```
-
-O gumamit ng package manager:
-
-```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
-scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
-scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
-nix run github:erkamyaman/rust-anything                                # Nix
-```
-
-**Para sa mga agent:** basahin ang [rustanything.ai/llms.txt](https://rustanything.ai/llms.txt) para sa installation steps, lahat ng command, at buong workflow ng pag-port.
-
-> [!WARNING]
-> Pinapatakbo ng recording ang totoong code ng original app. Gumamit ng kopya ng proyekto at ikonekta ang server sa test database.
-> Pinapatakbo ng `record --sandbox` at `app record --sandbox` ang code nang walang network access, read-only ang repository, at may CPU limit (sandbox-exec sa macOS at bubblewrap sa Linux). Walang memory limit sa macOS, at hindi pa nasusubukan ang Linux path (tingnan ang [STATUS.md](STATUS.md)).
-
-## Paano Ito Gumagana
-
-**Ano ang ibig sabihin ng tapos na?** Ang aktuwal na behavior, hindi lang ang tests mo. Pinapatakbo ng `record` ang original gamit ang mga generated at ibinigay na input, at sine-save ang ibinabalik, errors, at output ng bawat tawag. Tapos lang ang port kapag pumasa ang `gate`: tugma ang bawat recorded case (kasama ang error types), at pumasa rin ang fmt, clippy, `cargo test`, `unsafe` check, stub check, at check laban sa mga sagot na kinopya lang sa port. Hindi ikinukumpara bilang default ang error messages. Gamitin ang `record --messages` para ikumpara ang mga ito sa mga susunod na `diff` at `gate`.
-
-**Hindi ito proof.** Sinusuri ng Rust Anything na tugma ang port sa orihinal na programa sa mga case na pinatakbo nito. Ang [Anneal](https://github.com/google/anneal) naman ay nagpapatunay ng Rust code laban sa isang spec, gaya ng walang undefined behavior ang `unsafe` code. Puwedeng magkaroon ng dalawa ang port na may `unsafe`: kapag naka-install ang Anneal, pinapatakbo ito ng `gate` at nagpi-print ng linyang `anneal`.
-
-**Piliin ang Python interpreter.** Itakda ang `RUST_ANYTHING_PYTHON` sa Python executable ng iyong virtual environment. Iyon ang interpreter na gagamitin sa pag-record, pag-diff, `gate`, pag-build at pag-enable ng Python. Ipinapakita ng `doctor` ang napiling executable. Sa `record --from-tests`, tumatakbo pa rin nang ayon sa ibinigay mo ang test command pagkatapos ng `--`.
-
-**Nagiging test cases ang sarili mong tests.** Pinapatakbo ng `record --from-tests -- npx jest` (o `pytest`) ang test suite ng original at nire-record ang mga tawag nito sa unit. Puwedeng gamitin ang `--pin-clock` para pareho ang oras at random values sa magkabilang panig.
-
-**Buong app: CLI at servers.** Nire-record ng `app record` ang CLI (exit code, stdout, stderr at mga file na isinulat) o, gamit ang `--http`, ang mga sagot ng server sa bawat request. Gumagawa ang `app front-door` ng `rust/app`, isang Rust binary na hahawak sa entry point at magpapasa sa original ng mga bahaging hindi pa naipo-port. Isa-isang inililipat ng `app wire` ang mga unit. Kailangang manatiling 100% ang `app replay` habang bumababa sa zero ang fallback rate. Iniiwan ng `app lift` ang isang purong Rust app.
-
-**Kasama sa pagsusuri ang side effects.** Dapat bumagsak ang port kung nakalimutan nitong magpadala ng webhook o email. Itinuturo ng `app record --effects http,smtp` (o `--effect-env WEBHOOK_URL=http-url`) ang app sa mga lokal na test stand-in na nagre-record ng bawat outgoing request at email. Nire-record naman ng `--db-dump "sqlite3 app.db .dump"` ang database pagkatapos ng bawat request. Tinitiyak ng replay na pareho ang ginagawa ng port.
-
-**Ano ang kailangang maipasa bago ang `app lift`?** Inililista ng `rust-anything obligations <repo>` ang mga kakayahan ng original (exports, commands, flags, routes, environment variables, at mga sinasadyang error). Iniuugnay ng `--evidence` ang bawat item sa recorded cases na sumasaklaw rito. Ipinapakita ng `obligations --check` kung ano pa ang humahadlang sa `app lift`. Tao pa rin ang magpapatunay (`obligations attest`) o magbibigay ng dahilan para hindi isama ang item (`obligations waive`); nire-record bilang ADR ang bawat desisyon.
-
-**Nagbabago pa ba ang original?** Muling pinapatakbo ng `app drift` ang original laban sa recording nito at inililista ang mga sagot na nagbago. Pinapatakbo naman ng [GitHub Action](install.md#in-ci) ang `gate` sa bawat push.
-
-**Ikaw ang nagpapasya.** Kapag itinama mo ang behavior ng port, itinatago ito ng `rules --add "<rule>"` at isinasama sa mga susunod na prompt ng agent. Nasa `<repo>/rust/` ang lahat ng ginagawa ng rust-anything.
-
-**Ulat o migration — ikaw ang pipili.** Ulat lang ang ginagawa ng `analyze` at `profile`: nagbibigay ang mga ito ng naka-rank na plano kung ano ang dapat i-port at kung aling bahagi ang mabigat sa aktuwal na workload. Hindi kailangan ng model para sa plano. Nagmi-migrate naman ng isang unit ang `go`: gumagawa ito ng bridge para sa pinakamabigat na function, nagre-record, ipinapasa ang port sa agent, nagbu-build, nagdi-diff at nagpapatakbo ng gate. I-a-activate lang ito kapag tugma ang lahat. Kailangan ng `go` ang `profile`, kaya gumagana ito sa TS/JS, Python, Go, Ruby at Java. Para sa PowerShell, manu-manong patakbuhin ang `bridge`, `record`, `diff`, `gate` at `enable`.
-
-**Gaano katagal ang isang run?** Isang unit ang ini-port ng bawat `go` run, na may hanggang `--rounds` na agent turns (3 bilang default): isang turn para sa port at kasunod na turn para sa bawat diff o gate na pumalya. Isang run naman bawat unit ang buong app, kaya puwede kang huminto pagkatapos ng alinman dito.
-
-**Murang model para sa plano, mas mahusay na model para sa port.** Hindi kailangan ng model para gumawa ng plano. Para sa pag-port, ipasa ang anumang agent command: `rust-anything go --agent "claude --model <model>" -- <workload>`.
-
-**Mga agent.** Idinadagdag ng `rust-anything setup` ang Rust Anything sa Claude Code, Codex, Cursor, Gemini CLI at OpenCode. Puwede ring patakbuhin ng ibang MCP client ang `rust-anything mcp`. Maaari ring i-install nang hiwalay ang skill gamit ang `npx skills add erkamyaman/rust-anything` (tingnan ang [installation guide](install.md)).
-
-## Paano ito ginawa ng Shopify
-
-Isinulat muli ng Shopify ang Storefront Renderer nito mula Ruby papuntang Rust sa loob ng mga 90 araw, sakto para sa Black Friday. Mga agent ang sumulat ng Rust, at ang mga naka-save na halimbawa ng behavior ng Ruby (tinatawag nilang specs) ang humatol sa bawat pagbabago: [90 days to Black Friday](https://shopify.engineering/rust) (Logan Martel, Disyembre 2026). Ayon sa mga numero ng artikulo:
-
-- 20 specs ang pumasa sa unang araw, at higit sa 34,000 sa dulo;
-- halos 20,000 PR ang na-merge bago ang Black Friday;
-- kalahati ng CPU at kalahati ng median response time ng Ruby, at bumaba nang 48% ang median server response time;
-- mga 350 bilyong request sa limang araw ng Black Friday at Cyber Monday, nang walang kahit isang incident.
-
-Hindi ginamit ng Shopify ang Rust Anything. Pareho ang approach, naka-package para sa app mo: ang recorded cases ang specs, hinahatulan ng `diff`, `gate` at `app replay` ang bawat pagbabago nang lokal, hinahanap ng `fuzz --keep`, `shadow` at `app shadow --keep` ang cases na walang sumulat, at inililipat ng front door ang isang unit sa bawat pagkakataon, may kill switch. Ang itinuturo ng kanilang write-up at kung aling command ang gumagawa ng bawat bahagi: [porting guide](porting-guide.md) at [rollout](rollout.md).
-
-## Mga Wika
-
-| Wika | Status | Sinubukan sa |
-| --- | --- | --- |
-| TypeScript/JavaScript | Verified | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
-| Python | Verified | CPython `colorsys` (2,400/2,400 cases) |
-| Go | Verified | Go `path` (2,642/2,642) |
-| Ruby | Verified | `shellwords` ng Ruby 3.3 (1,617/1,617) |
-| Java | Verified | JDK 21 facade (4,492/4,492) |
-| C | Verified | ffmpeg libavutil, glibc |
-| C# | Verified | Google.Protobuf (2,941/2,941) |
-| PHP | Verified | PEAR `XML_Util` (1,838/1,838) |
-| Kotlin | Tested | fixtures ng repository na ito |
-| PowerShell | Tested | fixtures ng repository na ito |
-| Swift | Tested | fixtures ng repository na ito |
-
-Ang **Verified** ay nangangahulugang na-port nang end-to-end sa totoong code na ginawa ng ibang tao. Ang **Tested** ay nangangahulugang saklaw ito ng tests ng repository gamit ang fixtures. Tingnan ang [STATUS.md](STATUS.md) para sa bawat run at detalye ng pagsusuri.
-
-## Mga Command
-
-| Command | Gamit |
-| --- | --- |
-| `rust-anything go -- <workload>` | I-profile, i-bridge ang pinakamabigat na function, i-record, ipasa sa agent, i-gate at i-activate |
-| `rust-anything analyze <repo>` | Naka-rank na migration plan: units, readiness, risks at dependencies |
-| `rust-anything profile <repo> -- <workload>` | Tukuyin ang mabibigat na bahagi sa aktuwal na workload |
-| `rust-anything bridge <repo> <unit>` | Gumawa ng Rust crate at bindings para sa isang unit |
-| `rust-anything record <crate>` | I-record ang ibinabalik, errors at output ng original |
-| `rust-anything explore <crate>` | I-explore ang states na naaabot ng isang class |
-| `rust-anything diff <crate>` | I-replay ang bawat recorded case laban sa Rust module |
-| `rust-anything bench <crate>` | Sukatin ang performance ng original at Rust |
-| `rust-anything fuzz <crate>` | Subukan ang parehong panig gamit ang mga bagong input |
-| `rust-anything gate <crate>` | Suriin kung pasado na ang port |
-| `rust-anything selftest` | Tiyaking tinatanggihan ng diff at gate ang mga maling port |
-| `rust-anything enable` / `disable <crate>` | Ilipat ang callers sa Rust o ibalik sa original |
-| `rust-anything report <crate>` | Gumawa ng `REPORT.md` at card para sa pull request |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | I-port ang buong CLI o server |
-| `rust-anything obligations <repo>` | Ilista ang capabilities ng original at mga humahadlang sa lift |
-| `rust-anything result <id>` | Basahin ang bahagi ng malaking result |
-| `rust-anything rules <repo> --add "<rule>"` | Itago ang behavior rule para sa mga susunod na port |
-| `rust-anything map <repo>` | Ipakita ang units, crate, cases at huling diff |
-| `rust-anything cases <crate>` | Bawat function: mga case, bahaging nag-throw ng error, pinakamadalas na error; idinadagdag ng `--stats` ang uri ng value bawat argument at resulta; inililista ng `--minimize` ang mga case na walang bagong idinadagdag |
-| `rust-anything log <repo>` | Ipakita ang mga activation, wire, lift at gate result |
-| `rust-anything setup` / `doctor` / `mcp` | I-set up para sa agents, suriin ang runtimes at patakbuhin ang MCP server |
-
-## Seguridad at Privacy
-
-Pinapatakbo ng recording ang aktuwal na code ng original. Magtrabaho sa kopya at gumamit ng test database para sa server. Pinapatakbo ng `record --sandbox` at `app record --sandbox` ang code nang walang network, read-only ang source tree at may CPU limit. Walang memory limit sa macOS, at hindi pa nasusubukan ang Linux path (tingnan ang [STATUS](STATUS.md)).
-
-Sa sarili mong makina tumatakbo ang rust-anything. Hindi ipinapadala ng CLI, MCP server o skill ang code, recordings o results mo sa ibang lugar; wala ring telemetry at hindi kailangan ng account. Ang network access ay para lang sa mga tool na ikaw o ang agent mo ang nagpapatakbo, gaya ng Cargo, package managers at RustSec database kapag nagpapatakbo ang `gate` ng `cargo deny` o `cargo audit`. Basahin ang [Privacy](privacy.md) para sa detalye.
-
-## Konsultasyon
-
-Nagpaplano ka bang maglipat ng codebase sa Rust? Nag-aalok ang may-akda ng konsultasyon para sa Rust migrations: [hello@rustanything.ai](mailto:hello@rustanything.ai).
-
 ## Lisensya
 
-Lisensyado sa ilalim ng [MIT](../LICENSE-MIT). © [Erkam Yaman](https://github.com/erkamyaman). Iyo ang mga port at generated code sa sarili mong repository.
+Lisensyado sa ilalim ng [MIT](../LICENSE-MIT). © [Erkam Yaman](https://github.com/erkamyaman). Iyo ang mga port at generated code sa repository mo.
 
-Maliban kung tahasan mong sasabihin ang iba, ang mga contribution na isusumite mo para maisama sa rust-anything ay saklaw ng MIT license, nang walang karagdagang kondisyon.
+Maliban kung tahasan mong sasabihin ang iba, ang anumang contribution na sinadya mong isumite para maisama sa rust-anything ay lisensyado sa ilalim ng MIT, nang walang karagdagang termino o kondisyon.
+
+## Komunidad
+
+### Aktibidad ng proyekto
+
+![Mga na-sample na GitHub star at araw-araw na npm package downloads](assets/activity.svg)
+
+Minamarkahan ng bawat tuldok ang petsa ng bawat ika-isang-libong GitHub star na naroon pa nang kunin ang sample. Ipinapakita ng mga label ng chart ang pinakamataas na naka-plot na value. Binibilang ng mga bar ang araw-araw na downloads ng pangunahing npm package. Kasama rin sa bilang ang CI at paulit-ulit na install. [May petsang data](assets/activity.csv) · [I-refresh gamit ang Python at GitHub CLI](../scripts/readme-activity.py) gamit ang `python3 scripts/readme-activity.py --refresh`.
+
+### Makilahok
+
+<p>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="Araw-araw na Rust ranking sa Trendshift" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="Lingguhang Rust ranking sa Trendshift" width="250" height="55"/></a>
+</p>
+
+Mga tanong at ideya sa [Discord](https://discord.gg/FXhUEA8eBR). Mga bug at request sa [issues](https://github.com/erkamyaman/rust-anything/issues).
+
+Bawat contributor ay nakakakuha ng badge at share cards sa sarili nilang wika: [hanapin ang sa iyo](https://github.com/erkamyaman/rust-anything/discussions/1508).
+
+### Walang crypto token
+
+Walang coin o token ang Rust Anything at hindi kailanman magkakaroon. Ang token na gumagamit ng pangalan nito o ng pangalan ko ay hindi amin, hindi nangongolekta ng pera para sa proyektong ito, at hindi sinusuportahan. Pakiusap, huwag itong bilhin.

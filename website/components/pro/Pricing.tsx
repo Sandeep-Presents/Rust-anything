@@ -111,6 +111,7 @@ export default function Pricing() {
             ))}
             <Benefits items={[
               'One developer license for hosted MCP',
+              'Is Rust worth it? Verdicts with speedup range and token cost',
               `${securityChecks.length} security checks with suggested fixes`,
               `All ${proSkills.length} migration skills`,
               'Unlimited crate lookups and porting recipes',
@@ -132,34 +133,21 @@ export default function Pricing() {
               <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold">2–25 seats</span>
             </div>
             <div className="text-sm text-muted">
-              <p className="group-has-[#yearly:checked]:hidden">
-                <span className="sr-only">Regular price </span>
-                <s className="me-2 text-xl">${TEAM_SEAT.monthly}</s>
-                <span className={amount}>${TEAM_SEAT.launch}</span>
+              <p>
+                <span className={amount}>${TEAM_SEAT.monthly}</span>
                 <span className="ms-1 inline-block">/ seat / month</span>
-                <span className="mt-1 block text-good">Launch price · 2 seats for ${2 * TEAM_SEAT.launch}/month</span>
               </p>
-              <p className="hidden group-has-[#yearly:checked]:block">Ask for annual pricing based on your seat count.</p>
+              <p className="mt-1">We set up each seat's key by hand for now, so Team starts with an email.</p>
             </div>
             <a
-              href={CHECKOUT_URL.team}
-              className={`${secondary} block group-has-[#yearly:checked]:hidden`}
-              target="_blank"
-              rel="noopener noreferrer"
+              href="mailto:hello@rustanything.ai?subject=Rust%20Anything%20Team%20quote"
+              className={`${secondary} block`}
             >
-              Get Team on Polar <span aria-hidden="true">↗</span>
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-            <a
-              href="mailto:hello@rustanything.ai?subject=Rust%20Anything%20Team%20annual%20pricing"
-              className={`${secondary} hidden group-has-[#yearly:checked]:block`}
-            >
-              Request annual pricing
+              Email for a quote
             </a>
             <Benefits items={[
               'Everything in Pro for each developer',
               'One invoice for the team',
-              'Add or remove seats as your team changes',
               'Priority email support',
             ]} />
           </section>

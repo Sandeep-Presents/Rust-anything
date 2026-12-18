@@ -249,7 +249,7 @@ enum Cmd {
         no_messages: bool,
         /// Also record every call the original's own test suite makes to the unit's functions:
         /// `--from-tests -- npx jest` (TS/JS, any runner), `-- pytest` (Python) or
-        /// `-- bundle exec rspec` (Ruby, any runner).
+        /// `-- bundle exec rspec` (Ruby, any runner) or `-- go test ./...` (Go).
         #[arg(long)]
         from_tests: bool,
         /// The test command for `--from-tests`, after `--`; it runs in the original's folder.
@@ -571,6 +571,26 @@ enum Cmd {
         strip_prefix: Option<PathBuf>,
         /// The workload, after `--`.
         #[arg(last = true, required_unless_present_any = ["hotpath", "pprof"])]
+        command: Vec<String>,
+    },
+    /// Is Rust worth it for this project? Run a real workload once and answer from the measured
+    /// ceiling: "keep the original" when even porting all of the project's own code could not
+    /// reach the target, otherwise which function is worth a closer look.
+    /// `rust-anything worth-it . -- python3 bench.py`
+    WorthIt {
+        /// Repository root.
+        root: PathBuf,
+        /// How much faster the whole run has to get to be worth it.
+        #[arg(long, default_value_t = rust_anything::worth_it::DEFAULT_TARGET, value_parser = target_speedup)]
+        target: f64,
+        /// Print the result as JSON.
+        #[arg(long)]
+        json: bool,
+        /// Source language, as `profile` takes it.
+        #[arg(long, value_enum, hide_possible_values = true)]
+        lang: Option<rust_anything::lang::Lang>,
+        /// The workload, after `--`.
+        #[arg(last = true, required = true)]
         command: Vec<String>,
     },
     /// The hot-path loop in one command: profile the workload, bridge the top portable function,
@@ -1887,11 +1907,11 @@ fn run() -> Result<ExitCode> {
             // the title and `--whole-app` describe the folder the plan is about, not the crate.
             let root = rust_anything::rules::repo_of(&root);
             let scope = analyze::Scope::for_plan(package, include, exclude, whole_app);
-            let mut report = analyze::analyze_scoped(&root, lang, &scope)
+            let (mut report, workspace) = analyze::analyze_scoped_workspace(&root, lang, &scope)
                 .with_context(|| format!("analyzing {}", root.display()))?;
             let mut nothing_to_port = false;
             if whole_app {
-                let planned = rust_anything::whole_app::whole_app(&root, &report);
+                let planned = rust_anything::whole_app::whole_app_in(&root, &report, &workspace);
                 // An empty plan says so in one sentence (whole_app::NOTHING_TO_PORT) instead of
                 // an empty table under a heading with nothing below it. JSON keeps the plan, so
                 // a machine consumer still reads the shape the app was found to have.
@@ -3015,6 +3035,21 @@ fn run() -> Result<ExitCode> {
                 say!("{}", serde_json::to_string_pretty(&report)?);
             } else {
                 say!("{}", rust_anything::profile::markdown(&report));
+            }
+        }
+        Cmd::WorthIt {
+            root,
+            target,
+            json,
+            lang,
+            command,
+        } => {
+            let report = rust_anything::profile::profile(&root, &command, lang)?;
+            let result = rust_anything::worth_it::assess(&report, target);
+            if json {
+                say!("{}", serde_json::to_string_pretty(&result)?);
+            } else {
+                say!("{}", rust_anything::worth_it::markdown(&result));
             }
         }
         Cmd::Go {
@@ -4481,6 +4516,13 @@ fn run_app(command: AppCmd) -> Result<ExitCode> {
 /// a relative crate path points nowhere.
 fn parse_match(arg: &str) -> Result<(String, serde_json::Value), String> {
     rust_anything::delivery::parse_match(arg).map_err(|e| e.to_string())
+}
+
+fn target_speedup(arg: &str) -> Result<f64, String> {
+    match arg.parse::<f64>() {
+        Ok(x) if x.is_finite() && x > 1.0 && x <= 100.0 => Ok(x),
+        _ => Err("the target is a speedup above 1 and at most 100, for example 1.5".into()),
+    }
 }
 
 fn absolute(arg: &str) -> Result<PathBuf, String> {

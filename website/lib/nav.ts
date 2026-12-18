@@ -32,6 +32,7 @@ export const docsNav: NavGroup[] = [
     key: 'concepts',
     title: 'Concepts',
     items: [
+      { title: 'Is Rust worth it?', path: '/docs/concepts/worth-it' },
       { title: 'The loop', path: '/docs/concepts/the-loop' },
       { title: 'Only the slow part', path: '/docs/concepts/go' },
       { title: 'Profile and analyze', path: '/docs/concepts/analyze' },

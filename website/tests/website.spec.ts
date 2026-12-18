@@ -361,9 +361,9 @@ test('the install guide links to seven files from one verified release', async (
 
 test('Pro shows all hosted skills and links to installation', async ({ page }) => {
   await page.goto('/pro')
-  await page.getByRole('link', { name: 'Explore all 51 skills' }).click()
+  await page.getByRole('link', { name: 'Explore all 52 skills' }).click()
   await expect(page.locator('#skills dt code')).toHaveText([
-    'migration-review', 'port-pitfalls', 'verify-ownership', 'fix-diff-mismatches',
+    'worth-it', 'migration-review', 'port-pitfalls', 'verify-ownership', 'fix-diff-mismatches',
     'verify-backend-execution', 'verify-benchmark-evidence', 'verify-port-coverage', 'verify-upstream-drift',
     'verify-session-restore', 'verify-profile-isolation', 'verify-idle-work', 'verify-child-processes',
     'port-web-server', 'port-partial-updates', 'port-database-layer', 'port-erp-reports',

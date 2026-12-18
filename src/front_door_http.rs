@@ -38,8 +38,11 @@ impl Route {
             );
         }
         ensure!(
-            path.starts_with('/') && !path.contains(' ') && !path.contains('?'),
-            "route `{text}`: give `METHOD /path` (axum syntax: /users/{{id}}, /files/{{*rest}}), `/path` for any method, or `*`"
+            path.starts_with('/')
+                && !path.contains(' ')
+                && !path.contains('?')
+                && !path.contains('#'),
+            "route `{text}`: give `METHOD /path` (axum syntax: /users/{{id}}, /files/{{*rest}}), `/path` for any method, or `*`; query strings and fragments are not part of wired route paths"
         );
         Ok(Route {
             method,
@@ -586,9 +589,29 @@ pub async fn proxy(State(original): State<Original>, req: Request) -> Response {
     match request.send().await {{
         Ok(answer) => {{
             let status = answer.status();
+            let conn_headers: Vec<String> = answer
+                .headers()
+                .get_all(header::CONNECTION)
+                .iter()
+                .filter_map(|v| v.to_str().ok())
+                .flat_map(|s| s.split(','))
+                .map(|h| h.trim().to_ascii_lowercase())
+                .collect();
             let mut response = Response::builder().status(status);
             for (name, value) in answer.headers() {{
-                if name != header::TRANSFER_ENCODING && name != header::CONNECTION {{
+                let hop = matches!(
+                    name.as_str(),
+                    \"connection\"
+                        | \"keep-alive\"
+                        | \"proxy-connection\"
+                        | \"proxy-authenticate\"
+                        | \"proxy-authorization\"
+                        | \"te\"
+                        | \"trailer\"
+                        | \"transfer-encoding\"
+                        | \"upgrade\"
+                ) || conn_headers.iter().any(|h| h == name.as_str());
+                if !hop {{
                     response = response.header(name, value);
                 }}
             }}
@@ -868,6 +891,30 @@ mod tests {
     }
 
     #[test]
+    fn proxied_responses_strip_connection_nominated_and_standard_hop_headers() {
+        let run = ["python3".to_string(), "server.py".to_string()];
+        let code = original_rs(&run, true, 60, None);
+        for wanted in [
+            ".headers()",
+            ".get_all(header::CONNECTION)",
+            ".flat_map(|s| s.split(','))",
+            ".map(|h| h.trim().to_ascii_lowercase())",
+            "\"keep-alive\"",
+            "\"proxy-connection\"",
+            "\"proxy-authenticate\"",
+            "\"proxy-authorization\"",
+            "\"te\"",
+            "\"trailer\"",
+            "\"transfer-encoding\"",
+            "\"upgrade\"",
+            "conn_headers.iter().any(|h| h == name.as_str())",
+            "if !hop",
+        ] {
+            assert!(code.contains(wanted), "{wanted} missing from\\n{code}");
+        }
+    }
+
+    #[test]
     fn the_original_is_stopped_with_its_tree_on_every_exit_and_streams_through() {
         let run = [
             "sh".to_string(),
@@ -902,6 +949,9 @@ mod tests {
         assert_eq!(Route::parse("/any").unwrap().method, None);
         assert!(Route::parse("FETCH /x").is_err());
         assert!(Route::parse("GET x").is_err());
+        assert!(Route::parse("GET /x?query=value").is_err());
+        assert!(Route::parse("GET /x#section").is_err());
+        assert!(Route::parse("/x#section").is_err());
         let s = state(&["GET /hello", "*"]);
         assert!(check_routes(&s, "other", &["POST /hello".into()]).is_ok());
         assert!(check_routes(&s, "other", &["GET /hello".into()]).is_err());

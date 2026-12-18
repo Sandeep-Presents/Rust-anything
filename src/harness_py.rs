@@ -118,11 +118,60 @@ fn version_failure_detail<'a>(stderr: &'a str, stdout: &'a str) -> Option<&'a st
     }
 }
 
-pub(crate) fn pyo3_python(kind: crate::bridge::Kind) -> Result<Option<std::ffi::OsString>> {
-    if kind == crate::bridge::Kind::Pyo3 {
-        return python_override();
+type Pinned = std::rc::Rc<std::cell::OnceCell<Option<std::ffi::OsString>>>;
+
+thread_local! {
+    static PYO3_SCOPE: std::cell::RefCell<Option<Pinned>> = const { std::cell::RefCell::new(None) };
+}
+
+pub(crate) struct Pyo3Scope(Option<Pinned>);
+
+impl Drop for Pyo3Scope {
+    fn drop(&mut self) {
+        PYO3_SCOPE.replace(self.0.take());
     }
-    Ok(None)
+}
+
+pub(crate) fn pyo3_scope() -> Pyo3Scope {
+    let current = PYO3_SCOPE.with_borrow(Clone::clone).unwrap_or_default();
+    Pyo3Scope(PYO3_SCOPE.replace(Some(current)))
+}
+
+pub(crate) fn pyo3_python(kind: crate::bridge::Kind) -> Result<Option<std::ffi::OsString>> {
+    if kind != crate::bridge::Kind::Pyo3 {
+        return Ok(None);
+    }
+    let scope = PYO3_SCOPE.with_borrow(Clone::clone);
+    if let Some(pinned) = scope.as_ref().and_then(|s| s.get()) {
+        return Ok(pinned.clone());
+    }
+    let pinned = pyo3_pin(
+        python_override()?,
+        std::env::var_os("PYO3_PYTHON").is_some(),
+        || {
+            let program = python().ok()?;
+            crate::process::find_on_path(&program, &std::env::var_os("PATH")?, None)
+        },
+    );
+    if let Some(scope) = scope {
+        let _ = scope.set(pinned.clone());
+    }
+    Ok(pinned)
+}
+
+fn pyo3_pin(
+    configured: Option<std::ffi::OsString>,
+    user_set: bool,
+    on_path: impl FnOnce() -> Option<PathBuf>,
+) -> Option<std::ffi::OsString> {
+    if configured.is_some() || user_set {
+        return configured;
+    }
+    let found = on_path()?;
+    if cfg!(windows) && found.extension().is_none() && !found.is_file() {
+        return Some(found.with_extension("exe").into_os_string());
+    }
+    Some(found.into_os_string())
 }
 
 fn run(cmd: &mut Command) -> Result<()> {
@@ -274,7 +323,7 @@ pub fn build(crate_dir: &Path, manifest: &Manifest) -> Result<PathBuf> {
             crate::codegen::PYTHON_MODULE,
         ]);
     }
-    if let Some(python) = python_override()? {
+    if let Some(python) = pyo3_python(manifest.kind)? {
         cmd.env("PYO3_PYTHON", python);
     }
     let output = cmd
@@ -1533,6 +1582,45 @@ mod tests {
             end_state: None,
             domain: Default::default(),
         }
+    }
+
+    #[test]
+    fn pyo3_builds_pin_the_interpreter_unless_the_user_chose_one() {
+        let found = PathBuf::from("/opt/python/bin/python3");
+        let configured = std::ffi::OsString::from("/venv/bin/python");
+        assert_eq!(
+            pyo3_pin(Some(configured.clone()), true, || unreachable!()),
+            Some(configured.clone())
+        );
+        assert_eq!(
+            pyo3_pin(Some(configured.clone()), false, || unreachable!()),
+            Some(configured)
+        );
+        assert_eq!(pyo3_pin(None, true, || unreachable!()), None);
+        assert_eq!(pyo3_pin(None, false, || None), None);
+        let pinned = pyo3_pin(None, false, || Some(found.clone())).unwrap();
+        if cfg!(windows) {
+            assert_eq!(pinned, found.with_extension("exe").into_os_string());
+        } else {
+            assert_eq!(pinned, found.into_os_string());
+        }
+    }
+
+    #[test]
+    fn the_pinned_interpreter_lives_as_long_as_its_scope() {
+        let kind = crate::bridge::Kind::Pyo3;
+        assert_eq!(pyo3_python(crate::bridge::Kind::Napi).unwrap(), None);
+        {
+            let _outer = pyo3_scope();
+            PYO3_SCOPE.with_borrow(|s| s.as_ref().unwrap().set(Some("pinned".into())).unwrap());
+            assert_eq!(pyo3_python(kind).unwrap(), Some("pinned".into()));
+            {
+                let _inner = pyo3_scope();
+                assert_eq!(pyo3_python(kind).unwrap(), Some("pinned".into()));
+            }
+            assert_eq!(pyo3_python(kind).unwrap(), Some("pinned".into()));
+        }
+        assert!(PYO3_SCOPE.with_borrow(Option::is_none));
     }
 
     #[test]

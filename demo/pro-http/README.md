@@ -25,7 +25,7 @@ This compares success and error decisions on these particular statuses. It does 
 
 ## Inspect the Pro result
 
-The [saved JSON](../../website/content/pro-lookup.json) contains the tool name, arguments and structured result from a local run of the Pro MCP server on 13 December 2026 with a test account. The catalog marked this entry unreviewed. The server supplied the package mapping and cautions. The comparison above and the explicit 2xx check are our independent work.
+The [saved JSON](../../website/content/pro-lookup.json) contains the tool name, arguments and structured result from a local run of the Pro MCP server on 18 December 2026 with a test account. The status difference is marked `verified` and links to this check. The JSON note is marked unverified, because no recorded check covers it yet. Earlier versions of the lookup suggested `error_for_status()` alone; this check showed it still accepts 302 and 304.
 
 To compare the current hosted result with the snapshot, use a [configured Pro client](https://rustanything.ai/pro/setup) and ask it to call `crate_lookup` with `{"ecosystem":"npm","package":"axios"}`. Check the returned `structuredContent`. The hosted catalog can change independently of these client versions. The free check never calls the Pro server.
 

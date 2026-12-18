@@ -358,8 +358,9 @@ fn waiting_for_port(
 }
 
 /// The agent's command line: `claude` and `codex` run headless with edits allowed in the crate;
-/// anything else runs as given, reading the prompt on stdin.
-pub fn agent_command(agent: &str) -> Result<Command> {
+/// anything else runs as given, reading the prompt on stdin. `claude` may also read `source`, the
+/// project the port comes from, since it starts in the crate folder.
+pub fn agent_command(agent: &str, source: &Path) -> Result<Command> {
     let words: Vec<&str> = agent.split_whitespace().collect();
     let (program, args) = words.split_first().context("--agent is empty")?;
     let mut cmd = Command::new(program);
@@ -372,7 +373,9 @@ pub fn agent_command(agent: &str) -> Result<Command> {
                 "--allowedTools",
                 "Bash(cargo:*)",
                 "Bash(rust-anything:*)",
+                "--add-dir",
             ]);
+            cmd.arg(source);
         }
         "codex" if args.is_empty() => {
             cmd.args(["exec", "--full-auto", "-"]);
@@ -395,6 +398,7 @@ pub fn go(opts: &Options) -> Result<Outcome> {
 
 /// A repeat can only end a run in failure. No successes or partial comparisons are cached.
 pub fn go_with_repeat_stop(opts: &Options, stop_on_repeat: bool) -> Result<Outcome> {
+    let _python = crate::harness_py::pyo3_scope();
     anyhow::ensure!(
         !stop_on_repeat || opts.agent.is_some(),
         "`--stop-on-repeat` needs `--agent`"
@@ -414,14 +418,15 @@ pub fn go_with_repeat_stop(opts: &Options, stop_on_repeat: bool) -> Result<Outco
     let mut steps = Vec::new();
 
     // The root as given, so the hints `profile_for` prints name it as the person typed it.
-    let report = crate::profile::profile_for("go", opts.root, opts.command, Some(lang))?;
+    let (report, analysis) =
+        crate::profile::profile_analyzed("go", opts.root, opts.command, Some(lang))?;
     let picked = pick(&report, opts.function);
     if let Some(script) = entry_script(&root, opts.command)
         && let Some(stop) = in_entry_script(&report, &script, opts.function, picked.as_ref().ok())
     {
         bail!("{stop}");
     }
-    let pick = picked?;
+    let mut pick = picked?;
     say(
         &mut steps,
         format!(
@@ -450,22 +455,53 @@ pub fn go_with_repeat_stop(opts: &Options, stop_on_repeat: bool) -> Result<Outco
             format!("kept the crate at {}", crate_dir.display()),
         );
     } else {
-        let outcome = crate::bridge::bridge_profiled(
-            &crate::bridge::Options {
-                root: &root,
-                unit: &pick.file,
-                kind: None,
-                out: Some(crate_dir.clone()),
-                name: Some(name.clone()),
-                force: false,
-                keep: others(&root, lang, &pick.file, &pick.function)?,
-                lang: Some(lang),
-                batch: pick.batch.iter().cloned().collect(),
-                as_json: Vec::new(),
-                allocator: crate::bridge::Allocator::default(),
-            },
-            &pick.function,
-        )?;
+        let existed = crate_dir.exists();
+        let (file, function) = (pick.file.clone(), pick.function.clone());
+        let analysis = std::cell::Cell::new(analysis);
+        let bridge = |batch: Vec<String>| -> Result<_> {
+            crate::bridge::bridge_profiled(
+                &crate::bridge::Options {
+                    root: &root,
+                    unit: &file,
+                    kind: None,
+                    out: Some(crate_dir.clone()),
+                    name: Some(name.clone()),
+                    force: false,
+                    keep: others(&root, lang, &file, &function)?,
+                    lang: Some(lang),
+                    batch,
+                    as_json: Vec::new(),
+                    allocator: crate::bridge::Allocator::default(),
+                },
+                &function,
+                analysis.take(),
+            )
+        };
+        let outcome = match bridge(pick.batch.iter().cloned().collect()) {
+            Ok(outcome) => outcome,
+            Err(e) if pick.batch.is_some() => {
+                if !existed && crate_dir.exists() {
+                    std::fs::remove_dir_all(&crate_dir)?;
+                }
+                let reason = format!("{e:#}");
+                say(
+                    &mut steps,
+                    format!(
+                        "bridging `{function}` one call at a time instead: {}",
+                        reason
+                            .lines()
+                            .next()
+                            .unwrap_or_default()
+                            .split("; drop the batch")
+                            .next()
+                            .unwrap_or_default()
+                    ),
+                );
+                pick.batch = None;
+                bridge(Vec::new())?
+            }
+            Err(e) => return Err(e),
+        };
         say(
             &mut steps,
             format!(
@@ -486,7 +522,7 @@ pub fn go_with_repeat_stop(opts: &Options, stop_on_repeat: bool) -> Result<Outco
         let mut _run_inputs = crate::from_tests::RunInputsGuard::new(&crate_dir);
         let mut captured_calls = 0;
         let captured = match manifest.language {
-            Lang::Ts | Lang::Python => {
+            Lang::Ts | Lang::Python | Lang::Ruby | Lang::Go => {
                 let c = crate::from_tests::capture(&crate_dir, opts.command)?;
                 _run_inputs.track(&c.inputs);
                 crate::from_tests::publish_test_inputs(&crate_dir, &c.inputs)?;
@@ -613,7 +649,7 @@ pub fn go_with_repeat_stop(opts: &Options, stop_on_repeat: bool) -> Result<Outco
 
     let task_path = crate_dir.join(TASK);
     let task = task(&crate_dir, &pick, opts.command);
-    std::fs::write(&task_path, &task)
+    crate::bridge::write_if_changed(&task_path, &task)
         .with_context(|| format!("writing {}", task_path.display()))?;
     let outcome = |stage, steps, cases, matched, failed_checks, next: String| Outcome {
         stage,
@@ -695,8 +731,11 @@ pub fn go_with_repeat_stop(opts: &Options, stop_on_repeat: bool) -> Result<Outco
                 &mut steps,
                 format!("handing the port to `{agent}` (turn {round} of {rounds})"),
             );
-            let mut cmd = agent_command(agent)?;
+            let mut cmd = agent_command(agent, &root)?;
             cmd.current_dir(&crate_dir).stdout(std::io::stderr());
+            if let Some(python) = crate::harness_py::pyo3_python(manifest.kind)? {
+                cmd.env("PYO3_PYTHON", python);
+            }
             _lock = None;
             let status = crate::process::status_with_input(
                 &mut cmd,
@@ -1095,6 +1134,7 @@ fn check(
             stop: false,
         });
     }
+    format_crate(crate_dir);
     let gate = crate::gate::gate(crate_dir, &[])?;
     let failed: Vec<String> = gate
         .checks
@@ -1161,6 +1201,14 @@ fn wasm_preflight(crate_dir: &Path) -> Option<anyhow::Error> {
         &wanted,
         crate::harness::wasm_bindgen_version().as_deref(),
     )
+}
+
+fn format_crate(crate_dir: &Path) {
+    let mut cmd = Command::new("cargo");
+    cmd.arg("fmt")
+        .arg("--manifest-path")
+        .arg(crate_dir.join("Cargo.toml"));
+    let _ = crate::process::output(&mut cmd, crate::process::BUILD);
 }
 
 /// A failed gate check as `go` reports it: the check, what failed, and the fix gate gives.
@@ -1383,8 +1431,9 @@ fn known_diffs_stop(
         ("are", "known differences")
     };
     let krate = crate::app::cli_path(crate_dir);
+    let cases = crate::report::count(total, "case");
     format!(
-        "{accepted} of {total} cases {are} accepted as {a_known} ({}{batch_note}), not matches: \
+        "{accepted} of {cases} {are} accepted as {a_known} ({}{batch_note}), not matches: \
          `go` does not switch a unit on over them. Make the port match, or read the entries and \
          run `rust-anything gate {krate} --accept-known-diffs {accept}` and \
          `rust-anything enable {krate}` yourself. Do not create or edit {}.",
@@ -1395,6 +1444,7 @@ fn known_diffs_stop(
 
 /// The diff's own line: accepted cases are counted apart from the cases that match.
 fn diff_line(diff: &crate::harness::DiffOutcome) -> String {
+    let matches = if diff.total == 1 { "matches" } else { "match" };
     if diff.accepted > 0 {
         let known = if diff.accepted == 1 {
             "a known difference"
@@ -1402,14 +1452,18 @@ fn diff_line(diff: &crate::harness::DiffOutcome) -> String {
             "known differences"
         };
         format!(
-            "diff: {}/{} cases match exactly, {} accepted as {known} ({})",
+            "diff: {}/{} {matches} exactly, {} accepted as {known} ({})",
             diff.passed - diff.accepted.min(diff.passed),
-            diff.total,
+            crate::report::count(diff.total, "case"),
             diff.accepted,
             crate::recording::KNOWN_DIFFS
         )
     } else {
-        format!("diff: {}/{} cases match", diff.passed, diff.total)
+        format!(
+            "diff: {}/{} {matches}",
+            diff.passed,
+            crate::report::count(diff.total, "case")
+        )
     }
 }
 
@@ -1440,9 +1494,14 @@ fn differences(diff: &crate::harness::DiffOutcome) -> String {
         return batch_notes.join("\n");
     }
     let head = format!(
-        "{} of {} recorded cases differ{}.",
+        "{} of {}{}{}.",
         diff.total - diff.passed,
-        diff.total,
+        crate::report::count(diff.total, "recorded case"),
+        if diff.total == 1 {
+            " differs"
+        } else {
+            " differ"
+        },
         if diff.missing.is_empty() {
             String::new()
         } else {
@@ -1688,6 +1747,7 @@ mod tests {
 
     fn hot(name: &str, pct: f64, unit: bool, params: &[&str], batch: Option<&str>) -> Hot {
         Hot {
+            ceiling: None,
             name: name.into(),
             file: "app.py".into(),
             line: 1,
@@ -1970,6 +2030,7 @@ mod tests {
                 allocator: Default::default(),
             },
             "Hot",
+            None,
         )
         .unwrap();
         assert_eq!(outcome.exports, ["Hot"]);
@@ -2009,22 +2070,42 @@ mod tests {
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect()
         };
-        let claude = agent_command("claude").unwrap();
+        let src = Path::new("/work/app");
+        let claude = agent_command("claude", src).unwrap();
         assert_eq!(claude.get_program(), "claude");
         assert_eq!(
             args(&claude)[..3],
             ["-p", "--permission-mode", "acceptEdits"]
         );
+        assert_eq!(args(&claude)[6..], ["--add-dir", "/work/app"]);
         assert_eq!(
-            args(&agent_command("codex").unwrap()),
+            args(&agent_command("codex", src).unwrap()),
             ["exec", "--full-auto", "-"]
         );
-        let own = agent_command("my-agent --fast").unwrap();
+        let own = agent_command("my-agent --fast", src).unwrap();
         assert_eq!(
             (own.get_program(), args(&own)),
             ("my-agent".as_ref(), vec!["--fast".to_string()])
         );
-        assert!(agent_command("  ").is_err());
+        assert!(agent_command("  ", src).is_err());
+    }
+
+    #[test]
+    fn go_formats_the_generated_crate_before_the_gate() {
+        let dir = crate::app::temp_dir("go-format-crate").unwrap();
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            "[package]\nname = \"fmt-probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("src/lib.rs"), "pub fn  f( x:u8)->u8{x}\n").unwrap();
+        format_crate(&dir);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("src/lib.rs")).unwrap(),
+            "pub fn f(x: u8) -> u8 {\n    x\n}\n"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -2199,6 +2280,45 @@ mod tests {
         );
         diff.accepted = 0;
         assert_eq!(diff_line(&diff), "diff: 13/13 cases match");
+    }
+
+    #[test]
+    fn one_case_diff_messages_read_singular() {
+        let passing = crate::harness::DiffOutcome {
+            total: 1,
+            passed: 1,
+            ..crate::harness::DiffOutcome::default()
+        };
+        assert_eq!(diff_line(&passing), "diff: 1/1 case matches");
+
+        let accepted = crate::harness::DiffOutcome {
+            total: 1,
+            passed: 1,
+            accepted: 1,
+            ..crate::harness::DiffOutcome::default()
+        };
+        assert_eq!(
+            diff_line(&accepted),
+            "diff: 0/1 case matches exactly, 1 accepted as a known difference (known-diffs.jsonl)"
+        );
+
+        let failing = crate::harness::DiffOutcome {
+            total: 1,
+            passed: 0,
+            failed: 1,
+            mismatches: vec![
+                serde_json::json!({ "fn": "f", "args": [], "expected": 1, "actual": 2 }),
+            ],
+            ..crate::harness::DiffOutcome::default()
+        };
+        let text = differences(&failing);
+        assert!(text.starts_with("1 of 1 recorded case differs."), "{text}");
+
+        let stop = known_diffs_stop(1, 1, "", 1, Path::new("rust/score-rs"));
+        assert!(
+            stop.starts_with("1 of 1 case is accepted as a known difference ("),
+            "{stop}"
+        );
     }
 
     #[test]

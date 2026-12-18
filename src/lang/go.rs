@@ -533,6 +533,7 @@ pub fn discover(root: &Path) -> Result<Workspace> {
     let _target = target_scope();
     let mut modules = Vec::new();
     let mut files = Vec::new();
+    use crate::walk::Entries;
     let walker = crate::walk::filtered(root, |e| {
         let name = e.file_name().to_string_lossy();
         !(e.file_type().is_some_and(|t| t.is_dir())
@@ -540,7 +541,7 @@ pub fn discover(root: &Path) -> Result<Workspace> {
     })
     .hidden(true)
     .require_git(false)
-    .build();
+    .entries();
     for entry in walker.flatten() {
         if !entry.file_type().is_some_and(|t| t.is_file()) {
             continue;
@@ -3089,6 +3090,61 @@ pub fn package_name(source: &str) -> Option<String> {
     package_clause(tree.root_node(), source)
 }
 
+pub(crate) fn capture_points(
+    source: &str,
+    names: &[&str],
+) -> HashMap<String, Result<(usize, Vec<String>), String>> {
+    let stripped = super::without_bom(source);
+    let offset = source.len() - stripped.len();
+    let mut out = HashMap::new();
+    let Some(tree) = syntax::parse(&language(), stripped) else {
+        return out;
+    };
+    for decl in named_children(tree.root_node()) {
+        if decl.kind() != "function_declaration" {
+            continue;
+        }
+        let Some(name) = decl.child_by_field_name("name") else {
+            continue;
+        };
+        let name = text(name, stripped);
+        if !names.contains(&name) {
+            continue;
+        }
+        let point = (|| {
+            let body = decl
+                .child_by_field_name("body")
+                .ok_or("has no body in Go")?;
+            let params = decl
+                .child_by_field_name("parameters")
+                .ok_or("has no parameter list")?;
+            let mut found = Vec::new();
+            for p in named_children(params) {
+                match p.kind() {
+                    "parameter_declaration" => {
+                        let names: Vec<&str> = p
+                            .children_by_field_name("name", &mut p.walk())
+                            .map(|n| text(n, stripped))
+                            .collect();
+                        if names.is_empty() || names.contains(&"_") {
+                            return Err("has an unnamed parameter".to_string());
+                        }
+                        found.extend(names.into_iter().map(str::to_string));
+                    }
+                    "variadic_parameter_declaration" => {
+                        return Err("is variadic".to_string());
+                    }
+                    "comment" => {}
+                    other => return Err(format!("has a parameter Go writes as {other}")),
+                }
+            }
+            Ok((offset + body.start_byte() + 1, found))
+        })();
+        out.insert(name.to_string(), point);
+    }
+    out
+}
+
 fn package_clause(root: Node, source: &str) -> Option<String> {
     named_children(root)
         .into_iter()
@@ -3581,6 +3637,28 @@ fn unquote_go_literal(raw: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn capture_points_find_each_body_and_its_parameter_names() {
+        let source = "\u{feff}package p\n\nfunc (t T) Pair(a int) int { return a }\n\n\
+                      func Pair(a, b int, s string) (x interface{ M() }, err error) {\n\treturn\n}\n\n\
+                      func Blank(_ int) {}\n\nfunc Many(xs ...int) {}\n\nfunc Empty() {}\n";
+        let names = ["Pair", "Blank", "Many", "Empty", "Missing"];
+        let points = capture_points(source, &names);
+        let (at, params) = points["Pair"].clone().unwrap();
+        assert_eq!(&source[at - 1..at + 1], "{\n");
+        assert!(source[..at].ends_with("err error) {"));
+        assert_eq!(params, ["a", "b", "s"]);
+        let (at, params) = points["Empty"].clone().unwrap();
+        assert_eq!(&source[at - 1..=at], "{}");
+        assert!(params.is_empty());
+        assert_eq!(
+            points["Blank"].clone().unwrap_err(),
+            "has an unnamed parameter"
+        );
+        assert_eq!(points["Many"].clone().unwrap_err(), "is variadic");
+        assert!(!points.contains_key("Missing"));
+    }
 
     #[test]
     fn escaped_go_paths() {

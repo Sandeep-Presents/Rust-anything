@@ -504,6 +504,7 @@ impl Lang {
     /// Like `detect`, but returns `None` when there are no manifest files and no source files
     /// of any supported language.
     pub fn detect_optional(root: &Path) -> Option<Self> {
+        use crate::walk::Entries;
         let has = |name: &str| root.join(name).exists();
         if has("go.mod") {
             return Some(Self::Go);
@@ -542,7 +543,7 @@ impl Lang {
                 })
                 .hidden(true)
                 .require_git(false)
-                .build()
+                .entries()
                 .flatten()
                 {
                     if !entry.file_type().is_some_and(|kind| kind.is_file()) {
@@ -589,7 +590,7 @@ impl Lang {
         for entry in crate::walk::builder(root)
             .hidden(true)
             .require_git(false)
-            .build()
+            .entries()
             .flatten()
         {
             let ext = entry
@@ -716,6 +717,22 @@ pub fn scan(lang: Lang, _path: &str, text: &str) -> crate::ts::scan::FileFacts {
     let mut facts = scan_syntax(lang, text);
     effects::scan_risks(lang, text, &mut facts);
     facts
+}
+
+pub(crate) fn scan_python_with_exports(
+    path: &str,
+    text: &str,
+) -> (
+    crate::ts::scan::FileFacts,
+    (
+        Vec<crate::ts::exports::ExportedFn>,
+        Vec<crate::ts::exports::ExportedClass>,
+    ),
+) {
+    let tree = python::parse(text);
+    let mut facts = python::scan_in(text, tree.as_ref());
+    effects::scan_risks(Lang::Python, text, &mut facts);
+    (facts, python::exports_in(path, text, tree.as_ref()))
 }
 
 pub(crate) fn scan_syntax(lang: Lang, text: &str) -> crate::ts::scan::FileFacts {

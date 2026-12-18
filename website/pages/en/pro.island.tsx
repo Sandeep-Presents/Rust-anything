@@ -33,6 +33,40 @@ export default function Pro() {
             <a href="#skills" className={link}>{proSkills.length} migration skills</a>.
           </p>
           <Pricing />
+          <section id="worth-it" aria-labelledby="worth-it-title" className="mt-12 grid items-start gap-7 border-t border-line pt-10 lg:grid-cols-[1fr_1.15fr] lg:gap-14">
+            <div>
+              <h2 id="worth-it-title" className="max-w-md font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
+                Is Rust worth it for your project?
+              </h2>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
+                Run your real workload once. Pro turns the measurement into a verdict: keep the original, port these units, or not enough evidence yet.
+              </p>
+              <ul className="mt-5 max-w-xl space-y-2.5 text-[15px] leading-relaxed">
+                <li><span className="font-medium text-fg">A realistic speedup range</span> <span className="text-muted">for each plan, below the measured ceiling, from recorded ports in your language.</span></li>
+                <li><span className="font-medium text-fg">Token cost and pass rate</span> <span className="text-muted">from agent ports of similar size, so you know the budget before you start.</span></li>
+                <li><span className="font-medium text-fg">Hot functions, a whole CLI app or an HTTP server.</span> <span className="text-muted">Whole apps add runtime startup and memory to the picture.</span></li>
+                <li><span className="font-medium text-fg">Names stay local.</span> <span className="text-muted">Only refs like u1, numbers and public package names are sent.</span></li>
+              </ul>
+              <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-muted">
+                Start free: <code className="rounded bg-card px-1.5 py-0.5 text-[13px] text-fg">rust-anything worth-it . -- python3 bench.py</code> tells you when to keep the original.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-medium">
+                <a href="/docs/concepts/worth-it" className={link}>How the verdict works</a>
+                <a href="/docs/guides/rustify#assess-a-project" className={link}>Assess in Rustify</a>
+              </div>
+            </div>
+            <figure>
+              <img
+                src="/brand/rustify-assess.gif"
+                width={900}
+                height={946}
+                loading="lazy"
+                alt="Rustify measuring a Python project, scoring it with Pro, then assessing it as a whole CLI app"
+                className="w-full rounded-lg border border-line"
+              />
+              <figcaption className="mt-2 text-sm text-muted">Rustify's Assess page, rendered with sample data.</figcaption>
+            </figure>
+          </section>
           <SecurityChecks />
           <div className="mt-12 grid items-start gap-7 border-t border-line pt-10 lg:grid-cols-[1fr_1.1fr] lg:gap-14">
             <div>

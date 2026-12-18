@@ -36,13 +36,14 @@ pub(crate) const SKIP_DIRS: &[&str] = &[
 pub fn discover(root: &Path) -> Result<Workspace> {
     let mut manifests = Vec::new();
     let mut files = Vec::new();
+    use crate::walk::Entries;
     let walker = crate::walk::filtered(root, |e| {
         !(e.file_type().is_some_and(|t| t.is_dir())
             && SKIP_DIRS.contains(&e.file_name().to_string_lossy().as_ref()))
     })
     .hidden(true)
     .require_git(false)
-    .build();
+    .entries();
     for entry in walker.flatten() {
         if !entry.file_type().is_some_and(|t| t.is_file()) {
             continue;

@@ -8,7 +8,8 @@
 //! at the start of the next run, if a run was killed and the file was not edited since).
 //! Python: an import hook on `PYTHONPATH` wraps the functions when their module loads; no file
 //! changes. Ruby: a `TracePoint` loaded with `RUBYOPT` sees each call to the unit's module
-//! functions (RSpec, Minitest, any runner); no file changes.
+//! functions (RSpec, Minitest, any runner); no file changes. Go: `-overlay` in `GOFLAGS` builds
+//! copies of the unit's files that record each call; no file changes.
 //!
 //! Each captured call keeps where it came from as `from`: the test's name when the runner says
 //! it (Jest and Vitest `expect.getState()`, pytest's `PYTEST_CURRENT_TEST`, RSpec's current
@@ -345,8 +346,29 @@ fn capture_with_max_bytes(
                 .env("RUST_ANYTHING_CAPTURE_FUNCS", serde_json::to_string(&want)?);
             crate::process::status(&mut cmd, crate::process::TESTS)
         }
+        Lang::Go => {
+            let hook = run_dir.join(format!("hook-{run_id}"));
+            std::fs::create_dir_all(&hook)?;
+            _hook_guard = Some(RemoveDirOnDrop(hook.clone()));
+            let overlay = go_overlay(&m, &std::path::absolute(&hook)?, &mut skipped)?;
+            let overlay = overlay.to_string_lossy();
+            if overlay.chars().any(char::is_whitespace) {
+                bail!(
+                    "Go capture passes its overlay in GOFLAGS, which cannot hold a path with a \
+                     space: {overlay}"
+                );
+            }
+            let flags = match std::env::var("GOFLAGS") {
+                Ok(rest) if !rest.trim().is_empty() => {
+                    format!("{rest} -overlay={overlay} -count=1")
+                }
+                _ => format!("-overlay={overlay} -count=1"),
+            };
+            cmd.env("GOFLAGS", flags).env("PWD", &m.root);
+            crate::process::status(&mut cmd, crate::process::TESTS)
+        }
         other => bail!(
-            "--from-tests captures TS/JS, Python and Ruby test suites; this unit is {}",
+            "--from-tests captures TS/JS, Python, Ruby and Go test suites; this unit is {}",
             other.name()
         ),
     }
@@ -994,6 +1016,265 @@ module RustAnythingCapture
   TRACE.enable if OUT && !TARGETS.empty?
 end
 "##;
+
+const GO_HOOK_FILE: &str = "rust_anything_capture.go";
+
+fn go_overlay(m: &Manifest, hook: &Path, skipped: &mut Vec<String>) -> Result<PathBuf> {
+    let mut by_file: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for f in &m.exports {
+        by_file
+            .entry(f.file.as_str())
+            .or_default()
+            .push(f.name.as_str());
+    }
+    let spellings = |path: PathBuf| -> Result<Vec<String>> {
+        let path = std::path::absolute(path)?;
+        let mut out = vec![path.to_string_lossy().into_owned()];
+        if let Ok(real) = path.canonical() {
+            let real = real.to_string_lossy().into_owned();
+            if !out.contains(&real) {
+                out.push(real);
+            }
+        }
+        Ok(out)
+    };
+    let mut replace = serde_json::Map::new();
+    let mut unit_files = Vec::new();
+    let mut packages: BTreeMap<PathBuf, String> = BTreeMap::new();
+    for (i, (file, names)) in by_file.iter().enumerate() {
+        let path = m.root.join(file);
+        let source = std::fs::read_to_string(&path)
+            .with_context(|| format!("reading {}", path.display()))?;
+        let points = crate::lang::go::capture_points(&source, names);
+        let mut inserts = Vec::new();
+        for name in names {
+            match points.get(*name) {
+                Some(Ok((at, params))) => {
+                    let mut call = format!(" rustAnythingCaptureCall({name:?}");
+                    for p in params {
+                        call.push_str(&format!(", &{p}"));
+                    }
+                    call.push_str(");");
+                    inserts.push((*at, call));
+                }
+                Some(Err(why)) => skipped.push(format!("{name} ({file}): {why}")),
+                None => skipped.push(format!(
+                    "{name} ({file}): not a package-level function declaration"
+                )),
+            }
+        }
+        if inserts.is_empty() {
+            continue;
+        }
+        inserts.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+        let mut text = source.clone();
+        for (at, call) in inserts {
+            text.insert_str(at, &call);
+        }
+        let copy = hook.join(format!("unit-{i}.go"));
+        std::fs::write(&copy, text)?;
+        for spelling in spellings(path.clone())? {
+            unit_files.push(spelling.clone());
+            replace.insert(spelling, copy.to_string_lossy().into_owned().into());
+        }
+        let package = crate::lang::go::package_name(&source).unwrap_or_else(|| "main".into());
+        packages.insert(path.parent().unwrap_or(&m.root).to_path_buf(), package);
+    }
+    for (i, (dir, package)) in packages.iter().enumerate() {
+        if dir.join(GO_HOOK_FILE).exists() {
+            bail!(
+                "{} already exists; Go capture adds a file of that name for the run",
+                dir.join(GO_HOOK_FILE).display()
+            );
+        }
+        let files = serde_json::to_string(&serde_json::json!({ "files": unit_files }))?;
+        let recorder = hook.join(format!("recorder-{i}.go"));
+        std::fs::write(&recorder, go_hook(package, &files))?;
+        for spelling in spellings(dir.join(GO_HOOK_FILE))? {
+            replace.insert(spelling, recorder.to_string_lossy().into_owned().into());
+        }
+    }
+    let overlay = hook.join("overlay.json");
+    std::fs::write(
+        &overlay,
+        serde_json::to_string(&serde_json::json!({ "Replace": replace }))?,
+    )?;
+    Ok(overlay)
+}
+
+fn go_hook(package: &str, files: &str) -> String {
+    GO_HOOK
+        .replace("__PACKAGE__", package)
+        .replace(
+            "__FILES__",
+            &serde_json::to_string(files).unwrap_or_default(),
+        )
+        .replace(
+            "// HELPERS\n",
+            &crate::codegen_go::HELPERS_GO.replace("rustAnything", "rustAnythingCap"),
+        )
+        .replace("__MAX_SEEN__", &MAX_SEEN_PER_FN.to_string())
+        .replace("__MAX_SEEN_BYTES__", &MAX_SEEN_BYTES.to_string())
+        .replace("__DEFAULT_CAP__", &DEFAULT_MAX_BYTES.to_string())
+}
+
+const GO_HOOK: &str = r#"// Code generated by rust-anything for a capture run. DO NOT EDIT.
+
+package __PACKAGE__
+
+import (
+	"encoding/json"
+	"errors"
+	"math"
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+)
+
+var (
+	rustAnythingCaptureMu        sync.Mutex
+	rustAnythingCaptureOut       = os.Getenv("RUST_ANYTHING_CAPTURE")
+	rustAnythingCaptureUnit      = rustAnythingCaptureFiles()
+	rustAnythingCaptureLimit     = rustAnythingCaptureMaxBytes()
+	rustAnythingCaptureSeen      = map[string]map[string]bool{}
+	rustAnythingCaptureSeenBytes int
+	rustAnythingCaptureCapped    bool
+)
+
+func rustAnythingCaptureFiles() map[string]bool {
+	var want struct {
+		Files []string `json:"files"`
+	}
+	_ = json.Unmarshal([]byte(__FILES__), &want)
+	out := map[string]bool{}
+	for _, f := range want.Files {
+		out[f] = true
+	}
+	return out
+}
+
+func rustAnythingCaptureMaxBytes() int64 {
+	n, err := strconv.ParseInt(strings.TrimSpace(os.Getenv("RUST_ANYTHING_CAPTURE_MAX_BYTES")), 10, 64)
+	if err != nil || n <= 0 {
+		return __DEFAULT_CAP__
+	}
+	return n
+}
+
+func rustAnythingCaptureSame(ptrs []any, raw []json.RawMessage) bool {
+	for i, p := range ptrs {
+		back := reflect.New(reflect.TypeOf(p).Elem())
+		if rustAnythingCapDecode(raw[i], back.Interface()) != nil {
+			return false
+		}
+		if !reflect.DeepEqual(back.Elem().Interface(), reflect.ValueOf(p).Elem().Interface()) {
+			return false
+		}
+	}
+	return true
+}
+
+func rustAnythingCaptureFrom() map[string]any {
+	from := map[string]any{"source": "tests"}
+	pcs := make([]uintptr, 64)
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(3, pcs)])
+	cwd, _ := os.Getwd()
+	for {
+		f, more := frames.Next()
+		outside := f.File != "" && !rustAnythingCaptureUnit[f.File] &&
+			!strings.HasPrefix(f.Function, "runtime.") && !strings.HasPrefix(f.Function, "testing.")
+		if _, found := from["file"]; outside && !found {
+			file := f.File
+			if rel, err := filepath.Rel(cwd, file); err == nil && !strings.HasPrefix(rel, "..") {
+				file = filepath.ToSlash(rel)
+			}
+			from["file"] = file
+			from["line"] = f.Line
+		}
+		name := f.Function
+		if i := strings.LastIndex(name, "/"); i >= 0 {
+			name = name[i+1:]
+		}
+		if i := strings.Index(name, "."); i >= 0 {
+			name = name[i+1:]
+		}
+		if i := strings.Index(name, "."); i >= 0 {
+			name = name[:i]
+		}
+		for _, prefix := range []string{"Test", "Benchmark", "Fuzz", "Example"} {
+			if strings.HasPrefix(name, prefix) {
+				from["test"] = name
+				return from
+			}
+		}
+		if !more {
+			return from
+		}
+	}
+}
+
+func rustAnythingCaptureCall(name string, ptrs ...any) {
+	if rustAnythingCaptureOut == "" {
+		return
+	}
+	defer func() { _ = recover() }()
+	args := make([]any, len(ptrs))
+	for i, p := range ptrs {
+		args[i] = rustAnythingCapEncode(reflect.ValueOf(p).Elem().Interface())
+	}
+	text, err := json.Marshal(args)
+	if err != nil {
+		return
+	}
+	key := string(text)
+	rustAnythingCaptureMu.Lock()
+	defer rustAnythingCaptureMu.Unlock()
+	if rustAnythingCaptureCapped {
+		return
+	}
+	seen := rustAnythingCaptureSeen[name]
+	if seen == nil {
+		seen = map[string]bool{}
+		rustAnythingCaptureSeen[name] = seen
+	}
+	if seen[key] {
+		return
+	}
+	if len(seen) < __MAX_SEEN__ && rustAnythingCaptureSeenBytes < __MAX_SEEN_BYTES__ {
+		seen[key] = true
+		rustAnythingCaptureSeenBytes += len(key)
+	}
+	var raw []json.RawMessage
+	if json.Unmarshal(text, &raw) != nil || len(raw) != len(ptrs) || !rustAnythingCaptureSame(ptrs, raw) {
+		return
+	}
+	line, err := json.Marshal(map[string]any{"fn": name, "args": json.RawMessage(text), "from": rustAnythingCaptureFrom()})
+	if err != nil {
+		return
+	}
+	f, err := os.OpenFile(rustAnythingCaptureOut, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	var size int64
+	if info, err := f.Stat(); err == nil {
+		size = info.Size()
+	}
+	if size+int64(len(line))+1 > rustAnythingCaptureLimit {
+		rustAnythingCaptureCapped = true
+		_, _ = f.WriteString("{\"__ra_capped\":true}\n")
+		return
+	}
+	_, _ = f.Write(append(line, '\n'))
+}
+
+// HELPERS
+"#;
 
 fn python_hook() -> String {
     let driver = crate::harness_py::DRIVER_PY;

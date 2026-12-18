@@ -2,7 +2,25 @@
 
 ## Unreleased
 
+## 6.3.0 (2026-12-18)
+
+6.2.0 was tagged but never published, so this release also ships everything listed under 6.2.0.
+
+- Generated PyO3 and Ruby crates no longer rebuild on every run: their `build.rs` reruns only when it changes, and files with unchanged bytes are not rewritten. A `go` on a kept PyO3 crate dropped from about 16 s to 2.4 s of CPU. Existing crates pick this up on `refresh` or `bridge --force`.
+- Cargo commands on PyO3 crates pin `PYO3_PYTHON` to the interpreter the run uses (unless you set it), so a changed `PATH` no longer rebuilds pyo3. `build` after a `PATH` change went from 11 s to 0.07 s.
+- `bench` keeps its timing test between runs when it is unchanged, so a repeated `bench` no longer recompiles it (7.3 s to 1.05 s of CPU).
+- Large trees are walked on up to four threads in the same order as before. `analyze --whole-app` on a 9,000-folder repository went from 217 ms to 83 ms and `obligations` from 737 ms to 283 ms. Small trees are walked as before.
+- `analyze` and `profile` reuse one workspace discovery per command, and the compiled-file count skips `.git` and runs only when it is shown.
+- Fewer allocations when resolving imports, deep-nesting guards run on the current thread when its stack is big enough (about 9,900 threads to 156 on a large Angular app), and Python files are parsed once per `analyze`. `obligations` on that app used about 19% less CPU.
+
+- New `rust-anything worth-it <repo> -- <workload>`: is a port worth it? It runs the workload once and answers from the measured ceiling: "keep the original" when even porting all of the project's own code could not reach the target (`--target`, default 1.3), otherwise the best function to port and a rough token cost pooled from 32 recorded agent ports.
+- `go` captures the workload's real calls for Ruby and Go, as it did for TS/JS and Python, so a
+  Ruby or Go port is checked against the calls the program makes and not only generated inputs.
+  `record --from-tests` now captures Go test suites too: `go test` builds copies of the unit's
+  files through `-overlay` in `GOFLAGS`, and the repository's files are not changed. Java stays
+  generated-only.
 - Python `Literal` type hints no longer split a quoted string value at a comma inside it (`Literal["a,b", "c"]`).
+- A `#` comment inside a Python `Literal` written over several lines is no longer read as one of its values.
 - The HTTP effects sink answers `413` for a `Content-Length` over `MAX_BODY` instead of recording a truncated body.
 - Avoid Java unordered-iteration warnings for constructor names that only start with `HashMap`, `HashSet` or `Hashtable`.
 - `package` no longer fails on a guarded TS unit whose port has no functions, ships only the
@@ -32,6 +50,8 @@
 - A Python port's `Err("struct.error: ...")` raises `struct.error` when the original imports
   `struct`, even if nothing has loaded it yet. It used to be a `ValueError`, so `diff` failed every
   case where the original raised it. The bindings import only modules the original itself imports.
+
+Thanks to everyone whose pull requests are in this release: @brixtonpham (#2527, #2528, #2530, #2588, #2598, #2599, #2612, #2613, #2614, #2615), @tannn86 (#2567, #2568, #2569, #2570, #2571, #2572, #2574, #2575), @verusferro (#2532, #2533, #2534, #2535, #2564, #2565, #2566), @leninworld (#2537, #2605, #2606, #2618, #2622), @XiaoBinGan (#2529, #2619, #2620, #2623), @Jackzigen (#2591, #2592, #2593), @tridev-tej (#2604, #2608, #2610), @remedialchaos (#2531, #2589), @ducnt3 (#2595), @ege-arhan (#2611), @josbiz (#2590) and @quatrecentdouze (#2602).
 
 ## 6.2.0 (2026-12-16)
 

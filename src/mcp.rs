@@ -341,7 +341,7 @@ fn verdict_failed(name: &str, value: &Value) -> Option<bool> {
         "app_drift" => value["drifted"] == true,
         "go" => matches!(
             value["stage"].as_str(),
-            Some("mismatch" | "gate_failed" | "slower" | "thin")
+            Some("mismatch" | "gate_failed" | "slower" | "thin" | "setup")
         ),
         _ => return None,
     })
@@ -1083,7 +1083,7 @@ fn tool_schemas() -> Value {
                 "ignore_key_order": { "type": "boolean", "description": "Compare objects regardless of key order, now and in every later diff, gate, enable and report; false saves the opposite." },
                 "messages": { "type": "boolean", "description": "Compare error messages as well as error classes, now and in every later diff and gate. Off by default: a thrown error matches on its class only, except in Go, C and Swift, whose errors match on their text. false saves the opposite, and in Go also lets an error match any error (a recorded sentinel still has to agree) and in Swift compares the type and enum case only: ask the user before setting it to false." },
                 "node_args": { "type": "array", "items": { "type": "string" }, "description": "Extra arguments for node, e.g. [\"--import=tsx\"]." },
-                "test_command": { "type": "array", "items": { "type": "string" }, "description": "TS/JS, Python or Ruby: also record every call the original's own test suite makes to the unit's functions, e.g. [\"npx\", \"jest\"], [\"pytest\"] or [\"bundle\", \"exec\", \"rspec\"]. Runs in the original's folder." },
+                "test_command": { "type": "array", "items": { "type": "string" }, "description": "TS/JS, Python, Ruby or Go: also record every call the original's own test suite makes to the unit's functions, e.g. [\"npx\", \"jest\"], [\"pytest\"], [\"bundle\", \"exec\", \"rspec\"] or [\"go\", \"test\", \"./...\"]. Runs in the original's folder." },
                 "profile": { "type": "string", "enum": ["host", "android"], "description": "Record on this machine (default) or on a connected Android device (JVM crates)." },
                 "device": { "type": "string", "description": "Android device serial; picked automatically when only one is connected." },
                 "pin_clock": { "type": "boolean", "description": "TS/JS (napi) and Python: true pins the clock and random numbers while recording and diffing (`Date.now()`, `new Date()`, `Math.random`; `time.time`, `datetime.now`, `random`) to the values in pinned.json, and writes src/port/pinned.rs for the port to read them (`mod pinned;` in port.rs). Kept for later runs; false stops pinning." },
@@ -1738,9 +1738,9 @@ fn call(name: &str, args: &Value) -> Result<Value> {
                 strings("exclude")?,
                 whole_app,
             );
-            let mut report = analyze::analyze_scoped(&root, lang, &scope)?;
+            let (mut report, workspace) = analyze::analyze_scoped_workspace(&root, lang, &scope)?;
             if whole_app {
-                report.whole_app = Some(crate::whole_app::whole_app(&root, &report));
+                report.whole_app = Some(crate::whole_app::whole_app_in(&root, &report, &workspace));
             }
             delivery::deliver(
                 name,
@@ -2848,6 +2848,7 @@ mod tests {
             ("app_drift", json!({ "drifted": true })),
             ("go", json!({ "stage": "gate_failed" })),
             ("go", json!({ "stage": "thin" })),
+            ("go", json!({ "stage": "setup" })),
         ] {
             let res = tool_result(tool, value);
             assert_eq!(res["isError"], true, "{tool}: {res}");

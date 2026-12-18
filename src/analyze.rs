@@ -311,6 +311,21 @@ const COMPILED: [&str; 17] = [
     "wasm", "pyc", "msi", "appimage",
 ];
 
+fn compiled_files(root: &Path) -> usize {
+    use crate::walk::Entries;
+    crate::walk::filtered(root, |e| e.file_name() != ".git")
+        .standard_filters(false)
+        .max_depth(Some(4))
+        .entries()
+        .flatten()
+        .filter(|e| {
+            e.path()
+                .extension()
+                .is_some_and(|x| COMPILED.contains(&x.to_string_lossy().to_lowercase().as_str()))
+        })
+        .count()
+}
+
 fn compiled_hint() -> &'static str {
     "rust-anything ports source code: it parses functions, records what they do, and checks the \
      Rust port against the running original. A compiled app (an APK, a JAR, an .exe) has no \
@@ -335,9 +350,10 @@ fn other_language_sources(root: &Path, lang: Lang) -> Vec<(Lang, usize)> {
 
 /// The languages with a file of one of their extensions under `root`, in the order of their names.
 fn present_languages(root: &Path) -> Vec<Lang> {
+    use crate::walk::Entries;
     use clap::ValueEnum;
     let mut present: BTreeMap<&'static str, Lang> = BTreeMap::new();
-    for entry in crate::walk::builder(root).build().flatten() {
+    for entry in crate::walk::builder(root).entries().flatten() {
         // `.flatten()` yields directories too: a folder called `example.py` is not a Python source.
         if !entry.file_type().is_some_and(|t| t.is_file()) {
             continue;
@@ -391,11 +407,12 @@ fn files_of(counts: &[(Lang, usize)]) -> String {
 /// C++ sources and plain C sources under `root`: `.h` files count for neither, since both
 /// languages use them.
 fn cpp_and_c_sources(root: &Path) -> (usize, usize) {
+    use crate::walk::Entries;
     let (mut cpp, mut c) = (0, 0);
     for entry in crate::walk::builder(root)
         .hidden(true)
         .require_git(false)
-        .build()
+        .entries()
         .flatten()
     {
         if !entry.file_type().is_some_and(|t| t.is_file()) {
@@ -437,10 +454,22 @@ pub fn analyze_lang(root: &Path, lang: Lang) -> Result<Report> {
 }
 
 pub fn analyze_opts(root: &Path, requested_lang: Option<Lang>) -> Result<Report> {
+    analyze_workspace(root, requested_lang).map(|(report, _)| report)
+}
+
+pub fn analyze_workspace(root: &Path, requested_lang: Option<Lang>) -> Result<(Report, Workspace)> {
     analyze_inner(root, requested_lang, &Scope::everything(), false)
 }
 
 pub fn analyze_scoped(root: &Path, requested_lang: Option<Lang>, scope: &Scope) -> Result<Report> {
+    analyze_scoped_workspace(root, requested_lang, scope).map(|(report, _)| report)
+}
+
+pub fn analyze_scoped_workspace(
+    root: &Path,
+    requested_lang: Option<Lang>,
+    scope: &Scope,
+) -> Result<(Report, Workspace)> {
     analyze_inner(root, requested_lang, scope, true)
 }
 
@@ -449,7 +478,7 @@ fn analyze_inner(
     requested_lang: Option<Lang>,
     scope: &Scope,
     plan: bool,
-) -> Result<Report> {
+) -> Result<(Report, Workspace)> {
     let lang = requested_lang.unwrap_or_else(|| Lang::detect(root));
     if !root
         .try_exists()
@@ -487,7 +516,9 @@ fn analyze_inner(
         Lang::Ts => discover::discover(root)?,
         _ => crate::lang::discover(lang, root)?,
     };
-    let scan_file = |file: &discover::SourceFile| -> Option<(FileFacts, bool)> {
+    let exports_early =
+        lang == Lang::Python && scope.packages.is_empty() && scope.include.is_empty();
+    let scan_file = |file: &discover::SourceFile| -> Option<(FileFacts, bool, Option<Exports>)> {
         // Go requires UTF-8. Parsing a transcoded or lossy source here can
         // report a different file from the one the package pass will read.
         let (text, lossy) = if lang == Lang::Go && file.kind == FileKind::Source {
@@ -502,10 +533,14 @@ fn analyze_inner(
                     .imports
                     .extend(crate::lang::scan(lang, &header.0, &header.1).imports);
             }
-            return Some((facts, lossy));
+            return Some((facts, lossy, None));
+        }
+        if exports_early && file.kind != FileKind::Test {
+            let (facts, exports) = crate::lang::scan_python_with_exports(&file.path, &text);
+            return Some((facts, lossy, Some(exports)));
         }
         if lang != Lang::Ts {
-            return Some((crate::lang::scan(lang, &file.path, &text), lossy));
+            return Some((crate::lang::scan(lang, &file.path, &text), lossy, None));
         }
         let code = crate::ts::script_of(&file.path, &text);
         let is_sfc = [".vue", ".svelte", ".astro"]
@@ -517,7 +552,7 @@ fn analyze_inner(
         } else {
             scan::scan(parse_as, &code)
         };
-        Some((facts, lossy))
+        Some((facts, lossy, None))
     };
     let biggest = ws
         .files
@@ -532,7 +567,15 @@ fn analyze_inner(
     let mut not_utf8 = Vec::<String>::new();
     let mut unreadable_go = Vec::new();
     let mut facts: Vec<Option<FileFacts>> = Vec::with_capacity(scanned.len());
+    let mut exports = Vec::with_capacity(if exports_early { scanned.len() } else { 0 });
     for (file, scan) in ws.files.iter().zip(scanned) {
+        let (scan, early) = match scan {
+            Some((f, lossy, e)) => (Some((f, lossy)), e),
+            None => (None, None),
+        };
+        if exports_early {
+            exports.push(early);
+        }
         if lang == Lang::Go && scan.is_none() && file.kind == FileKind::Source {
             facts.push(Some(FileFacts {
                 parse_errors: 1,
@@ -615,7 +658,16 @@ fn analyze_inner(
             detected.name()
         );
     }
-    check_bridgeable(root, &ws, &facts, &mut report, lang, seam_input, &mut steps);
+    check_bridgeable(
+        root,
+        &ws,
+        &facts,
+        exports,
+        &mut report,
+        lang,
+        seam_input,
+        &mut steps,
+    );
     if lang == Lang::Go {
         // The package pass insists on UTF-8. Include its strict read failures
         // alongside the initial scan, once per path even for scoped siblings.
@@ -638,7 +690,7 @@ fn analyze_inner(
         }
         report.next = next::steps(&report, &steps);
     }
-    Ok(report)
+    Ok((report, ws))
 }
 
 /// `f` over `items`, in order, on up to 8 threads whose stack is `stack` bytes: the scans go down
@@ -669,8 +721,10 @@ pub(crate) fn par_map<T: Sync, R: Send>(
         let started = (0..threads)
             .filter(|_| {
                 std::thread::Builder::new()
-                    .stack_size(stack)
-                    .spawn_scoped(scope, work)
+                    .stack_size(stack + crate::obligations::STACK_MARGIN)
+                    .spawn_scoped(scope, move || {
+                        crate::obligations::with_stack_budget(stack, work)
+                    })
                     .is_ok()
             })
             .count();
@@ -737,6 +791,11 @@ fn own_header(root: &Path, unit: &str) -> Option<(String, String)> {
         .find_map(|h| Some((h.clone(), std::fs::read_to_string(root.join(&h)).ok()?)))
 }
 
+type Exports = (
+    Vec<crate::ts::exports::ExportedFn>,
+    Vec<crate::ts::exports::ExportedClass>,
+);
+
 /// An export `bridge` keeps in the original, and why.
 struct Kept {
     name: String,
@@ -750,10 +809,12 @@ struct Kept {
 /// Counts each unit's exports that can cross a bridge, with the rules `bridge` applies. A unit
 /// whose exports are all JS-shaped (plugin objects, callbacks) cannot be ported without an API
 /// change: it is marked `caution` and left out of `start_here`.
+#[allow(clippy::too_many_arguments)]
 fn check_bridgeable(
     root: &Path,
     workspace: &discover::Workspace,
     facts: &[Option<FileFacts>],
+    mut early_exports: Vec<Option<Exports>>,
     report: &mut Report,
     lang: Lang,
     seam_input: Option<seam::Input>,
@@ -762,22 +823,47 @@ fn check_bridgeable(
     crate::profile::use_project_types(root, lang);
     let mut ts_memo: BTreeMap<String, Vec<seam::Def>> = BTreeMap::new();
     // Every file of every unit reaches the same barrels and workspace packages: parse each once.
-    let mut type_cache = crate::bridge::TypeCache::default();
+    let mut type_cache = crate::bridge::TypeCache::for_workspace(lang, workspace);
     let mut outside_index = None;
     // Python's exports are read on several threads, in the order the loop below takes them.
     // Only Python: C and C# keep project types in thread-local state the workers would not see.
     let mut python_exports = if lang == Lang::Python {
         let files: Vec<&String> = report.units.iter().flat_map(|u| &u.files).collect();
-        let biggest = files
+        let index: HashMap<&str, usize> = workspace
+            .files
+            .iter()
+            .enumerate()
+            .map(|(i, f)| (f.path.as_str(), i))
+            .collect();
+        let early: Vec<Option<Exports>> = files
+            .iter()
+            .map(|f| {
+                let &i = index.get(f.as_str())?;
+                early_exports.get_mut(i)?.take()
+            })
+            .collect();
+        drop(early_exports);
+        let unread: Vec<&String> = files
+            .iter()
+            .zip(&early)
+            .filter(|(_, e)| e.is_none())
+            .map(|(f, _)| *f)
+            .collect();
+        let biggest = unread
             .iter()
             .filter_map(|f| std::fs::metadata(root.join(f)).ok())
             .map(|m| usize::try_from(m.len()).unwrap_or(usize::MAX))
             .max()
             .unwrap_or(0);
-        par_map(&files, crate::obligations::stack_for(biggest), |file| {
+        let mut read = par_map(&unread, crate::obligations::stack_for(biggest), |file| {
             let (text, _) = read_source(&root.join(file))?;
             Some(crate::lang::project_exports(root, lang, file, &text))
         })
+        .into_iter();
+        early
+            .into_iter()
+            .map(|e| e.or_else(|| read.next().flatten()))
+            .collect::<Vec<_>>()
     } else {
         Vec::new()
     }
@@ -1492,17 +1578,11 @@ fn build(
         } else {
             Vec::new()
         };
-        let compiled = crate::walk::builder(root)
-            .standard_filters(false)
-            .max_depth(Some(4))
-            .build()
-            .flatten()
-            .filter(|e| {
-                e.path().extension().is_some_and(|x| {
-                    COMPILED.contains(&x.to_string_lossy().to_lowercase().as_str())
-                })
-            })
-            .count();
+        let compiled = if hidden == 0 && hidden_others.is_empty() {
+            compiled_files(root)
+        } else {
+            0
+        };
         if hidden == 0 && hidden_others.is_empty() && compiled > 0 {
             warnings.push(format!(
                 "no source files were found, only {}. {}",
@@ -2134,8 +2214,15 @@ fn resolve_relative(from: &str, spec: &str, index: &HashMap<&str, usize>) -> Opt
 
 /// A root-relative import target, with the extensions and index files bundlers try.
 fn resolve_base(base: &str, index: &HashMap<&str, usize>) -> Option<usize> {
-    let base = base.to_string();
-    let mut candidates = vec![base.clone()];
+    if let Some(&i) = index.get(base) {
+        return Some(i);
+    }
+    let mut candidate = String::with_capacity(base.len() + 16);
+    let mut probe = |parts: &[&str]| {
+        candidate.clear();
+        parts.iter().for_each(|part| candidate.push_str(part));
+        index.get(candidate.as_str()).copied()
+    };
     for (js, ts) in [
         (".js", ".ts"),
         (".js", ".tsx"),
@@ -2143,22 +2230,22 @@ fn resolve_base(base: &str, index: &HashMap<&str, usize>) -> Option<usize> {
         (".mjs", ".mts"),
         (".cjs", ".cts"),
     ] {
-        if let Some(stem) = base.strip_suffix(js) {
-            candidates.push(format!("{stem}{ts}"));
+        if let Some(stem) = base.strip_suffix(js)
+            && let Some(i) = probe(&[stem, ts])
+        {
+            return Some(i);
         }
     }
     let extensions = [
-        "ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "vue", "svelte", "astro",
+        ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro",
     ];
-    candidates.extend(extensions.iter().map(|ext| format!("{base}.{ext}")));
-    if base.is_empty() {
-        candidates.extend(extensions.iter().map(|ext| format!("index.{ext}")));
-    } else {
-        candidates.extend(extensions.iter().map(|ext| format!("{base}/index.{ext}")));
+    if let Some(i) = extensions.iter().find_map(|ext| probe(&[base, ext])) {
+        return Some(i);
     }
-    candidates
+    let dir = if base.is_empty() { "" } else { "/" };
+    extensions
         .iter()
-        .find_map(|c| index.get(c.as_str()).copied())
+        .find_map(|ext| probe(&[base, dir, "index", ext]))
 }
 
 /// Collapses `.` and `..` segments; `None` when the path leaves the root.
@@ -2328,6 +2415,50 @@ mod tests {
         assert!(
             others.is_empty(),
             "a virtual environment is not a source folder: {others:?}"
+        );
+    }
+
+    #[test]
+    fn the_compiled_file_count_skips_git_folders_and_only_runs_when_it_is_reported() {
+        let dir =
+            std::env::temp_dir().join(format!("rust-anything-compiled-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let write = |path: &str| {
+            let path = dir.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "x").unwrap();
+        };
+        write("app/release.apk");
+        write("node_modules/pkg/lib.wasm");
+        write(".git/objects/pack/x.so");
+        write("sub/.git/hooks/h.exe");
+        assert_eq!(compiled_files(&dir), 2);
+        let report = analyze_lang(&dir, Lang::Ruby).unwrap();
+        assert!(
+            report.warnings[0].contains("only 2 compiled or packaged files."),
+            "{:?}",
+            report.warnings
+        );
+
+        write("src/a.py");
+        std::fs::write(dir.join(".gitignore"), "*.py\n").unwrap();
+        let report = analyze_lang(&dir, Lang::Ruby).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|w| w.contains("1 file of Python") && w.contains("excluded by ignore rules")),
+            "{:?}",
+            report.warnings
+        );
+        assert!(
+            !report
+                .warnings
+                .iter()
+                .any(|w| w.contains("compiled or packaged")),
+            "{:?}",
+            report.warnings
         );
     }
 
@@ -2523,6 +2654,86 @@ mod tests {
         assert_eq!(resolve_base("choice", &index), Some(1));
     }
 
+    fn resolve_base_by_list(base: &str, index: &HashMap<&str, usize>) -> Option<usize> {
+        let mut candidates = vec![base.to_string()];
+        for (js, ts) in [
+            (".js", ".ts"),
+            (".js", ".tsx"),
+            (".jsx", ".tsx"),
+            (".mjs", ".mts"),
+            (".cjs", ".cts"),
+        ] {
+            if let Some(stem) = base.strip_suffix(js) {
+                candidates.push(format!("{stem}{ts}"));
+            }
+        }
+        let extensions = [
+            "ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "vue", "svelte", "astro",
+        ];
+        candidates.extend(extensions.iter().map(|ext| format!("{base}.{ext}")));
+        if base.is_empty() {
+            candidates.extend(extensions.iter().map(|ext| format!("index.{ext}")));
+        } else {
+            candidates.extend(extensions.iter().map(|ext| format!("{base}/index.{ext}")));
+        }
+        candidates
+            .iter()
+            .find_map(|c| index.get(c.as_str()).copied())
+    }
+
+    #[test]
+    fn resolve_base_takes_the_first_candidate_in_order_on_random_file_sets() {
+        let stems = [
+            "", "a", "a/b", "choice", "lib/x", "x.js", "y.jsx", "z.mjs", "w.cjs",
+        ];
+        let suffixes = [
+            "",
+            ".ts",
+            ".tsx",
+            ".mts",
+            ".cts",
+            ".js",
+            ".jsx",
+            ".mjs",
+            ".cjs",
+            ".vue",
+            ".svelte",
+            ".astro",
+            "/index.ts",
+            "/index.js",
+            "/index.vue",
+            "index.ts",
+            "index.astro",
+            ".d.ts",
+        ];
+        let paths: Vec<String> = stems
+            .iter()
+            .flat_map(|stem| suffixes.iter().map(move |suffix| format!("{stem}{suffix}")))
+            .collect();
+        let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for _ in 0..2000 {
+            let index: HashMap<&str, usize> = paths
+                .iter()
+                .enumerate()
+                .filter(|_| next() % 4 == 0)
+                .map(|(i, p)| (p.as_str(), i))
+                .collect();
+            for base in stems.iter().chain(&["x", "y", "z", "w", "missing"]) {
+                assert_eq!(
+                    resolve_base(base, &index),
+                    resolve_base_by_list(base, &index),
+                    "base {base:?} in {index:?}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn normalizes_paths() {
         assert_eq!(normalize("a/./b/../c").as_deref(), Some("a/c"));
@@ -2712,6 +2923,62 @@ mod tests {
         );
         let note = report.units[1].notes.first().cloned().unwrap_or_default();
         assert!(note.contains("`home` stays in Python"), "{note}");
+    }
+
+    #[test]
+    fn python_analyze_parses_each_source_file_once_and_scoped_runs_keep_the_exports() {
+        use crate::lang::python::{COUNTED_PARSE, COUNTED_PARSES};
+        let root = std::env::temp_dir().join(format!("ra-py-one-parse-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("src/pkg/alpha")).unwrap();
+        std::fs::create_dir_all(root.join("src/pkg/beta")).unwrap();
+        std::fs::write(root.join("pyproject.toml"), "[project]\nname = \"pkg\"\n").unwrap();
+        let files = [
+            ("src/pkg/__init__.py", String::new()),
+            ("src/pkg/alpha/__init__.py", String::new()),
+            (
+                "src/pkg/alpha/a.py",
+                format!("{COUNTED_PARSE}\ndef add(a, b):\n    return a + b\n"),
+            ),
+            ("src/pkg/beta/__init__.py", String::new()),
+            (
+                "src/pkg/beta/b.py",
+                format!(
+                    "{COUNTED_PARSE}\ndef mul(a, b):\n    return a * b\n\nclass Box:\n    pass\n"
+                ),
+            ),
+        ];
+        for (path, text) in &files {
+            std::fs::write(root.join(path), text).unwrap();
+        }
+        let exports = |report: &Report| -> Vec<(String, usize)> {
+            report
+                .units
+                .iter()
+                .map(|u| (u.id.clone(), u.exports))
+                .collect()
+        };
+        let before = COUNTED_PARSES.load(Ordering::Relaxed);
+        let whole = analyze_lang(&root, Lang::Python).unwrap();
+        let parses = COUNTED_PARSES.load(Ordering::Relaxed) - before;
+        let scope = Scope::for_plan(
+            Vec::new(),
+            vec!["src/pkg/beta".to_string()],
+            Vec::new(),
+            false,
+        );
+        let scoped = analyze_scoped(&root, Some(Lang::Python), &scope).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(parses, 2);
+        assert_eq!(
+            exports(&whole),
+            [
+                ("src/pkg/".to_string(), 0),
+                ("src/pkg/alpha/".to_string(), 1),
+                ("src/pkg/beta/".to_string(), 2)
+            ]
+        );
+        assert_eq!(exports(&scoped), [("src/pkg/beta/".to_string(), 2)]);
     }
 
     #[test]

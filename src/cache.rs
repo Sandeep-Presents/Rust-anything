@@ -26,21 +26,37 @@ pub fn shared_dir() -> PathBuf {
     user_cache().join("rust-anything").join("target")
 }
 
-pub(crate) fn user_cache() -> PathBuf {
+fn non_empty_dir(val: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    val.filter(|d| !d.is_empty()).map(PathBuf::from)
+}
+
+fn resolve_user_cache(
+    local_app_data: Option<std::ffi::OsString>,
+    xdg_cache_home: Option<std::ffi::OsString>,
+    home_env: Option<std::ffi::OsString>,
+    user_profile: Option<std::ffi::OsString>,
+) -> PathBuf {
     let home = || {
-        std::env::var_os("HOME")
-            .or_else(|| std::env::var_os("USERPROFILE"))
-            .map_or_else(std::env::temp_dir, PathBuf::from)
+        non_empty_dir(home_env)
+            .or_else(|| non_empty_dir(user_profile))
+            .unwrap_or_else(std::env::temp_dir)
     };
     if cfg!(windows) {
-        return std::env::var_os("LOCALAPPDATA").map_or_else(home, PathBuf::from);
+        return non_empty_dir(local_app_data).unwrap_or_else(home);
     }
     if cfg!(target_os = "macos") {
         return home().join("Library").join("Caches");
     }
-    std::env::var_os("XDG_CACHE_HOME")
-        .filter(|d| !d.is_empty())
-        .map_or_else(|| home().join(".cache"), PathBuf::from)
+    non_empty_dir(xdg_cache_home).unwrap_or_else(|| home().join(".cache"))
+}
+
+pub(crate) fn user_cache() -> PathBuf {
+    resolve_user_cache(
+        std::env::var_os("LOCALAPPDATA"),
+        std::env::var_os("XDG_CACHE_HOME"),
+        std::env::var_os("HOME"),
+        std::env::var_os("USERPROFILE"),
+    )
 }
 
 /// Where cargo builds this crate: the shared folder, or the crate's own `target/` when another
@@ -886,5 +902,16 @@ mod tests {
             survived,
             "the new owner's cleanup deleted a folder outside the cache"
         );
+    }
+
+    #[test]
+    fn user_cache_ignores_empty_env_vars() {
+        let dir = resolve_user_cache(
+            Some("".into()),
+            Some("".into()),
+            Some("".into()),
+            Some("/tmp/profile".into()),
+        );
+        assert!(dir.starts_with("/tmp/profile"), "{}", dir.display());
     }
 }

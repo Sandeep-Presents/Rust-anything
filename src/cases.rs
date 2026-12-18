@@ -45,7 +45,8 @@ pub fn read(crate_dir: &Path) -> Result<Vec<Value>> {
         }
         Err(e) => return Err(anyhow::Error::new(e).context(format!("reading {}", path.display()))),
     };
-    text.lines()
+    crate::lang::without_bom(&text)
+        .lines()
         .enumerate()
         .filter(|(_, l)| !l.trim().is_empty())
         .map(|(i, line)| {
@@ -1478,5 +1479,21 @@ mod tests {
         };
         let text = minimize_text(&single_left);
         assert!(text.contains("Wrote cases.jsonl: 1 case left."), "{text}");
+    }
+
+    #[test]
+    fn read_strips_utf8_bom() {
+        let dir = std::env::temp_dir().join(format!("ra-cases-bom-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join(CASES),
+            "\u{feff}{\"fn\":\"f\",\"args\":[1],\"ok\":2}\n",
+        )
+        .unwrap();
+        let cases = read(&dir).unwrap();
+        assert_eq!(cases.len(), 1);
+        assert_eq!(cases[0]["fn"], "f");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

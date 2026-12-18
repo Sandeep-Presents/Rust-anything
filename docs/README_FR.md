@@ -1,69 +1,305 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="Le crabe de rust-anything">
+    <img src="assets/logo.png" width="140" height="140" alt="Le crabe de Rust Anything">
   </a>
 </p>
 
 <h1 align="center">Rust Anything</h1>
 
-<p align="center">
-<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
-<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
-<a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
-<a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
-<a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
-<a href="https://rustanything.ai/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Frustanything.ai%2Fbadge-downloads.json&style=flat" alt="Total downloads, crates.io and npm"></a>
-</p>
+<p align="center"><b>Vérifiez un portage en Rust par rapport au programme qu'il remplace.</b></p>
 
 <p align="center">
-Réécrivez votre application en Rust, et prouvez qu'elle se comporte toujours de la même façon.
+<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="Version sur crates.io"></a>
+<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="Version sur npm"></a>
+<a href="#activité-du-projet"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="Étoiles GitHub"></a>
+<a href="#licence"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Licence MIT"></a>
 </p>
 
-<p align="center">
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="erkamyaman/rust-anything: #1 Rust repository of the day on Trendshift" width="250" height="55"/></a>
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="erkamyaman/rust-anything: #1 Rust repository of the week on Trendshift" width="250" height="55"/></a>
-</p>
+Rust Anything enregistre ce que fait un programme, rejoue les mêmes entrées contre Rust et vous montre où les deux diffèrent. Lancez-le en local, avec ou sans agent de code. Ni compte ni télémétrie.
 
-<p align="center"><b>Documentation:</b> <a href="https://rustanything.ai/fr">https://rustanything.ai/fr</a></p>
+<table>
+<tr>
+<td width="33%" valign="top">
+<img src="assets/mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything</b><br>
+La CLI gratuite et open source. Enregistrez l'original, rejouez-le contre Rust, validez le résultat avec gate.<br>
+<a href="#installation">Installer</a>
+</td>
+<td width="33%" valign="top">
+<img src="assets/pro-mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything Pro</b><br>
+Rust en vaut-il la peine ? Une fourchette d'accélération réaliste et le coût en tokens de chaque plan, plus 52 skills de migration.<br>
+<a href="https://rustanything.ai/pro">Voir Pro</a>
+</td>
+<td width="33%" valign="top">
+<a href="https://github.com/erkamyaman/rustify"><img src="https://raw.githubusercontent.com/erkamyaman/rustify/main/assets/rustify.png" width="44" height="44" alt=""></a><br>
+<b>Rustify</b><br>
+L'application Mac. Évaluez un projet, puis portez une fonction, une CLI ou un serveur HTTP.<br>
+<a href="https://github.com/erkamyaman/rustify/releases/latest">Télécharger pour Mac</a>
+</td>
+</tr>
+</table>
 
-<p align="center"><a href="translations.md">🌐 Autres langues</a></p>
+[Installation](#installation) · [Rust en vaut-il la peine ?](#rust-en-vaut-il-la-peine-) · [Essayer](#essayer) · [Résultats](#résultats) · [Langages](#langages) · [Commandes](#commandes) · [Confidentialité](#sécurité-et-confidentialité) · [Documentation](https://rustanything.ai/) · [Traductions](translations.md)
 
-**[Étude de cas · Three-rs](examples/three-rs/README.md)** · [Thomas O’Neill](https://github.com/oneilltomhq) · [three-rs](https://github.com/oneilltomhq/three-rs)
+## Installation
 
-<p align="center">
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="webgpu_ocean"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="webgpu_tsl_vfx_tornado"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="webgpu_compute_particles_snow"></a>
-</p>
+Avec Cargo installé, lancez ces commandes une par une dans un projet de confiance.
 
-Avec 504 entrées supplémentaires, nous avons détecté 63 écarts dans une copie volontairement modifiée. Le code Rust initial a reproduit les résultats de JavaScript pour les 4 812 appels.
+```sh
+cargo install rust-anything
+rust-anything doctor
+rust-anything analyze .
+```
 
-[GET /posts · HTTP 200](https://rustanything.ai/verify#replay) · [Activité du projet](assets/activity.svg) · [CSV](assets/activity.csv)
+`doctor` vérifie vos outils. S'il signale seulement qu'il manque la configuration de l'agent, vous pouvez quand même lancer `analyze` et essayer l'exemple ci-dessous. `analyze` [classe les candidats selon leurs dépendances à l'exécution](how-it-works.md#reading-a-recommendation) et signale les risques sans utiliser de modèle ni modifier votre code.
 
-<details>
-<summary>Tester le vérificateur · Node.js 22.6+, Cargo, rustfmt, Clippy</summary>
+[npm, Homebrew, Scoop, Debian et Nix](install.md) · [Connecter votre agent de code](install.md#agents) · [Documentation](https://rustanything.ai/) · [Référence pour les agents](https://rustanything.ai/llms.txt)
+
+## Rust en vaut-il la peine ?
+
+Avant de porter quoi que ce soit, mesurez une exécution réelle. `worth-it` la profile et répond à partir du plafond : le gain maximal de toute l'exécution si une fonction ne prenait plus aucun temps.
+
+```sh
+rust-anything worth-it . -- python3 bench.py
+```
+
+```text
+# Is Rust worth it? Worth a closer look
+
+Porting levenshtein (text.py:1) alone could make the whole run up to 9.34x faster,
+at or above the 1.30x target. That is a ceiling: a real port lands below it.
+
+- Best single function: levenshtein (text.py:1), 89% of the run including the calls
+  it makes, ceiling 9.34x
+- Rough agent cost per function: 0.3M to 3.9M tokens (middle 1.1M); 21 of 32
+  recorded ports passed
+```
+
+Quand même le portage de tout le code propre au projet ne pourrait pas atteindre l'objectif, il répond **keep the original** (gardez l'original). Le coût en tokens est calculé à partir de 32 portages par agent que nous avons enregistrés. [Comment la réponse est calculée](https://rustanything.ai/docs/concepts/worth-it)
+
+[Pro](https://rustanything.ai/pro#worth-it) transforme la même mesure en une fourchette d'accélération réaliste, avec le coût en tokens et le taux de réussite de chaque plan, à partir de portages enregistrés. Seuls des références, des nombres et des noms de paquets publics sont envoyés ; les noms de fonctions et de fichiers restent sur votre ordinateur. [Rustify](https://github.com/erkamyaman/rustify) fait les deux depuis sa page Assess.
+
+## Essayer
+
+### Un portage peut-il s'en tirer en mémorisant les réponses ?
+
+Avec Node.js 22.6+, Rust, Cargo, rustfmt et Clippy, lancez cette expérience intégrée. Elle crée un projet temporaire.
 
 ```sh
 rust-anything selftest --lang ts --only hard-coded-table --only good-port
 ```
 
+Lors de notre exécution avec la v6.1.0, le premier portage a copié **35 valeurs enregistrées** dans son code source. gate l'a détecté. Le portage correct est passé. [Examiner le test](../tests/selftest.rs).
+
+### Repérer une erreur dans votre propre portage
+
+Une fonction TypeScript vérifie si une chaîne contient `@`. Le premier portage en Rust utilise `starts_with`. Il compile et rejette correctement `"plain"`, mais rate `"a@b"`.
+
+```text
+comparison: exact
+1/2 cases match
+- hasAt("a@b"): expected {"ok":true}, got {"ok":false}
+  at return $ (value): expected true, got false
+  from inputs (inputs.jsonl:1)
+```
+
+Changez une ligne et rejouez **le même enregistrement**.
+
+```diff
+-    Ok(text.starts_with('@'))
++    Ok(text.contains('@'))
+```
+
+```text
+2/2 cases match
+pass  held-out    50 fresh and 50 perturbed inputs match the original
+Gate passed.
+```
+
+[Lancez l'exemple depuis zéro](examples/first-port.md) sans agent. Les extraits ci-dessus montrent les deux appels enregistrés et les 100 comparaisons supplémentaires d'une exécution de gate.
+
+**Ce que signifie un succès.** `diff` compare le portage à l'enregistrement selon les règles choisies. Un `gate` réussi signifie que le portage a passé les contrôles configurés de comportement, de qualité de build et de tests. Quand c'est pris en charge, `gate` essaie aussi de nouvelles entrées. Consultez dans le rapport les [différences acceptées, les échecs connus et les entrées ignorées](how-it-works.md#what-loosens-a-verdict). Les entrées non testées peuvent encore se comporter différemment.
+
+[Vérifiez ce que l'enregistrement a manqué](verification-confidence.md) avec `rust-anything coverage rust/check-rs`. Lancez `rust-anything confidence rust/check-rs` pour examiner les preuves.
+
+Pour votre propre projet, `rust-anything setup` connecte votre agent. Si vous mesurez avec `node bench.mjs`, par exemple, `rust-anything go -- node bench.mjs` profile cette charge de travail et prépare une tâche de portage. Ajoutez `--agent codex` avant `--` pour [lancer le flux complet](how-it-works.md#the-loop), qui peut basculer les appels vers Rust sur les projets pris en charge.
+
+## Par où commencer ?
+
+| Votre question | Première étape |
+| --- | --- |
+| Rust en vaut-il la peine pour mon projet ? | Lancez `rust-anything worth-it . -- <your workload>`. Il mesure une exécution réelle et indique quand garder l'original. |
+| Quel module déplacer en premier ? | [Lisez le plan de migration](how-it-works.md#reading-a-recommendation) produit par `rust-anything analyze .`. |
+| Puis-je commencer avant d'écrire du Rust ? | [Capturez le trafic HTTP local](#applications-entières). N'enregistrez des requêtes et réponses complètes qu'avec des données synthétiques. |
+| Les deux serveurs ont renvoyé 200. La réponse a-t-elle changé ? | [Voyez un titre modifié échouer au replay](https://rustanything.ai/verify#replay), puis [lancez la même vérification](../demo/real-world/json-server-rs/README.md#check-the-verifier). |
+| Quelle part tourne encore sur l'original ? | [Comparez les correspondances et les fallbacks](#résultats) avant de le retirer. |
+| Rust accélérera-t-il une boucle serrée ? | [Mesurez le coût du passage de la frontière entre langages](examples/three-rs/README.md#at-what-size-did-batching-pay-off). |
+
+## Pourquoi
+
+Les deux appels ci-dessus ont exécuté chaque ligne de la fonction TypeScript. Remplacez `"a@b"` par `"@ab"` et le mauvais portage passe les deux cas avec la même couverture de lignes. Le plus difficile dans une migration est de décider **quel comportement doit rester identique** et de choisir des entrées qui détecteront un changement.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/fr-dark.svg">
+    <img src="assets/how-it-works/fr-light.svg" width="880" alt="Analyser le projet, enregistrer l'original, porter une unité et vérifier le résultat">
+  </picture>
+</p>
+
+## Résultats
+
+Une porte d'entrée en Rust peut renvoyer une requête au programme original. Cette requête peut quand même correspondre à l'enregistrement. **Rust seul** compte les exécutions terminées sans ce fallback.
+
+| Projet | Correspondances enregistrées | Rust seul | Fallback vers l'original |
+| --- | ---: | ---: | ---: |
+| [Prettier](real-world.md#prettier) | 17,224 / 17,224 | 15,861 (92.1%) | 1,363 (7.9%) |
+| [ESLint](real-world.md#eslint) | 10,585 / 10,585 | 10,204 (96.4%) | 381 (3.6%) |
+| [json-server](real-world.md#json-server) | 514 / 514 | 514 (100%) | 0 (0%) |
+
+Prettier a produit une sortie identique octet pour octet. ESLint a correspondu sur stdout, stderr et les codes de sortie. Le binaire json-server final a servi les 514 requêtes HTTP enregistrées sans Node.
+
+Un titre de post modifié renvoyait toujours 200, et le replay a signalé le corps à la ligne 4, colonne 17. [Voir le replay en échec et la correction](https://rustanything.ai/verify#replay).
+
+**La vitesse dépend de la charge de travail.** La CLI Prettier a pris 0.20 s contre 3.63 s sur 59 fichiers du dépôt (**18×**). L'essentiel de ce gain vient du démarrage de Node évité. Dans un benchmark séparé, à chaud, sur 2,360 fichiers, l'accélération médiane par fichier était d'environ **7×**. Avec 50 connexions, json-server a servi 115,000 contre 19,700 requêtes `GET /posts` par seconde lors d'une exécution.
+
+| Bibliothèque | Correspondances / enregistrés | Ce que les exécutions ont montré |
+| --- | ---: | --- |
+| [ffmpeg libavutil](real-world.md#ffmpeg) | 225,980 / 226,447 | Les 467 appels restants avaient un comportement C indéfini. Le pilote les a ignorés et les a inclus dans son nombre de réussites. |
+| [Fuse.js](real-world.md#fusejs) | 3,414 / 3,414 | La recherche floue sur 50,000 chaînes était **32×** plus rapide sur tous les cœurs et 5.3× sur un seul. |
+| [vercel/ms](real-world.md#vercelms) | 975 / 975 | L'analyse d'un lot de 100,000 chaînes était **18×** plus rapide sur tous les cœurs, 3.4× en comptant le transfert initial. |
+| [Three-rs math](case-studies.md#three-rs) par [Thomas O’Neill](https://github.com/oneilltomhq) | 4,812 / 4,812 | Sur un Apple M4, le binding Rust sur mesure a battu JS dans 0/15 paires de mesures à une courbe par appel, 2/15 à 20 et 14/15 à 50. [Les 150 paires](../website/content/three-rs-sweeps.json) |
+| [Maskito](real-world.md#maskito) | 16,256 / 16,256 | 964 autres entrées mises de côté ont correspondu. Un masque numérique était **7.6×** plus rapide par appel. Un motif de téléphone (0.52×) et `parseDate` (0.72×) étaient plus lents que JavaScript. |
+
+Utilisez `bench` pour mesurer le coût du passage de la frontière entre langages. Pour de petites fonctions, regrouper les appels peut compter davantage que la vitesse d'un seul appel. [Exécutions complètes, commandes et limites](real-world.md)
+
+## Comment ça marche
+
+Pour une seule unité, `bridge` crée le crate Rust et ses bindings. Lancez `record` contre l'original, implémentez `src/port.rs`, puis lancez `build`, `diff` et `gate`. Utilisez `bench` pour vérifier si les appelants en profitent vraiment. [Voir les commandes dans l'ordre](how-it-works.md#the-loop).
+
+<details>
+<summary>Liste de contrôle de la migration</summary>
+
+1. **Enregistrez d'abord l'original.** Commencez par des tests d'intégration, des fichiers golden ou des exemples nettoyés de vraies requêtes. Utilisez `record --from-tests` quand c'est pris en charge. Incluez les échecs et les [effets de bord observables](how-it-works.md#what-a-call-is-compared-on).
+2. **Déplacez une tranche à la fois.** Choisissez un module et ses endpoints que vous pouvez annuler indépendamment. Gardez les deux versions en service. Quand c'est pris en charge, `shadow` compare les appels pendant que l'original répond encore.
+3. **Rendez l'interface explicite.** Utilisez des bindings de langage, une ABI C ou un schéma partagé de requêtes et réponses. Utilisez [`contract`](how-it-works.md#check-one-boundary-in-two-jobs) pour vérifier l'enregistrement de l'original et rejouer les mêmes cas via les bindings Rust compilés.
+4. **Automatisez les modifications répétables.** Pour des changements récurrents comme le renommage de symboles, relisez une fois un script déterministe, testez-le sur des fixtures et rejouez sa sortie en CI. Les [règles du projet](how-it-works.md#port-rules) guident les agents. Les tests imposent le comportement.
+5. **Choisissez quand utiliser l'IA.** Laissez un générateur s'occuper des bindings. Demandez à un agent d'ébaucher du code peu familier ou de suggérer des cas limites quand cela aide. Vous pouvez écrire le portage et lancer chaque contrôle sans modèle.
+6. **Relisez avant le déploiement.** Faites relire par une personne le code généré, les différences inexpliquées et les exceptions proposées. Pour un service, [testez le retour arrière](rollout.md#exercise-the-kill-switch-before-anything-moves), puis utilisez votre proxy pour envoyer une petite part du trafic vers Rust et comparer les résultats.
+7. **Fixez une date de retrait.** Désignez le responsable et mettez-vous d'accord sur les preuves nécessaires pour supprimer l'ancien chemin. Vérifiez le trafic réel, résolvez les fallbacks restants et confirmez le plan de retour arrière avant la bascule.
+
+**Vous mettez à jour un portage existant ?** Si le dernier gate n'a enregistré que le nombre d'entrées de `known-diffs.jsonl`, relisez ces entrées une fois. Si vous les acceptez toujours, relancez `gate` avec le `--accept-known-diffs N` qu'il affiche. Remplacer une exception relue exige désormais une nouvelle relecture, même si le nombre reste le même.
+
 </details>
 
+### Applications entières
 
-<p align="center">Vous migrez une base de code vers Rust ? Je propose du conseil pour les migrations vers Rust : <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-app-dark.svg">
+    <img src="assets/how-it-works-app-light.svg" width="880" alt="Enregistrer de vraies requêtes, déplacer des unités vers Rust et vérifier qu'il ne reste plus de fallbacks avant de retirer l'original">
+  </picture>
+</p>
 
-<p align="center"><sub>Cette traduction est maintenue par la communauté et peut être en retard sur le <a href="../README.md">README anglais</a>.</sub></p>
+**Vous n'avez que le serveur original ?** [Capturez le trafic HTTP local](whole-apps.md#capture-http-traffic-from-one-server) avant d'écrire du Rust. Cela enregistre les temps, les codes de statut et la taille des corps. Ajoutez `--save-cases` uniquement avec des données de test synthétiques pour enregistrer requêtes et réponses en clair pour le replay.
 
-> [!IMPORTANT]
-> **Aucun jeton crypto.** Ce projet n'a ni coin ni token, et n'en aura jamais. Tout token qui utilise son nom ou le mien (par exemple sur pump.fun) ne vient pas de moi : je ne l'ai pas créé, je ne le soutiens pas et je n'en tire aucun argent. Ne l'achetez pas.
+```sh
+rust-anything app capture --upstream 127.0.0.1:3000 --listen 8080 --out trace-01
+# After stopping capture, inspect the trace offline.
+rust-anything app inspect trace-01 --status 404
+```
+
+Pour une CLI ou un serveur, `app record` capture de vraies interactions. Incluez les effets de bord qui vous importent, comme les [webhooks, les e-mails ou les changements en base de données](whole-apps.md#side-effects-email-webhooks-and-databases). `app front-door` laisse Rust traiter certaines requêtes et transmet le reste. Utilisez `app replay` pour suivre à la fois les correspondances et les fallbacks pendant que vous migrez chaque route.
+
+Lancez `rust-anything obligations . --check` pour trouver les lacunes et relire les dérogations proposées. Une fois que le replay passe avec zéro fallback et que chaque unité passe son gate, `app lift` peut produire une application Rust autonome. [Guide des applications entières](whole-apps.md) · [Déploiement et retour arrière](rollout.md) · [Limites de la vérification](how-it-works.md#what-it-cant-catch)
+
+## Études de cas
+
+- **[Three-rs](case-studies.md#three-rs)** : un portage de Three.js en Rust dont les lumières bougeaient deux fois trop vite. Quatre charges CPU ont été rejouées et ont correspondu ; un raccourci piégé a passé 4,308 contrôles jusqu'à ce que 504 nouvelles entrées le détectent.
+- **[Comment Anthropic l'a fait](case-studies.md#how-anthropic-did-it)** : exécuter le modèle une fois, rejouer sa sortie vers les deux versions. Environ 70 % de CPU en moins par requête après le passage de la Messages API à Rust.
+- **[Comment Shopify l'a fait](case-studies.md#how-shopify-did-it)** : le Storefront Renderer, de Ruby à Rust en environ 90 jours, avec des exemples enregistrés jugeant chaque changement. Moitié moins de CPU et un temps de réponse médian divisé par deux.
+
+## Langages
+
+| Langage | Statut | Contrôlé sur |
+| --- | --- | --- |
+| TypeScript/JavaScript | Vérifié | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
+| Python | Vérifié | `colorsys` de CPython (2,400/2,400 cas) |
+| Go | Vérifié | `path` de Go (2,642/2,642) |
+| Ruby | Vérifié | `shellwords` de Ruby 3.3 (1,617/1,617) |
+| Java | Vérifié | JDK 21 derrière une façade (4,492/4,492) |
+| C | Vérifié | libavutil de ffmpeg, glibc |
+| C# | Vérifié | Google.Protobuf (2,941/2,941) |
+| PHP | Vérifié | PEAR `XML_Util` (1,838/1,838) |
+| Kotlin | Testé | les fixtures de ce dépôt ; Android sur un téléviseur, 279 cas sur 291 identiques, 12 pas encore examinés |
+| PowerShell | Testé | les fixtures de ce dépôt |
+| Swift | Testé | les fixtures de ce dépôt |
+
+**Vérifié** signifie porté de bout en bout sur du vrai code écrit par quelqu'un d'autre ; **Testé** signifie couvert par les tests de ce dépôt sur des fixtures. Chaque exécution, avec les dates et la façon dont elle a été vérifiée : [STATUS.md](STATUS.md).
+
+## Commandes
+
+<details>
+<summary>Afficher la référence des commandes</summary>
+
+| Commande | Ce qu'elle fait |
+| --- | --- |
+| `rust-anything go -- <workload>` | Profiler une charge de travail et préparer un portage. Ajoutez `--agent` pour qu'un agent le mène jusqu'à la vérification et au benchmark. |
+| `rust-anything worth-it <repo> -- <workload>` | Un portage en vaut-il la peine ? Le plafond mesuré, la meilleure fonction à porter et un coût approximatif en tokens (`--target 1.5`) |
+| `rust-anything analyze <repo>` | Plan de migration classé : unités, maturité, risques, dépendances |
+| `rust-anything profile <repo> -- <workload>` | Ce qui est chaud sous une vraie charge, et ce qu'il faut porter ou regrouper |
+| `rust-anything bridge <repo> <unit>` | Crate Rust avec bindings pour une unité, stubs dans `src/port.rs` |
+| `rust-anything record <crate>` | Enregistrer ce que l'original renvoie, lève et affiche (`--inputs`, `--from-tests`, `--pin-clock`) |
+| `rust-anything explore <crate>` | Chaque état qu'atteint une classe, chacun par sa plus courte séquence d'appels (`--dot` dessine le graphe) |
+| `rust-anything diff <crate>` | Comparer le portage à l'enregistrement et montrer les différences |
+| `rust-anything bench <crate> --batch-sweep <function>` | Pour un lot N-API JS/TS généré, trouver la plus petite taille testée qui bat JS de façon durable. [Méthode et limites](https://rustanything.ai/docs/concepts/bench#find-a-batch-size) |
+| `rust-anything bench <crate>` | Chronométrer l'original et Rust sur les cas enregistrés, pont compris ; indique la charge moyenne et la version de Node et avertit si l'une ou l'autre ne convient pas |
+| `rust-anything fuzz <crate>` | De nouvelles entrées des deux côtés : ce que l'enregistrement n'a pas couvert |
+| `rust-anything gate <crate>` | Vérifier l'enregistrement, le comportement, le build, les tests et les décisions de relecture |
+| `rust-anything selftest` | Place de mauvais portages dans un dossier temporaire et vérifie que `diff` et `gate` refusent chacun |
+| `rust-anything enable` / `disable <crate>` | Basculer les appelants vers Rust, ou revenir en arrière |
+| `rust-anything report <crate>` | `REPORT.md` et une carte pour une pull request |
+| `rust-anything contract` | Vérifier séparément l'[enregistrement de l'original et le pont compilé](how-it-works.md#check-one-boundary-in-two-jobs) |
+| `rust-anything app inspect` | Filtrer des [traces HTTP hors ligne](whole-apps.md#inspect-a-capture-offline) par statut, méthode et latence |
+| `rust-anything app shadow-replay` | [Rejouer dans l'ordre les appels enregistrés aux dépendances](shadow-replay.md) et localiser le premier écart. Build depuis les sources. |
+| `rust-anything app client-check` | [Vérifier le comportement d'un client](shadow-replay.md#check-a-client-port) face à sept plans de test hors ligne. Build depuis les sources. |
+| `rust-anything app shadow` | Comparer [chaque N-ième requête de lecture d'une route](whole-apps.md#shadow-live-traffic) pendant que l'original répond |
+| `rust-anything app capture` | Tracer un serveur local et, en option, enregistrer des cas HTTP pour le replay |
+| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Porter une CLI ou un serveur entier |
+| `rust-anything obligations <repo>` | Ce que l'original offre et, avec `--check`, ce qui bloque encore `app lift` |
+| `rust-anything result <id>` | Lire une partie d'un résultat trop gros pour être donné en entier (`--detail summary` ou `auto` le conserve), par JSON pointer, `--match` et pages |
+| `rust-anything rules <repo> --add "<rule>"` | Un comportement que vous avez corrigé, conservé par chaque portage ultérieur |
+| `rust-anything map <repo>` | Chaque unité, son crate, ses cas et le dernier diff |
+| `rust-anything cases <crate>` | Par fonction : cas, part ayant levé une erreur, erreurs principales ; `--stats` ajoute les types de valeurs par argument et résultat ; `--minimize` liste les cas qui n'apportent rien de nouveau |
+| `rust-anything log <repo>` | Chaque activation ou désactivation, chaque résultat de wire, lift et gate, depuis `rust/audit.jsonl` |
+| `rust-anything setup` / `doctor` / `mcp` | Installation pour les agents, vérification des environnements d'exécution, serveur MCP |
+
+</details>
+
+## Sécurité et confidentialité
+
+L'enregistrement exécute le vrai code de l'original. Travaillez sur une copie et pointez un serveur vers une base de données de test.
+`record --sandbox` et `app record --sandbox` l'exécutent sans réseau, avec le dépôt en lecture seule
+et une limite de CPU (sandbox-exec sur macOS, bubblewrap sur Linux ; `doctor` vérifie sa présence). Il n'y a pas de
+limite de mémoire sur macOS, et le chemin Linux n'a pas encore été exécuté (voir [STATUS](STATUS.md)).
+
+rust-anything s'exécute sur votre machine. La CLI, son serveur MCP local et la skill fournie n'envoient rien de votre code, de vos enregistrements ni de vos résultats, ne collectent aucune télémétrie et ne demandent aucun compte. Ce qui atteint le réseau, c'est ce que vous ou votre agent lancez : Cargo, les gestionnaires de paquets dont votre original a besoin, et la base RustSec quand `gate` lance `cargo deny` ou `cargo audit`. Détails : [Confidentialité](privacy.md).
+
+## Conseil
+
+Vous migrez une base de code vers Rust ? Je propose du conseil pour les migrations vers Rust : [hello@rustanything.ai](mailto:hello@rustanything.ai)
 
 ## Sponsors
 
-<p align="center">Fait en Türkiye 🇹🇷 par <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Rust Anything est gratuit et open source. S'il vous aide dans votre travail, votre parrainage le fait avancer.</p>
+<p align="center">
+  Fait en Türkiye 🇹🇷 par <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
+  X : <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+  Rust Anything est gratuit et open source. S'il vous aide dans votre travail, votre parrainage le fait avancer.
+</p>
 
-<p align="center"><sub><b>Il n'existe aucun coin ni token Rust Anything.</b> Quiconque en propose ou en vend un n'a aucun lien avec ce projet : ne faites confiance à rien de louche qui utilise ce nom.</sub></p>
+<p align="center"><sub>Votre sécurité passe en premier : les sponsors obtiennent ici un logo et un lien, ainsi qu'une mention sur les réseaux sociaux. Pas de recommandations payées ni de guides de configuration pour des revendeurs tiers d'API d'IA, donc rien ici n'oriente votre code, vos clés ou vos données vers un endroit que vous n'avez pas choisi.</sub></p>
+
+<p align="center"><sub><b>Il n'existe aucun coin ni token Rust Anything.</b> Quiconque en propose ou en vend un n'a aucun lien avec ce projet ni avec moi : ne faites confiance à rien de louche qui utilise ces noms.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -117,138 +353,31 @@ Rust Anything est gratuit et open source. S'il vous aide dans votre travail, vot
 
 <p align="center">Parrainage en tant qu'entreprise, ou autre chose ? <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
 
-<p align="center">Vous migrez une base de code vers Rust ? Je propose du conseil pour les migrations vers Rust : <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
-
-## Démarrage rapide
-
-Collez ceci dans votre agent de code :
-
-```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
-```
-
-Ou installez-le vous-même :
-
-```sh
-cargo install rust-anything   # ou : npm install -g rust-anything
-rust-anything setup           # l'ajoute à Claude Code, Codex, Cursor, Gemini CLI et OpenCode
-rust-anything doctor          # vérifie les runtimes dont votre original a besoin, avec le correctif pour chacun
-```
-
-Ou avec un gestionnaire de paquets (le `.deb` est joint à chaque [version publiée](https://github.com/erkamyaman/rust-anything/releases/latest) ; plus de détails dans [installation](install.md#package-managers)) :
-
-```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
-scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
-scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
-nix run github:erkamyaman/rust-anything                                # Nix
-```
-
-> [!WARNING]
-> L'enregistrement exécute le vrai code de l'original. Travaillez sur une copie, et pointez un serveur vers une base de données de test.
-> `record --sandbox` et `app record --sandbox` l'exécutent sans réseau, avec le dépôt en lecture seule et une limite de CPU (sandbox-exec sous macOS, bubblewrap sous Linux ; `doctor` vérifie sa présence). Il n'y a pas de limite de mémoire sous macOS, et le chemin Linux n'a pas encore été exécuté (voir [STATUS.md](STATUS.md)).
-
-> [!TIP]
-> **Agents :** lisez [rustanything.ai/llms.txt](https://rustanything.ai/llms.txt) pour les étapes d'installation, toutes les commandes et le flux de portage.
-
-## Comment ça marche
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/fr-dark.svg">
-    <img src="assets/how-it-works/fr-light.svg" width="880" alt="analyze planifie quoi porter ; rust-anything go crée le pont, enregistre, laisse votre agent porter et passe par gate, en boucle jusqu'à ce que chaque cas enregistré corresponde ; enable bascule ensuite les appels vers Rust">
-  </picture>
-</p>
-
-**Ce qui compte comme terminé.** Le comportement, pas vos tests. `record` exécute l'original sur des entrées générées et fournies, et enregistre ce que chaque appel renvoie, lève et affiche. Un portage est terminé quand `gate` passe : chaque cas enregistré correspond (types d'erreur compris), et fmt, clippy, `cargo test`, la vérification `unsafe`, la vérification des stubs et celle des réponses enregistrées collées dans le portage passent toutes. Les messages d'erreur sont ignorés par défaut. `record --messages` les compare dans chaque `diff` et `gate` ultérieur. Go et Swift comparent les messages avec ou sans `--messages`, sauf pour les traps Swift. Vos propres tests tournent aussi.
-
-**Pas une preuve.** Rust Anything vérifie qu'un port correspond au programme d'origine sur les cas qu'il a exécutés. [Anneal](https://github.com/google/anneal) prouve du code Rust par rapport à une spécification, par exemple qu'un code `unsafe` est exempt de comportement indéfini. Un port qui garde du `unsafe` peut avoir les deux : quand Anneal est installé, `gate` le lance et affiche une ligne `anneal`.
-
-**Choisir l'interpréteur Python.** Définissez `RUST_ANYTHING_PYTHON` sur l'exécutable Python de votre environnement virtuel. L'enregistrement, la comparaison, `gate`, la compilation et l'activation pour Python utilisent cet interpréteur. `doctor` affiche l'exécutable choisi. Pour `record --from-tests`, la commande de test passée après `--` s'exécute telle quelle.
-
-**Vos tests deviennent des cas.** `record --from-tests -- npx jest` (ou `pytest`) exécute la propre suite de l'original et enregistre chaque appel qu'elle fait à l'unité. `--pin-clock` fige l'horloge et les nombres aléatoires des deux côtés, pour que le code qui dépend de la date puisse correspondre.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-app-dark.svg">
-    <img src="assets/how-it-works-app-light.svg" width="880" alt="Porter une application entière : analyze la planifie, vous tranchez les décisions, app record capture son vrai comportement, la porte d'entrée exécute Rust devant l'original, les unités passent une par une jusqu'à ce que plus rien ne retombe sur l'original, puis lift laisse une application en pur Rust">
-  </picture>
-</p>
-
-**Applications entières : CLI et serveurs.** `app record` enregistre une CLI (code de sortie, stdout, stderr, fichiers écrits) ou, avec `--http`, les réponses d'un serveur à chaque requête. `app front-door` crée `rust/app`, un binaire Rust qui prend le point d'entrée et confie à l'original tout ce qui n'est pas encore porté. `app wire` fait passer les unités une par une, `app replay` doit rester à 100 % pendant que le taux de repli descend à zéro, et `app lift` laisse une application en pur Rust.
-
-**Les effets de bord comptent.** Un portage qui oublie d'envoyer le webhook ou l'e-mail doit échouer. `app record --effects http,smtp` (ou `--effect-env WEBHOOK_URL=http-url`) dirige l'application vers des doublures locales qui enregistrent chaque appel et chaque mail sortants, et `--db-dump "sqlite3 app.db .dump"` enregistre la base de données après chaque requête ; le rejeu vérifie que le portage fait de même.
-
-**Ce qu'attend `app lift`.** `rust-anything obligations <repo>` liste ce que l'original offre (exports, commandes, flags, routes, variables d'environnement, les endroits où il échoue exprès), et `--evidence` relie chaque élément aux cas enregistrés qui l'exercent. `obligations --check` indique ce qui bloque encore `app lift` : un élément qu'aucun cas n'exerce, une famille que personne n'a attestée, un fichier attendu avec une ligne `...`, un repli pris par la porte d'entrée qu'aucun cas n'explique. Seuls les exports peuvent être listés en entier ; le reste correspond à ce que reconnaissent les détecteurs, et une personne l'atteste (`obligations attest`) ou exempte un élément en donnant une raison (`obligations waive`) ; chaque décision écrit un ADR. Le serveur MCP propose `obligations`, `obligations_check` et `obligations_fallbacks` ; les deux premiers ne font que lire, le troisième n'écrit que s'il reçoit `write` ou `inputs`, et aucun d'eux n'exempte, n'atteste ni ne lie un cas à une obligation : la décision vous revient. Un portage fait avec une version antérieure s'arrête à son prochain `app lift` jusqu'à ce que `obligations <repo> --check` ne liste plus rien.
-
-**L'original continue de changer ?** `app drift` rejoue l'original face à son enregistrement et liste ce qui répond désormais différemment, et la [GitHub Action](install.md#in-ci) lance `gate` à chaque push.
-
-**C'est vous qui décidez.** Quand vous corrigez le comportement du portage, `rules --add "<rule>"` le conserve, et chaque prompt d'agent suivant l'inclut. Tout ce qu'écrit rust-anything se trouve dans `<repo>/rust/`.
-
-**Rapport ou migration, à vous de choisir.** `analyze` et `profile` ne font que rapporter : un plan classé de ce qu'il faut porter, et de ce qui est chaud sous une vraie charge. Ce sont de simples commandes, donc le rapport ne coûte aucun token. `go` migre une unité : il crée le pont vers la fonction la plus chaude, l'enregistre, confie le portage à votre agent, puis le compile, le compare et le passe à `gate`, et ne l'active que si tout correspond. `go` a besoin de `profile`, il fonctionne donc pour TS/JS, Python, Go, Ruby et Java ; pour TS/JS et Python, il active l'unité sur place (`disable` la désactive à nouveau), et pour les autres il s'arrête après `gate` et `bench`. Les unités PowerShell passent à la main par `bridge`, `record`, `diff`, `gate` et `enable` : `profile` n'exécute pas PowerShell.
-
-**Durée d'une exécution.** Une exécution de `go` porte une unité, avec au plus `--rounds` tours d'agent (3 par défaut) : un pour le portage, puis un par diff ou gate en échec. Une application entière, c'est une exécution par unité, vous pouvez donc vous arrêter après n'importe laquelle.
-
-**Modèle bon marché pour le plan, modèle puissant pour le portage.** Le plan n'a besoin d'aucun modèle. Pour le portage, passez n'importe quelle commande d'agent : `rust-anything go --agent "claude --model <model>" -- <workload>`.
-
-**Agents.** `rust-anything setup` l'ajoute à Claude Code, Codex, Cursor, Gemini CLI et OpenCode. Tout autre client MCP peut lancer `rust-anything mcp`, et le skill s'installe aussi seul avec `npx skills add erkamyaman/rust-anything` (voir [installation](install.md)).
-
-## Comment Shopify l'a fait
-
-Shopify a réécrit son Storefront Renderer de Ruby vers Rust en environ 90 jours, à temps pour le Black Friday. Des agents ont écrit le Rust, et des exemples enregistrés du comportement de Ruby (qu'ils appellent specs) ont jugé chaque changement : [90 days to Black Friday](https://shopify.engineering/rust) (Logan Martel, décembre 2026). Les chiffres de l'article :
-
-- 20 specs passées le premier jour, plus de 34,000 à la fin ;
-- près de 20,000 PR mergées avant le Black Friday ;
-- moitié moins de CPU et un temps de réponse médian deux fois plus court qu'avec Ruby, avec un temps de réponse médian du serveur en baisse de 48 % ;
-- environ 350 milliards de requêtes sur les cinq jours du Black Friday et du Cyber Monday, sans un seul incident.
-
-Shopify n'a pas utilisé Rust Anything. C'est la même approche, packagée pour votre app : les cases enregistrés sont les specs, `diff`, `gate` et `app replay` jugent chaque changement en local, `fuzz --keep`, `shadow` et `app shadow --keep` trouvent les cases que personne n'a écrits, et le front door déplace une unité à la fois, avec un kill switch. Ce que leur article enseigne, et quelle commande fait chaque partie : [guide de portage](porting-guide.md) et [rollout](rollout.md).
-
-## Langages
-
-| Langage | Statut | Contrôlé sur |
-| --- | --- | --- |
-| TypeScript/JavaScript | Vérifié | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
-| Python | Vérifié | `colorsys` de CPython (2,400/2,400 cas) |
-| Go | Vérifié | `path` de Go (2,642/2,642) |
-| Ruby | Vérifié | `shellwords` de Ruby 3.3 (1,617/1,617) |
-| Java | Vérifié | JDK 21 derrière une façade (4,492/4,492) |
-| C | Vérifié | libavutil de ffmpeg, glibc |
-| C# | Vérifié | Google.Protobuf (2,941/2,941) |
-| PHP | Vérifié | PEAR `XML_Util` (1,838/1,838) |
-| Kotlin | Testé | les fixtures de ce dépôt ; Android sur un téléviseur, 279 cas sur 291 identiques, 12 pas encore examinés |
-| PowerShell | Testé | les fixtures de ce dépôt |
-| Swift | Testé | les fixtures de ce dépôt |
-
-**Vérifié** signifie porté de bout en bout sur du vrai code écrit par quelqu'un d'autre ; **Testé** signifie couvert par les tests de ce dépôt sur des fixtures. Chaque exécution, avec les dates et la façon dont elle a été vérifiée : [STATUS.md](STATUS.md).
-
-## Commandes
-
-| Commande | Ce qu'elle fait |
-| --- | --- |
-| `rust-anything go -- <workload>` | Profile, crée le pont vers la fonction la plus chaude, l'enregistre, confie le portage à votre agent, le passe à gate, l'active |
-| `rust-anything analyze <repo>` | Plan de migration classé : unités, maturité, risques, dépendances |
-| `rust-anything profile <repo> -- <workload>` | Ce qui est chaud sous une vraie charge, et ce qu'il faut porter ou regrouper |
-| `rust-anything bridge <repo> <unit>` | Crate Rust avec les bindings d'une unité, stubs dans `src/port.rs` |
-| `rust-anything record <crate>` | Enregistre ce que l'original renvoie, lève et affiche (`--inputs`, `--from-tests`, `--pin-clock`) |
-| `rust-anything explore <crate>` | Chaque état qu'atteint une classe, chacun par sa plus courte suite d'appels (`--dot` dessine le graphe) |
-| `rust-anything diff <crate>` | Rejoue chaque cas enregistré face au module Rust |
-| `rust-anything bench <crate>` | Chronomètre l'original et Rust sur les cas enregistrés, pont compris |
-| `rust-anything fuzz <crate>` | De nouvelles entrées des deux côtés : ce que l'enregistrement n'a pas couvert |
-| `rust-anything gate <crate>` | La définition de terminé |
-| `rust-anything selftest` | Place de mauvais ports dans un dossier temporaire et vérifie que `diff` et `gate` refusent chacun |
-| `rust-anything enable` / `disable <crate>` | Bascule les appelants vers Rust, ou les ramène |
-| `rust-anything report <crate>` | `REPORT.md` et une carte pour une pull request |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Porte une CLI ou un serveur entier |
-| `rust-anything obligations <repo>` | Ce que l'original offre et, avec `--check`, ce qui bloque encore `app lift` |
-| `rust-anything result <id>` | Lit une partie d'un résultat trop gros pour être donné en entier (`--detail summary` ou `auto` le garde), par JSON pointer, `--match` et pages |
-| `rust-anything rules <repo> --add "<rule>"` | Comportement que vous avez corrigé, conservé par chaque portage suivant |
-| `rust-anything map <repo>` | Chaque unité, son crate, ses cas et son dernier diff |
-| `rust-anything cases <crate>` | Par fonction : cas, part qui a levé une erreur, erreurs les plus fréquentes ; `--stats` ajoute les types de valeur par argument et par résultat ; `--minimize` liste les cas qui n'apportent rien de nouveau |
-| `rust-anything log <repo>` | Chaque activation ou désactivation, chaque résultat de wire, lift et gate, depuis `rust/audit.jsonl` |
-| `rust-anything setup` / `doctor` / `mcp` | Installation pour les agents, vérification des runtimes, serveur MCP |
-
 ## Licence
 
-[MIT](../LICENSE-MIT) © [Erkam Yaman](https://github.com/erkamyaman). Les portages et le code généré dans votre dépôt vous appartiennent.
+Sous licence [MIT](../LICENSE-MIT). © [Erkam Yaman](https://github.com/erkamyaman). Les portages et le code généré dans votre dépôt vous appartiennent.
+
+Sauf mention contraire explicite de votre part, toute contribution que vous soumettez intentionnellement pour inclusion dans rust-anything est placée sous licence MIT, sans conditions supplémentaires.
+
+## Communauté
+
+### Activité du projet
+
+![Étoiles GitHub échantillonnées et téléchargements npm quotidiens](assets/activity.svg)
+
+Chaque point marque la date de chaque millième étoile GitHub encore présente au moment de l'échantillonnage. Les étiquettes du graphique montrent les valeurs les plus hautes tracées. Les barres comptent les téléchargements quotidiens du paquet npm principal. La CI et les installations répétées comptent aussi. [Données datées](assets/activity.csv) · [Actualiser avec Python et la CLI GitHub](../scripts/readme-activity.py) via `python3 scripts/readme-activity.py --refresh`.
+
+### Participer
+
+<p>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="Classement Rust du jour sur Trendshift" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="Classement Rust de la semaine sur Trendshift" width="250" height="55"/></a>
+</p>
+
+Questions et idées sur [Discord](https://discord.gg/FXhUEA8eBR). Bugs et demandes dans les [issues](https://github.com/erkamyaman/rust-anything/issues).
+
+Chaque contributeur reçoit un badge et des cartes à partager dans sa propre langue : [trouvez la vôtre](https://github.com/erkamyaman/rust-anything/discussions/1508).
+
+### Aucun token crypto
+
+Rust Anything n'a aucun coin ni token et n'en aura jamais. Un token qui utilise son nom ou le mien n'est pas le nôtre, ne collecte pas d'argent pour ce projet et n'est pas soutenu. Merci de ne pas l'acheter.

@@ -1,69 +1,302 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="rust-anything">
+    <img src="assets/logo.png" width="140" height="140" alt="Rust Anything gyrgyçasy">
   </a>
 </p>
 
 <h1 align="center">Rust Anything</h1>
 
+<p align="center"><b>Rust portuny onuň çalyşýan programmasyna garşy barlaň.</b></p>
+
 <p align="center">
 <a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
 <a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
-<a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
-<a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
-<a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
-<a href="https://rustanything.ai/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Frustanything.ai%2Fbadge-downloads.json&style=flat" alt="Total downloads, crates.io and npm"></a>
+<a href="#taslamanyň-işjeňligi"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
+<a href="#ygtyýarnama"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a>
 </p>
 
-<p align="center">
-Programmaňyzy Rust-da täzeden ýazyň we onuň henizem öňküsi ýaly işleýändigini subut ediň.
-</p>
+Rust Anything programmanyň näme edýändigini ýazga alýar, şol bir girişleri Rust-a garşy gaýtadan işledýär we ikisiniň nirede tapawutlanýandygyny görkezýär. Ony kod ýazýan agent bilen ýa-da agentsiz, ýerli işlediň. Hasap ýa-da telemetriýa ýok.
 
-<p align="center">
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="erkamyaman/rust-anything: #1 Rust repository of the day on Trendshift" width="250" height="55"/></a>
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="erkamyaman/rust-anything: #1 Rust repository of the week on Trendshift" width="250" height="55"/></a>
-</p>
+<table>
+<tr>
+<td width="33%" valign="top">
+<img src="assets/mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything</b><br>
+Mugt, açyk çeşmeli CLI. Asyl programmany ýazga alyň, ony Rust-a garşy gaýtadan işlediň, netijäni gate arkaly geçiriň.<br>
+<a href="#gurnamak">Gurnamak</a>
+</td>
+<td width="33%" valign="top">
+<img src="assets/pro-mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything Pro</b><br>
+Rust-a degýärmi? Hakyky tizlenme aralygy we her meýilnamanyň token bahasy, üstesine 52 geçiş skill-i.<br>
+<a href="https://rustanything.ai/pro">Pro-ny görüň</a>
+</td>
+<td width="33%" valign="top">
+<a href="https://github.com/erkamyaman/rustify"><img src="https://raw.githubusercontent.com/erkamyaman/rustify/main/assets/rustify.png" width="44" height="44" alt=""></a><br>
+<b>Rustify</b><br>
+Mac programmasy. Taslamany bahalandyryň, soňra funksiýany, CLI-ni ýa-da HTTP serweri portlaň.<br>
+<a href="https://github.com/erkamyaman/rustify/releases/latest">Mac üçin ýükläň</a>
+</td>
+</tr>
+</table>
 
-<p align="center"><b>Resminamalar:</b> <a href="https://rustanything.ai/tk">https://rustanything.ai/tk</a></p>
+[Gurnamak](#gurnamak) · [Rust-a degýärmi?](#rust-a-degýärmi) · [Synap görüň](#synap-görüň) · [Netijeler](#netijeler) · [Diller](#diller) · [Buýruklar](#buýruklar) · [Gizlinlik](#howpsuzlyk-we-gizlinlik) · [Resminamalar](https://rustanything.ai/) · [Terjimeler](translations.md)
 
-<p align="center"><a href="translations.md">🌐 Beýleki diller</a></p>
+## Gurnamak
 
-**[Amaly mysal · Three-rs](examples/three-rs/README.md)** · [Thomas O’Neill](https://github.com/oneilltomhq) · [three-rs](https://github.com/oneilltomhq/three-rs)
+Cargo gurnalan bolsa, ynanýan taslamaňyzda bu buýruklary birin-birin işlediň.
 
-<p align="center">
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="webgpu_ocean"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="webgpu_tsl_vfx_tornado"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="webgpu_compute_particles_snow"></a>
-</p>
+```sh
+cargo install rust-anything
+rust-anything doctor
+rust-anything analyze .
+```
 
-Goşmaça 504 giriş bilkastlaýyn üýtgedilen nusgada 63 tapawudy ýüze çykardy. Asyl Rust kodunyň netijeleri 4812 çagyryşyň ählisinde JavaScript bilen gabat geldi.
+`doctor` gurallaryňyzy barlaýar. Eger ol diňe agent sazlamasynyň ýoklugyny habar berse, `analyze` buýrugyny barybir işledip we aşakdaky mysaly synap bilersiňiz. `analyze` [dalaşgärleri işleýiş wagtyndaky baglylyk boýunça tertipleşdirýär](how-it-works.md#reading-a-recommendation) we model ulanman ýa-da kodyňyzy üýtgetmän töwekgelçilikleri bellik edýär.
 
-[GET /posts · HTTP 200](https://rustanything.ai/verify#replay) · [Taslamanyň işjeňligi](assets/activity.svg) · [CSV](assets/activity.csv)
+[npm, Homebrew, Scoop, Debian we Nix](install.md) · [Kod ýazýan agentiňizi birikdiriň](install.md#agents) · [Resminamalar](https://rustanything.ai/) · [Agent üçin gollanma](https://rustanything.ai/llms.txt)
 
-<details>
-<summary>Barlag guralyny syna · Node.js 22.6+, Cargo, rustfmt, Clippy</summary>
+## Rust-a degýärmi?
+
+Bir zady portlamazdan öň, bir hakyky işletmäni ölçäň. `worth-it` onuň profilini düzýär we jogaby ýokary çäkden berýär: eger bir funksiýa hiç wagt almadyk bolsa, tutuş işletmäniň iň köp näçe tizlenip biljekdigi.
+
+```sh
+rust-anything worth-it . -- python3 bench.py
+```
+
+```text
+# Is Rust worth it? Worth a closer look
+
+Porting levenshtein (text.py:1) alone could make the whole run up to 9.34x faster,
+at or above the 1.30x target. That is a ceiling: a real port lands below it.
+
+- Best single function: levenshtein (text.py:1), 89% of the run including the calls
+  it makes, ceiling 9.34x
+- Rough agent cost per function: 0.3M to 3.9M tokens (middle 1.1M); 21 of 32
+  recorded ports passed
+```
+
+Taslamanyň öz kodunyň hemmesini portlamak hem maksada ýetip bilmese, ol munuň ýerine **asyl programmany saklaň** diýýär. Token bahasy biziň ýazga alan 32 agent portumyzdan jemlenýär. [Jogabyň nähili hasaplanýandygy](https://rustanything.ai/docs/concepts/worth-it)
+
+[Pro](https://rustanything.ai/pro#worth-it) şol bir ölçegi ýazga alnan portlaryň esasynda hakyky tizlenme aralygyna, her meýilnamanyň token bahasyna we geçiş derejesine öwürýär. Diňe ref-ler, sanlar we köpçülige açyk paket atlary iberilýär; funksiýa we faýl atlary kompýuteriňizde galýar. [Rustify](https://github.com/erkamyaman/rustify) ikisini hem Assess sahypasyndan edýär.
+
+## Synap görüň
+
+### Port jogaplary ýatdan bilip geçip bilermi?
+
+Node.js 22.6+, Rust, Cargo, rustfmt we Clippy bilen bu gurlan synagy işlediň. Ol wagtlaýyn taslama döredýär.
 
 ```sh
 rust-anything selftest --lang ts --only hard-coded-table --only good-port
 ```
 
+Biziň v6.1.0 işletmämizde ilkinji port **35 ýazga alnan bahany** öz çeşme koduna göçürdi. Gate ony tutdy. Dogry port geçdi. [Synagy görüň](../tests/selftest.rs).
+
+### Öz portuňyzdaky ýalňyşlygy tutuň
+
+TypeScript funksiýasy setiriň içinde `@` bardygyny barlaýar. Ilkinji Rust porty `starts_with` ulanýar. Ol kompilýasiýa edilýär we `"plain"` girişini dogry ret edýär, ýöne `"a@b"` girişini sypdyrýar.
+
+```text
+comparison: exact
+1/2 cases match
+- hasAt("a@b"): expected {"ok":true}, got {"ok":false}
+  at return $ (value): expected true, got false
+  from inputs (inputs.jsonl:1)
+```
+
+Bir setiri üýtgediň we **şol bir ýazgyny** gaýtadan işlediň.
+
+```diff
+-    Ok(text.starts_with('@'))
++    Ok(text.contains('@'))
+```
+
+```text
+2/2 cases match
+pass  held-out    50 fresh and 50 perturbed inputs match the original
+Gate passed.
+```
+
+[Mysaly noldan işlediň](examples/first-port.md), agentsiz. Ýokardaky bölekler iki ýazga alnan çagyryşy we bir gate işletmesindäki 100 goşmaça deňeşdirmäni görkezýär.
+
+**Geçmek nämäni aňladýar.** `diff` porty saýlanan düzgünler boýunça ýazgy bilen deňeşdirýär. Geçen `gate` portuň özüni alyp barşy, gurluş hili we testler üçin sazlanan barlaglardan geçendigini aňladýar. Goldanýan ýerlerde `gate` täze girişleri hem synap görýär. Hasabatda [kabul edilen tapawutlary, belli ýalňyşlyklary we geçilen girişleri](how-it-works.md#what-loosens-a-verdict) barlaň. Synalmadyk girişler barybir başgaça özüni alyp biler.
+
+`rust-anything coverage rust/check-rs` bilen [ýazgynyň nämäni sypdyrandygyny barlaň](verification-confidence.md). Subutnamalary gözden geçirmek üçin `rust-anything confidence rust/check-rs` işlediň.
+
+Öz taslamaňyz üçin `rust-anything setup` agentiňizi birikdirýär. Mysal üçin, `node bench.mjs` bilen benchmark edýän bolsaňyz, `rust-anything go -- node bench.mjs` şol ýüküň profilini düzýär we portlamak işini taýýarlaýar. [Doly işiň tertibini işletmek](how-it-works.md#the-loop) üçin `--` öňünden `--agent codex` goşuň; goldanýan taslamalarda ol çagyryjylary Rust-a geçirip biler.
+
+## Nireden başlamaly?
+
+| Siziň soragyňyz | Ilkinji ädim |
+| --- | --- |
+| Meniň taslamam üçin Rust-a degýärmi? | `rust-anything worth-it . -- <your workload>` işlediň. Ol bir hakyky işletmäni ölçeýär we asyl programmany haçan saklamalydygyny aýdýar. |
+| Ilki haýsy moduly göçürmeli? | `rust-anything analyze .` çykaryşyndaky [geçiş meýilnamasyny okaň](how-it-works.md#reading-a-recommendation). |
+| Rust ýazmazdan öň başlap bilerinmi? | [Ýerli HTTP trafigini tutuň](#tutuş-programmalar). Doly haýyşlary we jogaplary diňe sintetik maglumatlar bilen saklaň. |
+| Iki serwer hem 200 gaýtardy. Jogap üýtgedimi? | [Üýtgedilen sözbaşynyň gaýtadan işletmede şowsuz bolýandygyny görüň](https://rustanything.ai/verify#replay), soňra [şol barlagy işlediň](../demo/real-world/json-server-rs/README.md#check-the-verifier). |
+| Entek näçesi asyl programmada işleýär? | Asyl programmany aýyrmazdan öň [gabat gelmeleri fallback-ler bilen deňeşdiriň](#netijeler). |
+| Rust dykyz aýlawy tizleşdirermi? | [Dil serhedini geçmegiň bahasyny ölçäň](examples/three-rs/README.md#at-what-size-did-batching-pay-off). |
+
+## Näme üçin
+
+Ýokardaky iki çagyryş TypeScript funksiýasynyň her setirini işletdi. `"a@b"` ýerine `"@ab"` goýuň, nädogry port şol bir setir örtügi bilen iki ýagdaýdan hem geçýär. Geçişiň kyn bölegi **haýsy özüni alyp barşyň üýtgemän galmalydygyny** kesgitlemek we üýtgeşmäni tutjak girişleri saýlamakdyr.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/tk-dark.svg">
+    <img src="assets/how-it-works/tk-light.svg" width="880" alt="Taslamany derňäň, asyl programmany ýazga alyň, bir birligi portlaň we netijäni barlaň">
+  </picture>
+</p>
+
+## Netijeler
+
+Rust giriş gapysy haýyşy asyl programma yzyna iberip biler. Şol haýyş barybir ýazgy bilen gabat gelip biler. **Diňe Rust** şol fallback bolmazdan tamamlanan işletmeleri sanaýar.
+
+| Taslama | Ýazga alnan gabat gelmeler | Diňe Rust | Asyl programma fallback |
+| --- | ---: | ---: | ---: |
+| [Prettier](real-world.md#prettier) | 17,224 / 17,224 | 15,861 (92.1%) | 1,363 (7.9%) |
+| [ESLint](real-world.md#eslint) | 10,585 / 10,585 | 10,204 (96.4%) | 381 (3.6%) |
+| [json-server](real-world.md#json-server) | 514 / 514 | 514 (100%) | 0 (0%) |
+
+Prettier baýtma-baýt birmeňzeş netije berdi. ESLint stdout, stderr we çykyş kodlarynda gabat geldi. Soňky json-server binary faýly ýazga alnan 514 HTTP haýyşynyň hemmesine Node-syz hyzmat etdi.
+
+Üýtgedilen ýazgy sözbaşysy barybir 200 gaýtardy we gaýtadan işletme jogabyň mazmunyny 4-nji setiriň 17-nji sütüninde bellik etdi. [Şowsuz gaýtadan işletmäni we dikeldişi görüň](https://rustanything.ai/verify#replay).
+
+**Tizlik ýüke bagly.** Prettier CLI repozitoriýiň 59 faýlynda 3.63 s ýerine 0.20 s aldy (**18×**). Bu artykmaçlygyň köpüsi Node-yň başlangyjyndan gaça durmakdan geldi. 2,360 faýlyň üstündäki aýratyn gyzdyrylan benchmark-da faýl başyna median tizlenme takmynan **7×** boldy. 50 birikme bilen json-server bir işletmede sekuntda 19,700 ýerine 115,000 `GET /posts` haýyşyna hyzmat etdi.
+
+| Kitaphana | Gabat gelen / ýazga alnan | Işletmeleriň görkezen zady |
+| --- | ---: | --- |
+| [ffmpeg libavutil](real-world.md#ffmpeg) | 225,980 / 226,447 | Galan 467 çagyryşda kesgitlenmedik C özüni alyp barşy bardy. Draýwer olary geçdi we geçen sanyna goşdy. |
+| [Fuse.js](real-world.md#fusejs) | 3,414 / 3,414 | 50,000 setiriň üstünde takmyny gözleg ähli ýadrolarda **32×**, bir ýadroda 5.3× çaltdy. |
+| [vercel/ms](real-world.md#vercelms) | 975 / 975 | 100,000 setirlik topary derňemek ähli ýadrolarda **18×**, başlangyç geçirişi hem goşulyp 3.4× çaltdy. |
+| [Three-rs matematikasy](case-studies.md#three-rs), awtory [Thomas O’Neill](https://github.com/oneilltomhq) | 4,812 / 4,812 | Bir Apple M4-de ýörite Rust baglanyşygy JS-den çagyryş başyna bir egride 15 wagt jübütiniň 0-synda, 20-de 2-sinde we 50-de 14-sinde öňe geçdi. [Ähli 150 jübüt](../website/content/three-rs-sweeps.json) |
+| [Maskito](real-world.md#maskito) | 16,256 / 16,256 | Ýene 964 aýrylyp goýlan giriş gabat geldi. San maskasy çagyryş başyna **7.6×** çaltdy. Telefon nusgasy (0.52×) we `parseDate` (0.72×) JavaScript-den haýaldy. |
+
+Dil serhedini geçmegiň bahasyny ölçemek üçin `bench` ulanyň. Kiçi funksiýalarda çagyryşlary toparlamak bir çagyryşyň tizliginden has möhüm bolup biler. [Doly işletmeler, buýruklar we çäklendirmeler](real-world.md)
+
+## Bu nähili işleýär
+
+Bir birlik üçin `bridge` Rust crate-ini we onuň baglanyşyklaryny döredýär. Asyl programma garşy `record` işlediň, `src/port.rs` faýlyny ýazyň, soňra `build`, `diff` we `gate` işlediň. Çagyryjylaryň hakykatdan peýda görýändigini barlamak üçin `bench` ulanyň. [Buýruklary tertip boýunça görüň](how-it-works.md#the-loop).
+
+<details>
+<summary>Geçiş barlag sanawy</summary>
+
+1. **Ilki asyl programmany ýazga alyň.** Integrasiýa testlerinden, golden faýllardan ýa-da hakyky haýyşlaryň arassalanan mysallaryndan başlaň. Goldanýan ýerlerde `record --from-tests` ulanyň. Ýalňyşlyklary we [görünýän goşmaça täsirleri](how-it-works.md#what-a-call-is-compared-on) goşuň.
+2. **Her gezek bir bölegi göçüriň.** Aýratynlykda yzyna gaýtaryp boljak moduly we onuň endpoint-lerini saýlaň. Iki wersiýany hem işleýän ýagdaýda saklaň. Goldanýan ýerlerde `shadow` asyl programma entek jogap berýärkä çagyryşlary deňeşdirýär.
+3. **Interfeýsi aç-açan ediň.** Dil baglanyşyklaryny, C ABI-ni ýa-da umumy haýyş we jogap shemasyny ulanyň. Asyl ýazgyny barlamak we şol ýagdaýlary gurlan Rust baglanyşyklary arkaly gaýtadan işletmek üçin [`contract`](how-it-works.md#check-one-boundary-in-two-jobs) ulanyň.
+4. **Gaýtalanýan düzedişleri awtomatlaşdyryň.** Simwollaryň adyny üýtgetmek ýaly gaýtalanýan üýtgeşmeler üçin kesgitli skripti bir gezek gözden geçiriň, ony fixture-lerde synaň we çykaryşyny CI-da gaýtadan işlediň. [Taslama düzgünleri](how-it-works.md#port-rules) agentlere ýol görkezýär. Testler özüni alyp barşy talap edýär.
+5. **AI-ny haçan ulanmalydygyny saýlaň.** Baglanyşyklary generatora goýuň. Peýdaly bolanda agentden tanyş däl kodyň garalamasyny ýazmagy ýa-da gyra ýagdaýlaryny teklip etmegi haýyş ediň. Porty ýazyp we her barlagy modelsiz işledip bilersiňiz.
+6. **Işe goýbermezden öň gözden geçiriň.** Döredilen kody, düşündirilmedik tapawutlary we teklip edilen kadadan çykmalary adam gözden geçirsin. Hyzmat üçin [yzyna gaýtarmagy synaň](rollout.md#exercise-the-kill-switch-before-anything-moves), soňra proksiňiz arkaly trafigiň kiçi bölegini Rust-a iberiň we netijeleri deňeşdiriň.
+7. **Pensiýa senesini belläň.** Jogapkäri belläň we köne ýoly pozmak üçin gerek subutnama barada ylalaşyň. Geçişden öň hakyky trafigi barlaň, galan fallback-leri çözüň we yzyna gaýtarmak meýilnamasyny tassyklaň.
+
+**Bar bolan porty täzeleýärsiňizmi?** Eger soňky gate diňe `known-diffs.jsonl` ýazgylarynyň sanyny saklan bolsa, şol ýazgylary bir gezek gözden geçiriň. Olary entek kabul edýän bolsaňyz, `gate` buýrugyny onuň çap edýän `--accept-known-diffs N` bilen gaýtadan işlediň. Gözden geçirilen kadadan çykmany çalyşmak, san üýtgemese-de, indi täze gözden geçirmegi talap edýär.
+
 </details>
 
+### Tutuş programmalar
 
-<p align="center">Kod bazaňyzy Rust-a geçirýärsiňizmi? Rust-a geçiş boýunça maslahat hyzmatyny hödürleýärin: <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-app-dark.svg">
+    <img src="assets/how-it-works-app-light.svg" width="880" alt="Hakyky haýyşlary ýazga alyň, birlikleri Rust-a göçüriň we asyl programmany aýyrmazdan öň galan fallback-leri barlaň">
+  </picture>
+</p>
 
-<p align="center"><sub>Bu terjimäni jemgyýetçilik goldaýar, şonuň üçin ol <a href="../README.md">iňlisçe README</a> faýlyndan yzda galyp biler.</sub></p>
+**Diňe asyl serweriňiz barmy?** Rust ýazmazdan öň [ýerli HTTP trafigini tutuň](whole-apps.md#capture-http-traffic-from-one-server). Bu wagtlary, status kodlaryny we jogap ölçeglerini ýazga alýar. Açyk tekstli haýyşlary we jogaplary gaýtadan işletmek üçin saklamak isleseňiz, `--save-cases` diňe sintetik synag maglumatlary bilen goşuň.
 
-> [!IMPORTANT]
-> **Hiç hili kripto token ýok.** Bu taslamanyň hiç hili coini ýa-da tokeni ýok we hiç haçan bolmaz. Bu taslamanyň ýa-da meniň adymy ulanýan islendik token (meselem, pump.fun-da) meniňki däl: men ony döretmedim, goldamaýaryn we ondan pul almaýaryn. Ony satyn almaň.
+```sh
+rust-anything app capture --upstream 127.0.0.1:3000 --listen 8080 --out trace-01
+# After stopping capture, inspect the trace offline.
+rust-anything app inspect trace-01 --status 404
+```
+
+CLI ýa-da serwer üçin `app record` hakyky özara täsirleri tutýar. Size möhüm bolan goşmaça täsirleri, mysal üçin [webhook-lary, poçtany ýa-da maglumat bazasynyň üýtgeşmelerini](whole-apps.md#side-effects-email-webhooks-and-databases) goşuň. `app front-door` käbir haýyşlary Rust-a bermäge we galanlaryny ugratmaga mümkinçilik berýär. Her route-y göçürenizde gabat gelmeleri we fallback-leri yzarlamak üçin `app replay` ulanyň.
+
+Boşluklary tapmak we teklip edilen boşatmalary gözden geçirmek üçin `rust-anything obligations . --check` işlediň. Gaýtadan işletme nol fallback bilen geçende we her birlik öz gate-inden geçende, `app lift` özbaşdak Rust programmasyny döredip biler. [Tutuş programma gollanmasy](whole-apps.md) · [Işe goýbermek we yzyna gaýtarmak](rollout.md) · [Barlagyň çäkleri](how-it-works.md#what-it-cant-catch)
+
+## Mysal öwrenişler
+
+- **[Three-rs](case-studies.md#three-rs)**: yşyklary iki esse çalt hereket eden Three.js-iň Rust porty. Dört CPU ýüki gaýtadan işledildi we gabat geldi; bilkastlaýyn goýlan gysga ýol 504 täze giriş ony tutýança 4,308 barlagdan geçdi.
+- **[Anthropic muny nähili etdi](case-studies.md#how-anthropic-did-it)**: modeli bir gezek işlediň, onuň çykaryşyny iki wersiýa hem gaýtadan beriň. Messages API Rust-a göçürilenden soň haýyş başyna takmynan 70% az CPU.
+- **[Shopify muny nähili etdi](case-studies.md#how-shopify-did-it)**: Storefront Renderer, saklanan mysallar her üýtgeşmäni bahalandyryp, takmynan 90 günde Ruby-den Rust-a. CPU-nyň ýarysy we median jogap wagtynyň ýarysy.
+
+## Diller
+
+| Dil | Derejesi | Nämede barlanyldy |
+| --- | --- | --- |
+| TypeScript/JavaScript | Tassyklanan | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
+| Python | Tassyklanan | CPython-yň `colorsys` moduly (2,400/2,400 ýagdaý) |
+| Go | Tassyklanan | Go-nyň `path` paketi (2,642/2,642) |
+| Ruby | Tassyklanan | Ruby 3.3-iň `shellwords` (1,617/1,617) |
+| Java | Tassyklanan | Fasadyň aňyrsyndaky JDK 21 (4,492/4,492) |
+| C | Tassyklanan | ffmpeg-iň libavutil-i, glibc |
+| C# | Tassyklanan | Google.Protobuf (2,941/2,941) |
+| PHP | Tassyklanan | PEAR `XML_Util` (1,838/1,838) |
+| Kotlin | Synalan | bu repozitoriýiň fixture-leri; bir telewizordaky Android, 291 ýagdaýdan 279-sy gabat geldi, 12-si derňelmedi |
+| PowerShell | Synalan | bu repozitoriýiň fixture-leri |
+| Swift | Synalan | bu repozitoriýiň fixture-leri |
+
+**Tassyklanan** başga biriniň ýazan hakyky kodunda başdan-aýak portlanandygyny aňladýar; **Synalan** bu repozitoriýiň fixture-lerdäki testleri bilen gurşalandygyny aňladýar. Her işletme, senesi we nähili barlanandygy bilen: [STATUS.md](STATUS.md).
+
+## Buýruklar
+
+<details>
+<summary>Buýruk gollanmasyny görkez</summary>
+
+| Buýruk | Näme edýär |
+| --- | --- |
+| `rust-anything go -- <workload>` | Ýüküň profilini düzýär we porty taýýarlaýar. Agenti barlagdan we benchmark-dan geçirmek üçin `--agent` goşuň. |
+| `rust-anything worth-it <repo> -- <workload>` | Portlamaga degýärmi? Ölçenen çäk, portlamak üçin iň gowy funksiýa we takmynan token bahasy (`--target 1.5`) |
+| `rust-anything analyze <repo>` | Tertipleşdirilen geçiş meýilnamasy: birlikler, taýýarlyk, töwekgelçilikler, baglylyklar |
+| `rust-anything profile <repo> -- <workload>` | Hakyky ýük astynda nämäniň iň gyzgyndygy, nämäni portlamaly ýa-da toparlamaly |
+| `rust-anything bridge <repo> <unit>` | Bir birlik üçin baglanyşyklary bolan Rust crate, stub-lar `src/port.rs` içinde |
+| `rust-anything record <crate>` | Asyl programmanyň näme gaýtarýandygyny, näme zyňýandygyny we näme çap edýändigini ýazga alýar (`--inputs`, `--from-tests`, `--pin-clock`) |
+| `rust-anything explore <crate>` | Synpyň ýetýän her ýagdaýy, hersi iň gysga çagyryş yzygiderliligi bilen (`--dot` grafigi çekýär) |
+| `rust-anything diff <crate>` | Porty ýazgy bilen deňeşdirýär we tapawutlary görkezýär |
+| `rust-anything bench <crate> --batch-sweep <function>` | Döredilen JS/TS N-API toplumy üçin JS-den yzygiderli öňe geçýän iň kiçi synalan ölçegi tapýar. [Usul we çäkler](https://rustanything.ai/docs/concepts/bench#find-a-batch-size) |
+| `rust-anything bench <crate>` | Ýazga alnan ýagdaýlarda asyl programmanyň we Rust-yň wagtyny ölçeýär, köpri hem goşulyp; ortaça ýüki we Node wersiýasyny görkezýär, olaryň biri laýyk däl bolsa duýduryş berýär |
+| `rust-anything fuzz <crate>` | Iki tarapdan hem täze girişler: ýazgynyň öz içine almadyk zatlary |
+| `rust-anything gate <crate>` | Ýazgyny, özüni alyp barşy, gurluşy, testleri we gözden geçirme kararlaryny barlaýar |
+| `rust-anything selftest` | Wagtlaýyn bukja nädogry portlary goýýar we `diff` bilen `gate`-iň her birini ret edýändigini barlaýar |
+| `rust-anything enable` / `disable <crate>` | Çagyryjylary Rust-a geçirýär ýa-da yzyna gaýtarýar |
+| `rust-anything report <crate>` | `REPORT.md` we pull request üçin kart |
+| `rust-anything contract` | [Asyl ýazgyny we gurlan köprini](how-it-works.md#check-one-boundary-in-two-jobs) biri-birinden garaşsyz barlaýar |
+| `rust-anything app inspect` | [Oflaýn HTTP yzlaryny](whole-apps.md#inspect-a-capture-offline) status, usul we gijikme boýunça süzýär |
+| `rust-anything app shadow-replay` | [Ýazga alnan baglylyk çagyryşlaryny](shadow-replay.md) tertip boýunça gaýtadan işledýär we ilkinji gabat gelmezligi tapýar. Çeşmeden gurmak gerek. |
+| `rust-anything app client-check` | [Müşderi özüni alyp barşyny](shadow-replay.md#check-a-client-port) ýedi oflaýn synag meýilnamasyna garşy barlaýar. Çeşmeden gurmak gerek. |
+| `rust-anything app shadow` | Asyl programma jogap berýärkä [bir route boýunça her N-nji okamak haýyşyny](whole-apps.md#shadow-live-traffic) deňeşdirýär |
+| `rust-anything app capture` | Bir ýerli serweri yzarlaýar we islege görä gaýtadan işletmek üçin HTTP ýagdaýlaryny saklaýar |
+| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Tutuş CLI-ni ýa-da serweri portlaýar |
+| `rust-anything obligations <repo>` | Asyl programmanyň hödürleýän zatlary, `--check` bilen bolsa `app lift` üçin entek nämäniň päsgel bolup durýandygy |
+| `rust-anything result <id>` | Doly bermek üçin örän uly netijäniň bir bölegini okaýar (`--detail summary` ýa-da `auto` ony saklaýar): JSON pointer, `--match` we sahypalar bilen |
+| `rust-anything rules <repo> --add "<rule>"` | Siziň düzeden özüni alyp barşyňyz, soňky her portda saklanýar |
+| `rust-anything map <repo>` | Her birlik, onuň crate-i, ýagdaýlary we soňky diff |
+| `rust-anything cases <crate>` | Her funksiýa boýunça: ýagdaýlar, ýalňyşlyk zyňanlaryň paýy, iň köp duşýan ýalňyşlyklar; `--stats` her argument we netije boýunça baha görnüşlerini goşýar; `--minimize` täze hiç zat goşmaýan ýagdaýlary sanaýar |
+| `rust-anything log <repo>` | Her işe goýbermek ýa-da öçürmek, her wire, lift we gate netijesi, `rust/audit.jsonl` içinden |
+| `rust-anything setup` / `doctor` / `mcp` | Agentler üçin gurnama, işleýiş gurşawlaryny barlamak, MCP serweri |
+
+</details>
+
+## Howpsuzlyk we gizlinlik
+
+Ýazga almak asyl programmanyň hakyky kodyny işledýär. Göçürmäniň üstünde işläň we serweri synag maglumat bazasyna gönükdiriň. `record --sandbox` we `app record --sandbox` ony torsuz, repozitoriýi diňe okalýan ýagdaýda we CPU çäklendirmesi bilen işledýär (macOS-da sandbox-exec, Linux-da bubblewrap; `doctor` onuň bardygyny barlaýar). macOS-da ýat çäklendirmesi ýok, Linux ýoly bolsa entek işledilmedi (seret: [STATUS](STATUS.md)).
+
+rust-anything siziň kompýuteriňizde işleýär. CLI, onuň ýerli MCP serweri we goşulan skill kodyňyzy, ýazgylaryňyzy ýa-da netijeleriňizi hiç ýere ibermeýär, telemetriýa ýygnamaýar we hasap talap etmeýär. Tora çykýan zat siziň ýa-da agentiňiziň işledýän zadydyr: Cargo, asyl programmaňyza gerek paket dolandyryjylary we `gate` `cargo deny` ýa-da `cargo audit` işledende RustSec maglumat bazasy. Jikme-jiklikler: [Gizlinlik](privacy.md).
+
+## Maslahat hyzmaty
+
+Kod bazaňyzy Rust-a geçirýärsiňizmi? Rust-a geçiş boýunça maslahat hyzmatyny hödürleýärin: [hello@rustanything.ai](mailto:hello@rustanything.ai)
 
 ## Hemaýatkärler
 
-<p align="center">Türkiýede 🇹🇷 <a href="https://github.com/erkamyaman">erKam Yaman</a> tarapyndan ýasaldy<br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Rust Anything mugt we açyk çeşmeli. Işiňize kömek etse, hemaýatkärligiňiz ony dowam etdirýär.</p>
+<p align="center">
+  Türkiýede 🇹🇷 <a href="https://github.com/erkamyaman">erKam Yaman</a> tarapyndan ýasaldy<br>
+  X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+  Rust Anything mugt we açyk çeşmeli. Işiňize kömek etse, hemaýatkärligiňiz ony dowam etdirýär.
+</p>
 
-<p align="center"><sub><b>Rust Anything-iň hiç hili coin-i ýa-da token-i ýok.</b> Muny teklip edýän ýa-da satýan islendik adamyň bu taslama bilen baglanyşygy ýok, şonuň üçin bu ady ulanýan şübheli hiç zada ynanmaň.</sub></p>
+<p align="center"><sub>Ilki siziň howpsuzlygyňyz: hemaýatkärler şu ýerde logo we baglanyşyk, sosial mediada bolsa minnetdarlyk alýarlar. Tölegli maslahatlar ýok we üçünji tarap AI API satyjylary üçin sazlama gollanmalary ýok, şonuň üçin bu ýerdäki hiç zat kodyňyzy, açarlaryňyzy ýa-da maglumatlaryňyzy siziň saýlamadyk ýeriňize ugrukdyrmaýar.</sub></p>
+
+<p align="center"><sub><b>Rust Anything-iň hiç hili coin-i ýa-da token-i ýok.</b> Muny teklip edýän ýa-da satýan islendik adamyň bu taslama ýa-da men bilen baglanyşygy ýok, şonuň üçin bu atlary ulanýan şübheli hiç zada ynanmaň.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -117,138 +350,31 @@ Rust Anything mugt we açyk çeşmeli. Işiňize kömek etse, hemaýatkärligiň
 
 <p align="center">Kompaniýa hökmünde hemaýatkärlik ýa-da başga bir zat? <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
 
-<p align="center">Kod bazaňyzy Rust-a geçirýärsiňizmi? Rust-a geçiş boýunça maslahat hyzmatyny hödürleýärin: <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
-
-## Çalt başlangyç
-
-Muny kod ýazýan agentiňize goýuň:
-
-```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
-```
-
-Ýa-da özüňiz guruň:
-
-```sh
-cargo install rust-anything   # ýa-da: npm install -g rust-anything
-rust-anything setup           # ony Claude Code, Codex, Cursor, Gemini CLI we OpenCode-a goşýar
-rust-anything doctor          # asyl programmaňyza gerek bolan işleýiş gurşawlaryny barlaýar, her biri üçin düzediş bilen
-```
-
-Ýa-da paket dolandyryjy bilen (`.deb` her [relize](https://github.com/erkamyaman/rust-anything/releases/latest) goşulýar; jikme-jik: [gurnamak](install.md#package-managers)):
-
-```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
-scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
-scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
-nix run github:erkamyaman/rust-anything                                # Nix
-```
-
-> [!WARNING]
-> Ýazga almak asyl programmanyň hakyky kodyny işledýär. Göçürmäniň üstünde işläň we serweri synag maglumat bazasyna gönükdiriň.
-> `record --sandbox` we `app record --sandbox` ony torsuz, repozitoriýi diňe okalýan ýagdaýda we CPU çäklendirmesi bilen işledýär (macOS-da sandbox-exec, Linux-da bubblewrap; `doctor` onuň bardygyny barlaýar). macOS-da ýat çäklendirmesi ýok, Linux ýoly bolsa entek işledilmedi (seret: [STATUS.md](STATUS.md)).
-
-> [!TIP]
-> **Agentler üçin:** gurnamak ädimleri, ähli buýruklar we portlamak tertibi üçin [rustanything.ai/llms.txt](https://rustanything.ai/llms.txt) okaň.
-
-## Bu nähili işleýär
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/tk-dark.svg">
-    <img src="assets/how-it-works/tk-light.svg" width="880" alt="analyze nämäni portlamalydygyny meýilleşdirýär; rust-anything go köpri gurýar, ýazga alýar, porty agentiňize berýär we gate arkaly geçirýär, ýazga alnan her ýagdaý gabat gelýänçä gaýtalaýar; soňra enable çagyryşlary Rust-a geçirýär">
-  </picture>
-</p>
-
-**Näme taýyn hasaplanýar.** Siziň testleriňiz däl-de, özüni alyp barşy. `record` asyl programmany döredilen we berlen girişler bilen işledýär we her çagyryşyň näme gaýtarýandygyny, näme zyňýandygyny we näme çap edýändigini saklaýar. Port `gate` geçende taýyn bolýar: ýazga alnan her ýagdaý gabat gelýär (ýalňyşlyk görnüşleri hem), şeýle hem fmt, clippy, `cargo test`, `unsafe` barlagy, stub barlagy we porta goýlan ýazga alnan jogaplaryň barlagy hem geçýär. Ýalňyşlyk habarlary deslapky ýagdaýda hasaba alynmaýar. `record --messages` olary soňky her `diff` we `gate`-de deňeşdirýär. Go we Swift habarlary `--messages` bilen hem, onsuz hem deňeşdirýär, Swift trap-lary muňa girmeýär. Öz testleriňiz hem işleýär.
-
-**Bu subutnama däl.** Rust Anything port-yň işleden ýagdaýlarynda asyl programma bilen gabat gelýändigini barlaýar. [Anneal](https://github.com/google/anneal) bolsa Rust koduny spesifikasiýa garşy subut edýär, meselem `unsafe` kodunda kesgitlenmedik häsiýetiň ýokdugyny. `unsafe` saklaýan port ikisinden hem peýdalanyp biler: Anneal gurnalan bolsa, `gate` ony işledýär we `anneal` setirini çap edýär.
-
-**Python interpretatoryny saýlaň.** `RUST_ANYTHING_PYTHON` üýtgeýänini wirtual gurşawyňyzdaky Python ýerine ýetiriji faýlyna goýuň. Python üçin ýazgy, deňeşdirme, `gate`, build we işjeňleşdirme şol interpretatory ulanýar. `doctor` saýlanan ýerine ýetiriji faýly görkezýär. `record --from-tests` üçin `--` soňra berýän test buýrugyňyz bolşy ýaly işleýär.
-
-**Testleriňiz ýagdaýlara öwrülýär.** `record --from-tests -- npx jest` (ýa-da `pytest`) asyl programmanyň öz test toplumyny işledýär we onuň birlige edýän her çagyryşyny ýazga alýar. `--pin-clock` iki tarapda hem sagady we tötänleýin sanlary berkidýär, şonuň üçin senä bagly kod hem gabat gelip biler.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-app-dark.svg">
-    <img src="assets/how-it-works-app-light.svg" width="880" alt="Tutuş programmany portlamak: analyze ony meýilleşdirýär, kararlary siz berýärsiňiz, app record onuň hakyky özüni alyp barşyny ýazga alýar, front door asyl programmanyň öňünde Rust-y işledýär, birlikler hiç zat asyl programma gaýdyp barmaýança birin-birin geçýär, soňra lift arassa Rust programmasyny galdyrýar">
-  </picture>
-</p>
-
-**Tutuş programmalar: CLI-ler we serwerler.** `app record` CLI-ni (çykyş kody, stdout, stderr, ýazylan faýllar) ýa-da `--http` bilen serweriň her soraga beren jogaplaryny ýazga alýar. `app front-door` `rust/app` döredýär: giriş nokadyny öz üstüne alýan we heniz portlanmadyk ähli zady asyl programma berýän Rust binar faýly. `app wire` birlikleri birin-birin geçirýär, fallback paýy nola düşýänçä `app replay` 100%-de durmaly, `app lift` bolsa arassa Rust programmasyny galdyrýar.
-
-**Gapdal täsirler hem hasaba alynýar.** Webhook-y ýa-da haty ibermegi unudan port şowsuz bolmaly. `app record --effects http,smtp` (ýa-da `--effect-env WEBHOOK_URL=http-url`) programmany her çykýan çagyryşy we haty ýazga alýan ýerli çalyşyjylara gönükdirýär, `--db-dump "sqlite3 app.db .dump"` bolsa her soragdan soň maglumat bazasyny ýazga alýar; replay portuň hem şony edýändigini barlaýar.
-
-**`app lift` nämä garaşýar.** `rust-anything obligations <repo>` asyl programmanyň hödürleýän zatlaryny sanaýar (eksportlar, buýruklar, flaglar, marşrutlar, gurşaw üýtgeýänleri, onuň bilkastlaýyn ýalňyşlyk bilen tamamlanýan ýerleri), `--evidence` bolsa her bendi ony barlaýan ýazga alnan ýagdaýlara baglaýar. `obligations --check` `app lift` üçin entek nämäniň päsgel bolup durýandygyny aýdýar: hiç bir ýagdaýyň barlamaýan bendi, hiç kimiň tassyklamadyk topary, `...` setiri bolan garaşylýan faýl, front door-yň eden we hiç bir ýagdaýyň düşündirmeýän fallback-i. Diňe eksportlary doly sanap bolýar; galany detektorlaryň tanaýan zatlary, ony adam tassyklaýar (`obligations attest`) ýa-da bendi sebäbini görkezip aýyrýar (`obligations waive`); her karar bir ADR ýazýar. MCP serweri `obligations`, `obligations_check` we `obligations_fallbacks` hödürleýär; ilkinji ikisi diňe okaýar, üçünjisi diňe `write` ýa-da `inputs` berlende ýazýar, we olaryň hiç biri aýyrmaýar, tassyklamaýar ýa-da ýagdaýy borçnama baglamaýar: karary siz berýärsiňiz. Öňki wersiýa bilen edilen port indiki `app lift` wagtynda `obligations <repo> --check` hiç zat sanamaýança durýar.
-
-**Asyl programma üýtgemegini dowam edýärmi?** `app drift` asyl programmany onuň ýazgysyna garşy gaýtadan işledýär we indi başgaça jogap berýänleri sanaýar, [GitHub Action](install.md#in-ci) bolsa her push-da `gate` işledýär.
-
-**Kararlary siz berýärsiňiz.** Portuň özüni alyp barşyny düzedeniňizde, `rules --add "<rule>"` ony saklaýar we soňky her agent prompty ony öz içine alýar. rust-anything-iň ýazýan ähli zady `<repo>/rust/` içinde ýerleşýär.
-
-**Hasabat ýa-da geçiş, özüňiz saýlaň.** `analyze` we `profile` diňe hasabat berýär: nämäni portlamalydygynyň tertipleşdirilen meýilnamasy we hakyky ýük astynda nämäniň iň köp wagt alýandygy. Bular ýönekeý buýruklar, şonuň üçin hasabat hiç hili token sarp etmeýär. `go` bir birligi geçirýär: iň gyzgyn funksiýa üçin köpri gurýar, ony ýazga alýar, porty agentiňize berýär, soňra ýygnaýar, deňeşdirýär we `gate` arkaly geçirýär, diňe hemme zat gabat gelende ony işe goýberýär. `go` üçin `profile` gerek, şonuň üçin ol TS/JS, Python, Go, Ruby we Java üçin işleýär; TS/JS we Python-da birligi öz ýerinde işe goýberýär (`disable` ony ýene öçürýär), beýlekilerde bolsa `gate` we `bench`-den soň durýar. PowerShell birlikleri `bridge`, `record`, `diff`, `gate` we `enable` ädimlerinden el bilen geçýär: `profile` PowerShell-i işletmeýär.
-
-**Bir işletmek näçe wagt alýar.** Bir `go` işletmesi bir birligi portlaýar, iň köp `--rounds` agent aýlawy bilen (adaty ýagdaýda 3): biri port üçin, soňra şowsuz her diff ýa-da gate üçin birden. Tutuş programma her birlik üçin bir işletmeden ybarat, şonuň üçin islendik birinden soň durup bilersiňiz.
-
-**Meýilnama üçin arzan model, port üçin güýçli model.** Meýilnama model gerek däl. Port üçin islendik agent buýrugyny beriň: `rust-anything go --agent "claude --model <model>" -- <workload>`.
-
-**Agentler.** `rust-anything setup` ony Claude Code, Codex, Cursor, Gemini CLI we OpenCode-a goşýar. Islendik beýleki MCP müşderisi `rust-anything mcp` işledip biler, skill bolsa `npx skills add erkamyaman/rust-anything` arkaly aýratyn hem gurnalýar ([gurnamak](install.md) bölümine serediň).
-
-## Shopify muny nähili etdi
-
-Shopify özüniň Storefront Renderer-ini takmynan 90 günde, Black Friday-e ýetişdirip, Ruby-den Rust-a täzeden ýazdy. Rust-y agentler ýazdy, Ruby-niň özüni alyp barşynyň saklanan mysallary (olar muňa spec diýýärler) her üýtgeşmäni bahalandyrdy: [90 days to Black Friday](https://shopify.engineering/rust) (Logan Martel, 2026-njy ýylyň dekabry). Makaladaky sanlar:
-
-- ilkinji gün 20 spec geçdi, ahyrynda 34,000-den gowrak;
-- Black Friday-e çenli 20,000-e golaý PR merge edildi;
-- Ruby bilen deňeşdirilende CPU-nyň ýarysy we median jogap wagtynyň ýarysy, serweriň median jogap wagty 48% azaldy;
-- Black Friday we Cyber Monday-iň bäş gününde takmynan 350 milliard haýyş, ýekeje-de incident bolmazdan.
-
-Shopify Rust Anything ulanmady. Bu şol bir çemeleşme, siziň programmaňyz üçin taýýarlanan görnüşde: ýazga alnan case-ler spec-lerdir, `diff`, `gate` we `app replay` her üýtgeşmäni ýerli bahalandyrýar, `fuzz --keep`, `shadow` we `app shadow --keep` hiç kimiň ýazmadyk case-lerini tapýar, front door bolsa kill switch bilen her gezek bir birligi göçürýär. Olaryň makalasynyň öwredýän zatlary we her bölegi haýsy buýrugyň ýerine ýetirýändigi: [porting gollanmasy](porting-guide.md) we [rollout](rollout.md).
-
-## Diller
-
-| Dil | Derejesi | Nämede barlanyldy |
-| --- | --- | --- |
-| TypeScript/JavaScript | Tassyklanan | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
-| Python | Tassyklanan | CPython-yň `colorsys` moduly (2,400/2,400 ýagdaý) |
-| Go | Tassyklanan | Go-nyň `path` paketi (2,642/2,642) |
-| Ruby | Tassyklanan | Ruby 3.3-iň `shellwords` (1,617/1,617) |
-| Java | Tassyklanan | Fasadyň aňyrsyndaky JDK 21 (4,492/4,492) |
-| C | Tassyklanan | ffmpeg-iň libavutil-i, glibc |
-| C# | Tassyklanan | Google.Protobuf (2,941/2,941) |
-| PHP | Tassyklanan | PEAR `XML_Util` (1,838/1,838) |
-| Kotlin | Synalan | bu repozitoriýiň fixture-leri; bir telewizordaky Android, 291 ýagdaýdan 279-sy gabat geldi, 12-si entek derňelmedi |
-| PowerShell | Synalan | bu repozitoriýiň fixture-leri |
-| Swift | Synalan | bu repozitoriýiň fixture-leri |
-
-**Tassyklanan** başga biriniň ýazan hakyky kodunda başdan-aýak portlanandygyny aňladýar; **Synalan** bu repozitoriýiň fixture-lerdäki testleri bilen gurşalandygyny aňladýar. Her işletme, senesi we nähili barlanandygy bilen: [STATUS.md](STATUS.md).
-
-## Buýruklar
-
-| Buýruk | Näme edýär |
-| --- | --- |
-| `rust-anything go -- <workload>` | Profil düzýär, iň gyzgyn funksiýa üçin köpri gurýar, ony ýazga alýar, porty agentiňize berýär, gate arkaly geçirýär, işe goýberýär |
-| `rust-anything analyze <repo>` | Tertipleşdirilen geçiş meýilnamasy: birlikler, taýýarlyk, töwekgelçilikler, baglylyklar |
-| `rust-anything profile <repo> -- <workload>` | Hakyky ýük astynda nämäniň iň gyzgyndygy, nämäni portlamaly ýa-da toparlamaly |
-| `rust-anything bridge <repo> <unit>` | Bir birlik üçin baglanyşyklary bolan Rust crate, stub-lar `src/port.rs` içinde |
-| `rust-anything record <crate>` | Asyl programmanyň näme gaýtarýandygyny, näme zyňýandygyny we näme çap edýändigini ýazga alýar (`--inputs`, `--from-tests`, `--pin-clock`) |
-| `rust-anything explore <crate>` | Synpyň ýetýän her ýagdaýy, hersi iň gysga çagyryş yzygiderliligi bilen (`--dot` grafigi çekýär) |
-| `rust-anything diff <crate>` | Ýazga alnan her ýagdaýy Rust moduluna garşy gaýtadan işledýär |
-| `rust-anything bench <crate>` | Ýazga alnan ýagdaýlarda asyl programmanyň we Rust-yň wagtyny ölçeýär, köpri hem goşulyp |
-| `rust-anything fuzz <crate>` | Iki tarapdan hem täze girişler: ýazgynyň öz içine almadyk zatlary |
-| `rust-anything gate <crate>` | Taýynlygyň kesgitlemesi |
-| `rust-anything selftest` | Wagtylaýyn bukja nädogry portlary goýýar we `diff` bilen `gate`-iň her birini ret edýändigini barlaýar |
-| `rust-anything enable` / `disable <crate>` | Çagyryjylary Rust-a geçirýär ýa-da yzyna gaýtarýar |
-| `rust-anything report <crate>` | `REPORT.md` we pull request üçin kart |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Tutuş CLI-ni ýa-da serweri portlaýar |
-| `rust-anything obligations <repo>` | Asyl programmanyň hödürleýän zatlary, `--check` bilen bolsa `app lift` üçin entek nämäniň päsgel bolup durýandygy |
-| `rust-anything result <id>` | Doly bermek üçin örän uly netijäniň bir bölegini okaýar (`--detail summary` ýa-da `auto` ony saklaýar): JSON pointer, `--match` we sahypalar bilen |
-| `rust-anything rules <repo> --add "<rule>"` | Siziň düzeden özüni alyp barşyňyz, soňky her portda saklanýar |
-| `rust-anything map <repo>` | Her birlik, onuň crate-i, ýagdaýlary we soňky diff |
-| `rust-anything cases <crate>` | Her funksiýa boýunça: ýagdaýlar, ýalňyşlyk zyňanlaryň paýy, iň köp duşýan ýalňyşlyklar; `--stats` her argument we netije boýunça baha görnüşlerini goşýar; `--minimize` täze hiç zat goşmaýan ýagdaýlary sanaýar |
-| `rust-anything log <repo>` | Her işe goýbermek ýa-da öçürmek, her wire, lift we gate netijesi, `rust/audit.jsonl` içinden |
-| `rust-anything setup` / `doctor` / `mcp` | Agentler üçin gurnama, işleýiş gurşawlaryny barlamak, MCP serweri |
-
 ## Ygtyýarnama
 
-[MIT](../LICENSE-MIT) © [Erkam Yaman](https://github.com/erkamyaman). Repozitoriýiňizdäki portlar we döredilen kod siziňki.
+[MIT](../LICENSE-MIT) boýunça ygtyýarlandyrylan. © [Erkam Yaman](https://github.com/erkamyaman). Repozitoriýiňizdäki portlar we döredilen kod siziňki.
+
+Siz başgaça aç-açan aýtmasaňyz, rust-anything-e goşmak üçin bilkastlaýyn iberen islendik goşandyňyz hiç hili goşmaça şertsiz MIT boýunça ygtyýarlandyrylýar.
+
+## Jemgyýet
+
+### Taslamanyň işjeňligi
+
+![Saýlanyp alnan GitHub ýyldyzlary we npm paketiniň gündelik ýüklenişleri](assets/activity.svg)
+
+Her nokat saýlanyp alnan pursadynda entek duran her müňünji GitHub ýyldyzynyň senesini belleýär. Grafigiň bellikleri çekilen iň ýokary bahalary görkezýär. Sütünler esasy npm paketiniň gündelik ýüklenişlerini sanaýar. CI we gaýtalanýan gurnamalar hem sanalýar. [Seneli maglumatlar](assets/activity.csv) · `python3 scripts/readme-activity.py --refresh` bilen [Python we GitHub CLI arkaly täzeläň](../scripts/readme-activity.py).
+
+### Goşulyň
+
+<p>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="Trendshift-de gündelik Rust reýtingi" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="Trendshift-de hepdelik Rust reýtingi" width="250" height="55"/></a>
+</p>
+
+Soraglar we pikirler [Discord](https://discord.gg/FXhUEA8eBR)-da. Ýalňyşlyklar we haýyşlar [issues](https://github.com/erkamyaman/rust-anything/issues)-da.
+
+Her goşant goşan öz dilinde nyşan we paýlaşmak üçin kartlar alýar: [özüňkini tapyň](https://github.com/erkamyaman/rust-anything/discussions/1508).
+
+### Kripto token ýok
+
+Rust Anything-iň hiç hili coin-i ýa-da token-i ýok we hiç haçan bolmaz. Onuň ýa-da meniň adymy ulanýan token biziňki däl, bu taslama üçin pul almaýar we goldanmaýar. Ony satyn almaň.

@@ -195,13 +195,14 @@ pub(crate) fn dependencies(text: &str) -> (Vec<String>, Vec<String>) {
 pub fn discover(root: &Path) -> Result<Workspace> {
     let mut packages: Vec<Package> = Vec::new();
     let mut files = Vec::new();
+    use crate::walk::Entries;
     let walker = crate::walk::filtered(root, |e| {
         !(e.file_type().is_some_and(|t| t.is_dir())
             && SKIP_DIRS.contains(&e.file_name().to_string_lossy().as_ref()))
     })
     .hidden(true)
     .require_git(false)
-    .build();
+    .entries();
     for entry in walker.flatten() {
         if !entry.file_type().is_some_and(|t| t.is_file()) {
             continue;
@@ -281,8 +282,16 @@ pub fn discover(root: &Path) -> Result<Workspace> {
     packages.dedup_by(|a, b| {
         let same = a.dir == b.dir;
         if same {
-            b.deps.append(&mut a.deps);
-            b.dev_deps.append(&mut a.dev_deps);
+            for dep in a.deps.drain(..) {
+                if !b.deps.contains(&dep) {
+                    b.deps.push(dep);
+                }
+            }
+            for dep in a.dev_deps.drain(..) {
+                if !b.dev_deps.contains(&dep) {
+                    b.dev_deps.push(dep);
+                }
+            }
         }
         same
     });
@@ -3327,6 +3336,50 @@ class Reader { static String home() { return getenv("HOME"); } }"#;
                 .blocker
                 .as_deref()
                 .is_some_and(|b| b.contains("runtime package"))
+        );
+    }
+
+    #[test]
+    fn discover_deduplicates_deps_when_merging_pom_and_gradle_in_same_dir() {
+        let root = crate::app::temp_dir("java-dedup-merged").unwrap();
+        std::fs::write(
+            root.join("pom.xml"),
+            "<project><artifactId>demo</artifactId><dependencies>\
+             <dependency><groupId>com.google.guava</groupId><artifactId>guava</artifactId></dependency>\
+             <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>\
+             </dependencies></project>",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("build.gradle"),
+            "dependencies {\n    implementation 'com.google.guava:guava:33.0.0-jre'\n    implementation 'org.slf4j:slf4j-api:2.0.12'\n    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'\n}\n",
+        )
+        .unwrap();
+
+        let ws = discover(&root).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+
+        assert_eq!(ws.packages.len(), 1);
+        assert_eq!(
+            ws.packages[0]
+                .deps
+                .iter()
+                .filter(|d| d.as_str() == "com.google.guava:guava")
+                .count(),
+            1
+        );
+        assert!(
+            ws.packages[0]
+                .deps
+                .contains(&"org.slf4j:slf4j-api".to_string())
+        );
+        assert_eq!(
+            ws.packages[0]
+                .dev_deps
+                .iter()
+                .filter(|d| d.as_str() == "org.junit.jupiter:junit-jupiter")
+                .count(),
+            1
         );
     }
 }

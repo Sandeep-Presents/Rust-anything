@@ -40,13 +40,14 @@ pub(crate) const SKIP_DIRS: &[&str] = &[
 pub fn discover(root: &Path) -> Result<Workspace> {
     let mut manifests = Vec::new();
     let mut files = Vec::new();
+    use crate::walk::Entries;
     let walker = crate::walk::filtered(root, |e| {
         !(e.file_type().is_some_and(|t| t.is_dir())
             && SKIP_DIRS.contains(&e.file_name().to_string_lossy().as_ref()))
     })
     .hidden(true)
     .require_git(false)
-    .build();
+    .entries();
     for entry in walker.flatten() {
         if !entry.file_type().is_some_and(|t| t.is_file()) {
             continue;
@@ -194,6 +195,12 @@ fn read_package(root: &Path, dir: &str) -> Package {
         &mut deps,
         &mut BTreeSet::new(),
     );
+    let mut unique_deps = Vec::with_capacity(deps.len());
+    for dep in deps {
+        if !unique_deps.contains(&dep) {
+            unique_deps.push(dep);
+        }
+    }
     let src = join("src");
     Package {
         name: name.unwrap_or_else(|| {
@@ -210,7 +217,7 @@ fn read_package(root: &Path, dir: &str) -> Package {
             dir.to_string()
         },
         dir: dir.to_string(),
-        deps,
+        deps: unique_deps,
         dev_deps: Vec::new(),
         namespaces: Vec::new(),
     }
@@ -736,8 +743,19 @@ fn only_tested(set: Node) -> bool {
 
 /// Parses a Python file; `None` only when the grammar cannot be loaded.
 pub fn parse(source: &str) -> Option<tree_sitter::Tree> {
+    #[cfg(test)]
+    if source.contains(COUNTED_PARSE) {
+        COUNTED_PARSES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
     syntax::parse(&language(), source)
 }
+
+#[cfg(test)]
+pub(crate) const COUNTED_PARSE: &str = "# count the parses of this file";
+
+#[cfg(test)]
+pub(crate) static COUNTED_PARSES: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
 
 pub fn scan(source: &str) -> FileFacts {
     scan_in(source, parse(source).as_ref())
@@ -5063,24 +5081,68 @@ fn wrap(ts: &str) -> String {
 /// The values of a `Literal[...]`, split on `,` outside brackets and outside Python strings
 /// (`'...'`, `"..."`, `'''...'''`, `"""..."""`, with backslash escapes), so a comma, bracket or `|`
 /// in a string value stays part of it. Other hints keep using `split_top`.
+/// Escaped-quoted values (`\'...\'`, from forward references) stay whole, and line comments are skipped.
 fn literal_values(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut depth = 0i32;
     let mut current = String::new();
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
+    let last_line_break = text.rfind(['\n', '\r']);
+    let mut chars = text.char_indices();
+    while let Some((offset, c)) = chars.next() {
         current.push(c);
         match c {
+            '\\' => {
+                if let Some((_, escaped)) = chars.next() {
+                    current.push(escaped);
+                    if matches!(escaped, '\'' | '"') {
+                        let mut scan = chars.clone();
+                        let mut scanned = String::new();
+                        let mut slash_pairs = 0;
+                        let mut closed = false;
+                        while let Some((_, s)) = scan.next() {
+                            scanned.push(s);
+                            if s != '\\' {
+                                slash_pairs = 0;
+                                continue;
+                            }
+                            if let Some((_, escaped_in_string)) = scan.next() {
+                                scanned.push(escaped_in_string);
+                                if escaped_in_string == escaped && slash_pairs % 2 == 0 {
+                                    closed = true;
+                                    break;
+                                }
+                                if escaped_in_string == '\\' {
+                                    slash_pairs += 1;
+                                } else {
+                                    slash_pairs = 0;
+                                }
+                            }
+                        }
+                        if closed {
+                            chars = scan;
+                            current.push_str(&scanned);
+                        }
+                    }
+                }
+            }
+            '#' if last_line_break.is_some_and(|last| offset < last) => {
+                current.pop();
+                if let Some((_, end)) = chars.find(|(_, c)| matches!(c, '\n' | '\r')) {
+                    current.push(end);
+                }
+            }
             '\'' | '"' => {
-                let triple = chars.clone().take(2).eq([c, c]);
+                let triple = chars.clone().take(2).map(|(_, c)| c).eq([c, c]);
                 if triple {
-                    current.extend(chars.by_ref().take(2));
+                    current.extend(chars.by_ref().take(2).map(|(_, c)| c));
                 }
                 let mut run = 0;
-                while let Some(s) = chars.next() {
+                while let Some((_, s)) = chars.next() {
                     current.push(s);
                     if s == '\\' {
-                        current.extend(chars.next());
+                        if let Some((_, escaped)) = chars.next() {
+                            current.push(escaped);
+                        }
                         run = 0;
                     } else if s == c {
                         run += 1;
@@ -6119,6 +6181,55 @@ def total(xs: collections.abc.Sequence[int], m: collections.abc.Mapping[str, int
         assert_eq!(
             literal_values(r#""it's, ok", 'x"y'"#),
             [r#""it's, ok""#, r#"'x"y'"#]
+        );
+    }
+
+    #[test]
+    fn literal_forward_reference_escapes_match_main() {
+        // Main preserves the outer annotation string's escapes in these values.
+        assert_eq!(
+            [
+                to_ts_type(r#"'Literal[\'a\', \'b\']'"#),
+                to_ts_type(r#"'Literal[\'a\', None]'"#),
+            ],
+            [r"\'a\' | \'b\'", r"\'a\' | undefined"]
+        );
+    }
+
+    #[test]
+    fn literal_forward_reference_escaped_value_keeps_comma() {
+        assert_eq!(to_ts_type(r#"'Literal[\'a,b\']'"#), r"\'a,b\'");
+    }
+
+    #[test]
+    fn literal_forward_reference_escaped_quote_after_odd_slash_pairs_stays_inside_value() {
+        assert_eq!(
+            to_ts_type(r#"'Literal[\'it\\\'s\', \'b\']'"#),
+            r"\'it\\\'s\' | \'b\'"
+        );
+    }
+
+    #[test]
+    fn unclosed_literal_forward_reference_value_keeps_splitting_on_commas() {
+        assert_eq!(literal_values(r"\'a,b, c"), [r"\'a", "b", "c"]);
+    }
+
+    #[test]
+    fn literal_triple_quoted_forward_reference_keeps_hash_in_escaped_value() {
+        assert_eq!(
+            to_ts_type("'''Literal[\\'a#keep\\',\n \\'b\\']'''"),
+            r"\'a#keep\' | \'b\'"
+        );
+    }
+
+    #[test]
+    fn literal_multiline_comments_are_ignored() {
+        assert_eq!(
+            [
+                to_ts_type("Literal[\n    'a',  # x, y\n    'b'\n]"),
+                to_ts_type("Literal[\n    'a',  # don't split, here\n    'b'\n]"),
+            ],
+            ["'a' | 'b'", "'a' | 'b'"]
         );
     }
 
@@ -9737,5 +9848,26 @@ def nested_shadow() -> str:
             expected.push("tox");
         }
         assert_eq!(deps, expected);
+    }
+
+    #[test]
+    fn read_package_deduplicates_deps_across_manifests() {
+        let dir = crate::app::temp_dir("py-dedup-deps").unwrap();
+        std::fs::write(
+            dir.join("pyproject.toml"),
+            "[project]\nname = \"demo\"\ndependencies = [\"requests>=2.32\", \"httpx\"]\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("requirements.txt"),
+            "Requests>=2.31\nclick>=8\nhttpx>=0.27\n",
+        )
+        .unwrap();
+
+        let pkg = read_package(&dir, "");
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert_eq!(pkg.name, "demo");
+        assert_eq!(pkg.deps, vec!["requests", "httpx", "click"]);
     }
 }

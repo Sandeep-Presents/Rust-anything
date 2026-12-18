@@ -590,7 +590,11 @@ const DRIVER_PHP: &str = r#"namespace {
             break;
         case 'diff':
             $summary = ['total' => 0, 'passed' => 0, 'failed' => 0, 'missing' => [], 'mismatches' => [], 'legacy_cases' => 0];
-            foreach ($recorded as $c) {
+            $progress = \getenv('RUST_ANYTHING_PROGRESS');
+            foreach ($recorded as $index => $c) {
+                if ($progress !== false && $progress !== '') {
+                    \file_put_contents($progress, "$index\n", \FILE_APPEND);
+                }
                 $summary['total']++;
                 $target = $targets[$c['fn']] ?? null;
                 if (!\is_string($target) || !\is_callable($target)) {
@@ -632,6 +636,9 @@ const DRIVER_PHP: &str = r#"namespace {
                     $summary['failed']++;
                     $summary['mismatches'][] = ['fn' => $c['fn'], 'args' => $c['args'], 'expected' => $expected, 'actual' => $got];
                 }
+            }
+            if ($progress !== false && $progress !== '') {
+                \file_put_contents($progress, "end\n", \FILE_APPEND);
             }
             \file_put_contents($outPath, \json_encode($summary, Codec::FLAGS | \JSON_INVALID_UTF8_SUBSTITUTE));
             break;
@@ -1122,6 +1129,29 @@ mod tests {
             fallback.contains("$c = $__response['after'][1];"),
             "{fallback}"
         );
+    }
+
+    #[test]
+    fn php_diff_driver_reports_each_case_and_the_end_marker() {
+        let code = driver();
+        let diff = code.find("case 'diff':").unwrap();
+        let index = diff
+            + code[diff..]
+                .find("foreach ($recorded as $index => $c)")
+                .unwrap();
+        let report = index
+            + code[index..]
+                .find("file_put_contents($progress, \"$index\\n\", \\FILE_APPEND)")
+                .unwrap();
+        let end = report
+            + code[report..]
+                .find("file_put_contents($progress, \"end\\n\", \\FILE_APPEND)")
+                .unwrap();
+        let summary = end
+            + code[end..]
+                .find("file_put_contents($outPath, \\json_encode($summary")
+                .unwrap();
+        assert!(index < report && report < end && end < summary, "{code}");
     }
 
     #[test]

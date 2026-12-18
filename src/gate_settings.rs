@@ -102,6 +102,23 @@ pub fn save_bench(crate_dir: &Path, stamp: Stamp, rows: &[BenchRow]) {
     );
 }
 
+/// The last bench, `None` without the file. A file that cannot be read or parsed is an error:
+/// reading it as absent let a gate that should fail its budgets pass as "no bench results yet".
+fn load_bench(crate_dir: &Path) -> Result<Option<SavedBench>> {
+    let path = crate_dir.join(LAST_BENCH);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => {
+            bail!("{LAST_BENCH} is not UTF-8 (UTF-16 from PowerShell?): save it as UTF-8")
+        }
+        Err(e) => return Err(e).with_context(|| format!("reading {LAST_BENCH}")),
+    };
+    serde_json::from_str(crate::lang::without_bom(&text))
+        .with_context(|| format!("reading {LAST_BENCH}"))
+        .map(Some)
+}
+
 fn check(passed: bool, detail: String, fix: Option<String>) -> Option<Check> {
     Some(Check {
         name: "budgets",
@@ -130,14 +147,24 @@ pub fn budgets_check(crate_dir: &Path, manifest: &Manifest) -> Option<Check> {
         return Some(unknown);
     }
     let bench = crate::app::cli_path(crate_dir);
-    let Some(saved) = crate::state::load::<SavedBench>(crate_dir, LAST_BENCH) else {
-        return check(
-            true,
-            format!(
-                "not checked: no bench results yet; `rust-anything bench {bench}` times the port and the next gate checks the budgets"
-            ),
-            None,
-        );
+    let saved = match load_bench(crate_dir) {
+        Ok(Some(saved)) => saved,
+        Ok(None) => {
+            return check(
+                true,
+                format!(
+                    "not checked: no bench results yet; `rust-anything bench {bench}` times the port and the next gate checks the budgets"
+                ),
+                None,
+            );
+        }
+        Err(e) => {
+            return check(
+                false,
+                format!("{e:#}"),
+                Some(format!("run `rust-anything bench {bench}` again")),
+            );
+        }
     };
     if saved.stamp.port != crate::state::port_version(crate_dir) {
         return check(
@@ -339,6 +366,59 @@ mod tests {
         }
         let manifest = Manifest::load(&crate_dir).unwrap();
         (crate_dir, manifest)
+    }
+
+    #[test]
+    fn an_unreadable_bench_file_fails_the_budget_check_instead_of_passing_unchecked() {
+        let (crate_dir, manifest) = crate_with(
+            "broken-bench",
+            Some(r#"{"budgets":{"*":{"max_times_original":1.0}}}"#),
+        );
+        save_bench(
+            &crate_dir,
+            Stamp::new(&crate_dir, "bench"),
+            &[row("slow", 1_000.0, 2_000.0, false)],
+        );
+        let over = budgets_check(&crate_dir, &manifest).unwrap();
+        assert!(!over.passed, "{}", over.detail);
+
+        let last = crate_dir.join(LAST_BENCH);
+        let good = std::fs::read(&last).unwrap();
+        std::fs::write(&last, "{ not json").unwrap();
+        let corrupt = budgets_check(&crate_dir, &manifest).unwrap();
+        assert!(!corrupt.passed, "{}", corrupt.detail);
+        assert!(
+            corrupt
+                .detail
+                .contains("reading .rust-anything/last-bench.json"),
+            "{}",
+            corrupt.detail
+        );
+        assert!(
+            !corrupt.detail.contains("no bench results yet"),
+            "{}",
+            corrupt.detail
+        );
+
+        let utf16: Vec<u8> = std::iter::once(0xfeff_u16)
+            .chain("{ not json".encode_utf16())
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        std::fs::write(&last, utf16).unwrap();
+        let not_utf8 = budgets_check(&crate_dir, &manifest).unwrap();
+        assert!(!not_utf8.passed, "{}", not_utf8.detail);
+        assert!(not_utf8.detail.contains("not UTF-8"), "{}", not_utf8.detail);
+
+        // A UTF-8 BOM is what Windows PowerShell writes with -Encoding UTF8; the JSON after it is
+        // the same bench, so the budgets are evaluated rather than read as a parse error.
+        let mut bom = vec![0xEF, 0xBB, 0xBF];
+        bom.extend_from_slice(&good);
+        std::fs::write(&last, bom).unwrap();
+        let parsed = budgets_check(&crate_dir, &manifest).unwrap();
+        assert_eq!(parsed.detail, over.detail);
+        assert_eq!(parsed.passed, over.passed);
+
+        let _ = std::fs::remove_dir_all(crate_dir.parent().unwrap().parent().unwrap());
     }
 
     #[test]

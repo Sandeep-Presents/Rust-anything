@@ -1298,10 +1298,10 @@ pub fn record_exploring(
     let coverage = if manifest.language == crate::lang::Lang::Python {
         crate::recording::python_coverage(&coverage_dir, &manifest)
     } else {
-        crate::recording::node_coverage(&coverage_dir, &manifest)
+        crate::recording::node_coverage(&coverage_dir, &manifest)?
     };
     let ran = if manifest.language == crate::lang::Lang::Ts {
-        crate::recording::node_ran(&coverage_dir, &manifest)
+        crate::recording::node_ran(&coverage_dir, &manifest)?
     } else {
         Vec::new()
     };

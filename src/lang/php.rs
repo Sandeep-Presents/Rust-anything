@@ -49,8 +49,12 @@ fn composer(text: &str) -> (Option<String>, Vec<String>, Vec<String>, Option<Str
             .unwrap_or_default()
     };
     let non_empty_dir = |s: &str| {
-        let trimmed = s.trim_end_matches('/');
-        (!trimmed.is_empty()).then(|| trimmed.to_string())
+        let mut trimmed = s.trim();
+        while let Some(rest) = trimmed.strip_prefix("./") {
+            trimmed = rest;
+        }
+        let trimmed = trimmed.trim_end_matches('/');
+        (!trimmed.is_empty() && trimmed != ".").then(|| trimmed.to_string())
     };
     let src = ["psr-4", "psr-0"].iter().find_map(|standard| {
         doc["autoload"][standard].as_object().and_then(|o| {
@@ -62,7 +66,11 @@ fn composer(text: &str) -> (Option<String>, Vec<String>, Vec<String>, Option<Str
         })
     });
     (
-        doc["name"].as_str().map(str::to_string),
+        doc["name"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string),
         names("require"),
         names("require-dev"),
         src,
@@ -94,13 +102,14 @@ fn own_namespaces(text: &str) -> Vec<String> {
 pub fn discover(root: &Path) -> Result<Workspace> {
     let mut packages: Vec<Package> = Vec::new();
     let mut files = Vec::new();
+    use crate::walk::Entries;
     let walker = crate::walk::filtered(root, |e| {
         !(e.file_type().is_some_and(|t| t.is_dir())
             && SKIP_DIRS.contains(&e.file_name().to_string_lossy().as_ref()))
     })
     .hidden(true)
     .require_git(false)
-    .build();
+    .entries();
     for entry in walker.flatten() {
         if !entry.file_type().is_some_and(|t| t.is_file()) {
             continue;
@@ -2888,5 +2897,28 @@ $dyn = preg_match(pattern: "/$re/", subject: $s);
             "{:?}",
             named_risks.risks
         );
+    }
+
+    #[test]
+    fn discover_falls_back_on_empty_composer_name_and_normalizes_dot_src_root() {
+        let root = crate::app::temp_dir("php-composer-empty-name").unwrap();
+        std::fs::create_dir_all(root.join("pkg/src")).unwrap();
+        std::fs::write(
+            root.join("pkg/composer.json"),
+            r#"{"name": "   ", "autoload": {"psr-4": {"App\\": "./src/"}}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("pkg/src/App.php"),
+            "<?php\nfunction ok(): int { return 1; }\n",
+        )
+        .unwrap();
+
+        let ws = discover(&root).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+
+        let pkg = ws.packages.iter().find(|p| p.dir == "pkg").unwrap();
+        assert_eq!(pkg.name, "pkg");
+        assert_eq!(pkg.src_root, "pkg/src");
     }
 }

@@ -305,11 +305,12 @@ pub fn shadow_slice(
         };
         client.set_read_timeout(Some(timeout))?;
         client.set_write_timeout(Some(timeout))?;
-        let Ok(http::IncomingRequest { req, .. }) = http::read_request(&mut client) else {
-            let _ = client.write_all(
-                b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-            );
-            continue;
+        let http::IncomingRequest { req, .. } = match http::read_request(&mut client) {
+            Ok(incoming) => incoming,
+            Err(error) => {
+                let _ = client.write_all(http::request_error_response(&error));
+                continue;
+            }
         };
         outcome.requests += 1;
         let selected = if eligible(&req, prefix, sampling) {

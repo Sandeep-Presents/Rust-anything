@@ -1,71 +1,307 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="سلطعون rust-anything">
+    <img src="assets/logo.png" width="140" height="140" alt="سلطعون Rust Anything">
   </a>
 </p>
 
 <h1 align="center">Rust Anything</h1>
 
+<p align="center"><b>تحقّق من نقل برنامج إلى Rust مقابل البرنامج الذي يحلّ محلّه.</b></p>
+
 <p align="center">
-<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
-<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
-<a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
-<a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
-<a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
-<a href="https://rustanything.ai/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Frustanything.ai%2Fbadge-downloads.json&style=flat" alt="Total downloads, crates.io and npm"></a>
+<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="الإصدار على crates.io"></a>
+<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="الإصدار على npm"></a>
+<a href="#نشاط-المشروع"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="نجوم GitHub"></a>
+<a href="#الرخصة"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="رخصة MIT"></a>
 </p>
 
 <div dir="rtl">
 
-<p align="center">
-أعد كتابة تطبيقك بلغة Rust، وأثبت أنه ما زال يعمل بالطريقة نفسها.
-</p>
+يسجّل Rust Anything ما يفعله البرنامج، ثم يعيد تشغيل المدخلات نفسها على Rust ويُريك أين يختلف الاثنان. شغّله محليًا، مع وكيل برمجة أو من دونه. لا حساب ولا قياس عن بُعد.
 
-<p align="center">
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="erkamyaman/rust-anything: #1 Rust repository of the day on Trendshift" width="250" height="55"/></a>
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="erkamyaman/rust-anything: #1 Rust repository of the week on Trendshift" width="250" height="55"/></a>
-</p>
+<table>
+<tr>
+<td width="33%" valign="top">
+<img src="assets/mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything</b><br>
+أداة CLI مجانية ومفتوحة المصدر. سجّل الأصل، وأعد تشغيله على Rust، وافحص النتيجة بـ gate.<br>
+<a href="#التثبيت">ثبّته</a>
+</td>
+<td width="33%" valign="top">
+<img src="assets/pro-mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything Pro</b><br>
+هل يستحق Rust العناء؟ نطاق واقعي للتسريع وتكلفة كل خطة بالتوكنات، إضافة إلى 52 مهارة (skill) للترحيل.<br>
+<a href="https://rustanything.ai/pro">اطّلع على Pro</a>
+</td>
+<td width="33%" valign="top">
+<a href="https://github.com/erkamyaman/rustify"><img src="https://raw.githubusercontent.com/erkamyaman/rustify/main/assets/rustify.png" width="44" height="44" alt=""></a><br>
+<b>Rustify</b><br>
+تطبيق Mac. قيّم مشروعًا، ثم انقل دالة أو أداة CLI أو خادم HTTP.<br>
+<a href="https://github.com/erkamyaman/rustify/releases/latest">نزّله لـ Mac</a>
+</td>
+</tr>
+</table>
 
-<p align="center"><b>التوثيق:</b> <a href="https://rustanything.ai/ar">https://rustanything.ai/ar</a></p>
+[التثبيت](#التثبيت) · [هل يستحق Rust العناء؟](#هل-يستحق-rust-العناء) · [جربه](#جربه) · [النتائج](#النتائج) · [اللغات](#اللغات) · [الأوامر](#الأوامر) · [الخصوصية](#الأمان-والخصوصية) · [التوثيق](https://rustanything.ai/) · [الترجمات](translations.md)
 
-<p align="center"><a href="translations.md">🌐 لغات أخرى</a></p>
+## التثبيت
 
-**[دراسة حالة · Three-rs](examples/three-rs/README.md)** · [Thomas O’Neill](https://github.com/oneilltomhq) · [three-rs](https://github.com/oneilltomhq/three-rs)
+بعد تثبيت Cargo، شغّل هذه الأوامر واحدًا تلو الآخر في مشروع تثق به.
 
-<p align="center">
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="webgpu_ocean"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="webgpu_tsl_vfx_tornado"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="webgpu_compute_particles_snow"></a>
-</p>
+```sh
+cargo install rust-anything
+rust-anything doctor
+rust-anything analyze .
+```
 
-كشفت 504 مدخلات إضافية عن 63 اختلافًا في نسخة عدّلناها عمدًا. طابقت نسخة Rust الأصلية نتائج جميع الاستدعاءات البالغ عددها 4812.
+يفحص `doctor` أدواتك. إن لم يُبلغ إلا عن نقص في إعداد الوكيل، فلا يزال بإمكانك تشغيل `analyze` وتجربة المثال أدناه. يقوم `analyze` [بترتيب المرشحين حسب الاعتماديات وقت التشغيل](how-it-works.md#reading-a-recommendation) ويشير إلى المخاطر دون استخدام نموذج أو تغيير شيفرتك.
 
-[GET /posts · HTTP 200](https://rustanything.ai/verify#replay) · [نشاط المشروع](assets/activity.svg) · [CSV](assets/activity.csv)
+[npm وHomebrew وScoop وDebian وNix](install.md) · [اربط وكيل البرمجة الخاص بك](install.md#agents) · [التوثيق](https://rustanything.ai/) · [مرجع للوكلاء](https://rustanything.ai/llms.txt)
 
-<details>
-<summary>اختبار أداة التحقق · Node.js 22.6+, Cargo, rustfmt, Clippy</summary>
+## هل يستحق Rust العناء؟
+
+قبل نقل أي شيء، قِس تشغيلًا حقيقيًا واحدًا. يحلّل `worth-it` أداءه ويجيب انطلاقًا من السقف: أقصى تسريع ممكن للتشغيل كله لو لم تستغرق دالةٌ ما أي وقت على الإطلاق.
+
+```sh
+rust-anything worth-it . -- python3 bench.py
+```
+
+```text
+# Is Rust worth it? Worth a closer look
+
+Porting levenshtein (text.py:1) alone could make the whole run up to 9.34x faster,
+at or above the 1.30x target. That is a ceiling: a real port lands below it.
+
+- Best single function: levenshtein (text.py:1), 89% of the run including the calls
+  it makes, ceiling 9.34x
+- Rough agent cost per function: 0.3M to 3.9M tokens (middle 1.1M); 21 of 32
+  recorded ports passed
+```
+
+عندما لا يمكن حتى لنقل كل الشيفرة الخاصة بالمشروع أن يبلغ الهدف، يقول **keep the original** (احتفظ بالأصل). تُحسب تكلفة التوكنات من 32 عملية نقل بالوكلاء سجّلناها. [كيف تُحسب الإجابة](https://rustanything.ai/docs/concepts/worth-it)
+
+يحوّل [Pro](https://rustanything.ai/pro#worth-it) القياس نفسه إلى نطاق واقعي للتسريع، مع تكلفة كل خطة بالتوكنات ونسبة نجاحها، استنادًا إلى عمليات نقل مسجّلة. لا يُرسل إلا المراجع والأرقام وأسماء الحزم العامة؛ أما أسماء الدوال والملفات فتبقى على حاسوبك. ويقوم [Rustify](https://github.com/erkamyaman/rustify) بالأمرين من صفحة Assess فيه.
+
+## جربه
+
+### هل يمكن لعملية نقل أن تنجح بحفظ الإجابات عن ظهر قلب؟
+
+مع Node.js 22.6+ وRust وCargo وrustfmt وClippy، شغّل هذه التجربة المدمجة. إنها تنشئ مشروعًا مؤقتًا.
 
 ```sh
 rust-anything selftest --lang ts --only hard-coded-table --only good-port
 ```
 
+في تشغيلنا مع v6.1.0، نسخت عملية النقل الأولى **35 قيمة مسجّلة** إلى شيفرتها المصدرية. التقطها gate. ونجحت عملية النقل الصحيحة. [افحص الاختبار](../tests/selftest.rs).
+
+### التقط خطأً في عملية النقل الخاصة بك
+
+دالة TypeScript تتحقق مما إذا كانت السلسلة النصية تحتوي على `@`. تستخدم أول عملية نقل إلى Rust الدالة `starts_with`. تُترجَم بنجاح وترفض `"plain"` بشكل صحيح، لكنها تُخفق مع `"a@b"`.
+
+```text
+comparison: exact
+1/2 cases match
+- hasAt("a@b"): expected {"ok":true}, got {"ok":false}
+  at return $ (value): expected true, got false
+  from inputs (inputs.jsonl:1)
+```
+
+غيّر سطرًا واحدًا وأعد تشغيل **التسجيل نفسه**.
+
+```diff
+-    Ok(text.starts_with('@'))
++    Ok(text.contains('@'))
+```
+
+```text
+2/2 cases match
+pass  held-out    50 fresh and 50 perturbed inputs match the original
+Gate passed.
+```
+
+[شغّل المثال من الصفر](examples/first-port.md) دون وكيل. تُظهر المقتطفات أعلاه الاستدعاءين المسجّلين والمقارنات الإضافية المئة من تشغيل واحد لـ gate.
+
+**ماذا يعني النجاح.** يقارن `diff` عملية النقل بالتسجيل وفق القواعد المختارة. ونجاح `gate` يعني أن عملية النقل اجتازت الفحوص المضبوطة للسلوك وجودة البناء والاختبارات. وحيثما كان ذلك مدعومًا، يجرّب `gate` مدخلات جديدة أيضًا. راجع في التقرير [الفروق المقبولة والإخفاقات المعروفة والمدخلات المتخطّاة](how-it-works.md#what-loosens-a-verdict). قد تتصرف المدخلات غير المختبرة بشكل مختلف.
+
+[تحقّق مما فات التسجيل](verification-confidence.md) باستخدام `rust-anything coverage rust/check-rs`. شغّل `rust-anything confidence rust/check-rs` لمراجعة الأدلة.
+
+في مشروعك الخاص، يربط `rust-anything setup` وكيلك. إن كنت تقيس الأداء بـ `node bench.mjs` مثلًا، فإن `rust-anything go -- node bench.mjs` يحلّل أداء حمل العمل هذا ويجهّز مهمة نقل. أضف `--agent codex` قبل `--` [لتشغيل سير العمل كاملًا](how-it-works.md#the-loop)، الذي يمكنه تحويل الاستدعاءات إلى Rust في المشاريع المدعومة.
+
+## من أين أبدأ؟
+
+| سؤالك | الخطوة الأولى |
+| --- | --- |
+| هل يستحق Rust العناء لمشروعي؟ | شغّل `rust-anything worth-it . -- <your workload>`. يقيس تشغيلًا حقيقيًا واحدًا ويخبرك متى تحتفظ بالأصل. |
+| أي وحدة يجب أن أنقل أولًا؟ | [اقرأ خطة الترحيل](how-it-works.md#reading-a-recommendation) الناتجة عن `rust-anything analyze .`. |
+| هل يمكنني البدء قبل كتابة Rust؟ | [التقط حركة HTTP المحلية](#التطبيقات-الكاملة). احفظ الطلبات والاستجابات الكاملة فقط مع بيانات اصطناعية. |
+| أعاد الخادمان 200. هل تغيّرت الاستجابة؟ | [شاهد عنوانًا معدّلًا يفشل في replay](https://rustanything.ai/verify#replay)، ثم [شغّل الفحص نفسه](../demo/real-world/json-server-rs/README.md#check-the-verifier). |
+| كم لا يزال يعمل على الأصل؟ | [قارن التطابقات بحالات fallback](#النتائج) قبل إزالته. |
+| هل سيسرّع Rust حلقة مكثفة؟ | [قِس تكلفة عبور الحدّ بين اللغتين](examples/three-rs/README.md#at-what-size-did-batching-pay-off). |
+
+## لماذا
+
+نفّذ الاستدعاءان أعلاه كل سطر في دالة TypeScript. استبدل `"a@b"` بـ `"@ab"` وستجتاز عملية النقل الخاطئة الحالتين بتغطية الأسطر نفسها. الجزء الصعب في أي ترحيل هو تحديد **أي سلوك يجب أن يبقى كما هو** واختيار مدخلات تكشف أي تغيير.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/ar-dark.svg">
+    <img src="assets/how-it-works/ar-light.svg" width="880" alt="حلّل المشروع، وسجّل الأصل، وانقل وحدة واحدة، وافحص النتيجة">
+  </picture>
+</p>
+
+## النتائج
+
+يمكن لباب أمامي (front door) مكتوب بـ Rust أن يعيد طلبًا إلى البرنامج الأصلي. وقد يظل ذلك الطلب مطابقًا للتسجيل. يَعُدّ عمود **Rust فقط** عمليات التشغيل التي اكتملت دون ذلك الـ fallback.
+
+| المشروع | التطابقات المسجّلة | Rust فقط | fallback إلى الأصل |
+| --- | ---: | ---: | ---: |
+| [Prettier](real-world.md#prettier) | 17,224 / 17,224 | 15,861 (92.1%) | 1,363 (7.9%) |
+| [ESLint](real-world.md#eslint) | 10,585 / 10,585 | 10,204 (96.4%) | 381 (3.6%) |
+| [json-server](real-world.md#json-server) | 514 / 514 | 514 (100%) | 0 (0%) |
+
+أنتج Prettier مخرجات متطابقة بايتًا ببايت. وتطابق ESLint في stdout وstderr ورموز الخروج. وخدم الملف التنفيذي النهائي لـ json-server جميع طلبات HTTP المسجّلة البالغة 514 دون Node.
+
+ظل عنوان منشور معدّل يعيد 200، وأشار replay إلى جسم الاستجابة عند السطر 4، العمود 17. [شاهد replay الفاشل والإصلاح](https://rustanything.ai/verify#replay).
+
+**تعتمد السرعة على حمل العمل.** استغرقت أداة Prettier CLI ‏0.20 s مقابل 3.63 s على 59 ملفًا من المستودع (**18×**). جاء معظم هذا المكسب من تجنّب بدء تشغيل Node. وفي قياس أداء منفصل بعد الإحماء على 2,360 ملفًا، كان وسيط التسريع لكل ملف نحو **7×**. ومع 50 اتصالًا، خدم json-server في تشغيل واحد 115,000 طلب `GET /posts` في الثانية مقابل 19,700.
+
+| المكتبة | المتطابق / المسجّل | ما أظهرته عمليات التشغيل |
+| --- | ---: | --- |
+| [ffmpeg libavutil](real-world.md#ffmpeg) | 225,980 / 226,447 | الاستدعاءات الـ 467 المتبقية كان فيها سلوك غير معرّف في C. تخطّاها المشغّل وأدرجها في عدد الناجحة. |
+| [Fuse.js](real-world.md#fusejs) | 3,414 / 3,414 | كان البحث التقريبي على 50,000 سلسلة نصية أسرع **32×** على جميع الأنوية و5.3× على نواة واحدة. |
+| [vercel/ms](real-world.md#vercelms) | 975 / 975 | كان تحليل دفعة من 100,000 سلسلة نصية أسرع **18×** على جميع الأنوية، و3.4× مع احتساب النقل الأولي. |
+| [Three-rs math](case-studies.md#three-rs) من [Thomas O’Neill](https://github.com/oneilltomhq) | 4,812 / 4,812 | على جهاز Apple M4 واحد، تفوّق ربط Rust المخصص على JS في 0/15 من أزواج القياس عند منحنى واحد لكل استدعاء، و2/15 عند 20، و14/15 عند 50. [كل الأزواج الـ 150](../website/content/three-rs-sweeps.json) |
+| [Maskito](real-world.md#maskito) | 16,256 / 16,256 | تطابقت 964 مدخلة محجوزة أخرى. كان قناع الأرقام أسرع **7.6×** لكل استدعاء. وكان نمط الهاتف (0.52×) و`parseDate` ‏(0.72×) أبطأ من JavaScript. |
+
+استخدم `bench` لقياس تكلفة عبور الحدّ بين اللغتين. في الدوال الصغيرة، قد يكون تجميع الاستدعاءات أهم من سرعة الاستدعاء الواحد. [عمليات التشغيل الكاملة والأوامر والقيود](real-world.md)
+
+## كيف يعمل
+
+لوحدة واحدة، ينشئ `bridge` حزمة Rust (crate) وروابطها (bindings). شغّل `record` على الأصل، ونفّذ `src/port.rs`، ثم شغّل `build` و`diff` و`gate`. استخدم `bench` للتحقق مما إذا كانت الاستدعاءات تستفيد فعلًا. [شاهد الأوامر بالترتيب](how-it-works.md#the-loop).
+
+<details>
+<summary>قائمة التحقق للترحيل</summary>
+
+1. **سجّل الأصل أولًا.** ابدأ باختبارات التكامل أو الملفات المرجعية (golden files) أو أمثلة منقّحة من طلبات حقيقية. استخدم `record --from-tests` حيث يكون مدعومًا. ضمّن الإخفاقات و[الآثار الجانبية القابلة للملاحظة](how-it-works.md#what-a-call-is-compared-on).
+2. **انقل شريحة واحدة في كل مرة.** اختر وحدة ونقاط النهاية الخاصة بها يمكنك التراجع عنها بشكل مستقل. أبقِ النسختين تعملان. وحيث يكون مدعومًا، يقارن `shadow` الاستدعاءات بينما لا يزال الأصل يجيب.
+3. **اجعل الواجهة صريحة.** استخدم روابط اللغة، أو C ABI، أو مخططًا مشتركًا للطلبات والاستجابات. استخدم [`contract`](how-it-works.md#check-one-boundary-in-two-jobs) للتحقق من تسجيل الأصل وإعادة تشغيل الحالات نفسها عبر روابط Rust المبنية.
+4. **أتمت التعديلات المتكررة.** للتغييرات المتكررة مثل إعادة تسمية الرموز، راجع سكربتًا حتميًا مرة واحدة، واختبره على fixtures، وأعد تشغيل مخرجاته في CI. [قواعد المشروع](how-it-works.md#port-rules) توجّه الوكلاء. والاختبارات تفرض السلوك.
+5. **اختر متى تستخدم الذكاء الاصطناعي.** دع مولّدًا يتولى الروابط. اطلب من وكيل كتابة مسودة لشيفرة غير مألوفة أو اقتراح حالات حدّية عندما يفيد ذلك. يمكنك كتابة عملية النقل وتشغيل كل فحص دون أي نموذج.
+6. **راجع قبل الطرح.** اجعل شخصًا يراجع الشيفرة المولّدة والفروق غير المفسَّرة والاستثناءات المقترحة. في الخدمات، [اختبر التراجع](rollout.md#exercise-the-kill-switch-before-anything-moves)، ثم استخدم الوكيل العكسي (proxy) لإرسال حصة صغيرة من الحركة إلى Rust وقارن النتائج.
+7. **حدّد موعدًا للإيقاف.** سمِّ المسؤول واتفقوا على الأدلة اللازمة لحذف المسار القديم. افحص الحركة الحقيقية، وعالج حالات fallback المتبقية، وأكّد خطة التراجع قبل التحويل.
+
+**تحدّث عملية نقل موجودة؟** إن كان آخر gate قد خزّن عدد إدخالات `known-diffs.jsonl` فقط، فراجع تلك الإدخالات مرة واحدة. إن كنت لا تزال تقبلها، فأعد تشغيل `gate` مع `--accept-known-diffs N` الذي يطبعه. استبدال استثناء تمت مراجعته يتطلب الآن مراجعة جديدة حتى لو بقي العدد كما هو.
+
 </details>
 
+### التطبيقات الكاملة
 
-<p align="center">تنقل قاعدة شيفرة إلى Rust؟ أقدّم استشارات لعمليات الترحيل إلى Rust: <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-app-dark.svg">
+    <img src="assets/how-it-works-app-light.svg" width="880" alt="سجّل طلبات حقيقية، وانقل الوحدات إلى Rust، وتحقق من حالات fallback المتبقية قبل إزالة الأصل">
+  </picture>
+</p>
 
-<p align="center"><sub>هذه الترجمة يحافظ عليها المجتمع، وقد تتأخر عن <a href="../README.md">README الإنجليزي</a>.</sub></p>
+**لا تملك إلا الخادم الأصلي؟** [التقط حركة HTTP المحلية](whole-apps.md#capture-http-traffic-from-one-server) قبل كتابة Rust. يسجّل هذا الأزمنة ورموز الحالة وأحجام الأجسام. أضف `--save-cases` فقط مع بيانات اختبار اصطناعية لحفظ الطلبات والاستجابات كنص صريح من أجل replay.
 
-> [!IMPORTANT]
-> **لا يوجد رمز مشفّر.** ليس لهذا المشروع أي عملة أو رمز، ولن يكون له أبدًا. أي رمز يستخدم اسمه أو اسمي (مثلًا على pump.fun) ليس لي: لم أنشئه، ولا أؤيده، ولا أتلقى منه أي أموال. لا تشترِه.
+```sh
+rust-anything app capture --upstream 127.0.0.1:3000 --listen 8080 --out trace-01
+# After stopping capture, inspect the trace offline.
+rust-anything app inspect trace-01 --status 404
+```
+
+لأداة CLI أو خادم، يلتقط `app record` تفاعلات حقيقية. ضمّن الآثار الجانبية التي تهمك، مثل [webhooks أو البريد أو تغييرات قاعدة البيانات](whole-apps.md#side-effects-email-webhooks-and-databases). يتيح `app front-door` لـ Rust معالجة بعض الطلبات ويمرّر الباقي. استخدم `app replay` لتتبّع التطابقات وحالات fallback معًا أثناء ترحيل كل مسار.
+
+شغّل `rust-anything obligations . --check` للعثور على الثغرات ومراجعة الإعفاءات المقترحة. بمجرد أن ينجح replay دون أي fallback وتجتاز كل وحدة gate الخاص بها، يمكن لـ `app lift` إنتاج تطبيق Rust مستقل. [دليل التطبيقات الكاملة](whole-apps.md) · [الطرح والتراجع](rollout.md) · [حدود التحقق](how-it-works.md#what-it-cant-catch)
+
+## دراسات حالة
+
+- **[Three-rs](case-studies.md#three-rs)**: نقل Three.js إلى Rust كانت أضواؤه تتحرك أسرع بمرتين. أعيد تشغيل أربعة أحمال عمل للمعالج وتطابقت؛ واجتاز اختصار مزروع 4,308 فحصًا إلى أن كشفته 504 مدخلات جديدة.
+- **[كيف فعلتها Anthropic](case-studies.md#how-anthropic-did-it)**: شغّل النموذج مرة واحدة، وأعد تشغيل مخرجاته على النسختين. نحو 70% أقل في استهلاك المعالج لكل طلب بعد نقل Messages API إلى Rust.
+- **[كيف فعلتها Shopify](case-studies.md#how-shopify-did-it)**: Storefront Renderer، من Ruby إلى Rust في نحو 90 يومًا مع أمثلة محفوظة تحكم على كل تغيير. نصف استهلاك المعالج ونصف وسيط زمن الاستجابة.
+
+## اللغات
+
+| اللغة | الحالة | فُحص على |
+| --- | --- | --- |
+| TypeScript/JavaScript | متحقَّق منه | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
+| Python | متحقَّق منه | `colorsys` من CPython (2,400/2,400 حالة) |
+| Go | متحقَّق منه | `path` من Go (2,642/2,642) |
+| Ruby | متحقَّق منه | `shellwords` من Ruby 3.3 (1,617/1,617) |
+| Java | متحقَّق منه | JDK 21 خلف واجهة (facade) (4,492/4,492) |
+| C | متحقَّق منه | libavutil من ffmpeg، وglibc |
+| C# | متحقَّق منه | Google.Protobuf (2,941/2,941) |
+| PHP | متحقَّق منه | PEAR `XML_Util` (1,838/1,838) |
+| Kotlin | مختبَر | حالات الاختبار الثابتة (fixtures) في هذا المستودع؛ Android على جهاز تلفاز واحد، تطابقت 279 من 291 حالة، ولم يُتحقق بعد من 12 |
+| PowerShell | مختبَر | حالات الاختبار الثابتة (fixtures) في هذا المستودع |
+| Swift | مختبَر | حالات الاختبار الثابتة (fixtures) في هذا المستودع |
+
+**متحقَّق منه** يعني أنه نُقل من البداية إلى النهاية على شيفرة حقيقية كتبها شخص آخر؛ و**مختبَر** يعني أنه مغطّى باختبارات هذا المستودع على fixtures. كل تشغيل، مع التواريخ وطريقة التحقق: [STATUS.md](STATUS.md).
+
+## الأوامر
+
+<details>
+<summary>اعرض مرجع الأوامر</summary>
+
+| الأمر | ما يفعله |
+| --- | --- |
+| `rust-anything go -- <workload>` | يحلّل أداء حمل عمل ويجهّز عملية نقل. أضف `--agent` ليقودها وكيل عبر التحقق وقياس الأداء. |
+| `rust-anything worth-it <repo> -- <workload>` | هل يستحق النقل العناء؟ السقف المُقاس، وأفضل دالة للنقل، وتكلفة تقريبية بالتوكنات (`--target 1.5`) |
+| `rust-anything analyze <repo>` | خطة ترحيل مرتّبة: الوحدات، والجاهزية، والمخاطر، والاعتماديات |
+| `rust-anything profile <repo> -- <workload>` | ما الأكثر استهلاكًا للوقت تحت حمل عمل حقيقي، وما الذي يجب نقله أو تجميعه |
+| `rust-anything bridge <repo> <unit>` | حزمة crate بلغة Rust مع روابط (bindings) لوحدة واحدة، والبدائل الفارغة في `src/port.rs` |
+| `rust-anything record <crate>` | يسجّل ما يعيده الأصل وما يرميه وما يطبعه (`--inputs`، `--from-tests`، `--pin-clock`) |
+| `rust-anything explore <crate>` | كل حالة تصل إليها الفئة، كلٌّ بأقصر سلسلة استدعاءات (`--dot` يرسم المخطط) |
+| `rust-anything diff <crate>` | يقارن عملية النقل بالتسجيل ويعرض الفروق |
+| `rust-anything bench <crate> --batch-sweep <function>` | لدفعة N-API مولّدة لـ JS/TS، يجد أصغر حجم مختبَر يتفوّق على JS بشكل ثابت. [المنهجية والحدود](https://rustanything.ai/docs/concepts/bench#find-a-batch-size) |
+| `rust-anything bench <crate>` | يقيس زمن الأصل وRust على الحالات المسجّلة، بما في ذلك الجسر؛ يذكر متوسط الحمل وإصدار Node وينبّه إن كان أيٌّ منهما غير مناسب |
+| `rust-anything fuzz <crate>` | مدخلات جديدة عبر الجانبين: ما لم يغطّه التسجيل |
+| `rust-anything gate <crate>` | يفحص التسجيل والسلوك والبناء والاختبارات وقرارات المراجعة |
+| `rust-anything selftest` | يزرع عمليات نقل خاطئة في مجلد مؤقت ويتحقق من أن `diff` و`gate` يرفضان كلًّا منها |
+| `rust-anything enable` / `disable <crate>` | يحوّل الاستدعاءات إلى Rust، أو يعيدها |
+| `rust-anything report <crate>` | `REPORT.md` وبطاقة لطلب سحب (pull request) |
+| `rust-anything contract` | يفحص [تسجيل الأصل والجسر المبني](how-it-works.md#check-one-boundary-in-two-jobs) كلًّا على حدة |
+| `rust-anything app inspect` | يصفّي [آثار HTTP غير المتصلة](whole-apps.md#inspect-a-capture-offline) حسب الحالة والطريقة وزمن الاستجابة |
+| `rust-anything app shadow-replay` | [يعيد تشغيل استدعاءات الاعتماديات المسجّلة](shadow-replay.md) بالترتيب ويحدد أول عدم تطابق. يتطلب البناء من المصدر. |
+| `rust-anything app client-check` | [يفحص سلوك العميل](shadow-replay.md#check-a-client-port) مقابل سبع خطط اختبار غير متصلة. يتطلب البناء من المصدر. |
+| `rust-anything app shadow` | يقارن [كل طلب قراءة رقم N ضمن مسار واحد](whole-apps.md#shadow-live-traffic) بينما يجيب الأصل |
+| `rust-anything app capture` | يتتبّع خادمًا محليًا واحدًا ويحفظ اختياريًا حالات HTTP من أجل replay |
+| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | ينقل أداة CLI أو خادمًا بالكامل |
+| `rust-anything obligations <repo>` | يسرد ما يقدّمه الأصل، ومع `--check` ما الذي لا يزال يمنع `app lift` |
+| `rust-anything result <id>` | يقرأ جزءًا من نتيجة أكبر من أن تُعطى كاملة (يحفظها `--detail summary` أو `auto`)، بمؤشر JSON و`--match` وبالصفحات |
+| `rust-anything rules <repo> --add "<rule>"` | سلوك صحّحته، تحتفظ به كل عملية نقل لاحقة |
+| `rust-anything map <repo>` | كل وحدة، وحزمتها crate، وحالاتها، وآخر diff |
+| `rust-anything cases <crate>` | لكل دالة: الحالات، ونسبة ما رمى خطأ، وأكثر الأخطاء تكرارًا؛ يضيف `--stats` أنواع القيم لكل وسيط ونتيجة؛ ويسرد `--minimize` الحالات التي لا تضيف شيئًا جديدًا |
+| `rust-anything log <repo>` | كل تفعيل أو إيقاف، وكل نتيجة لـ wire وlift وgate، من `rust/audit.jsonl` |
+| `rust-anything setup` / `doctor` / `mcp` | التثبيت للوكلاء، وفحص بيئات التشغيل، وخادم MCP |
+
+</details>
+
+## الأمان والخصوصية
+
+التسجيل يشغّل الشيفرة الحقيقية للأصل. اعمل على نسخة، ووجّه أي خادم إلى قاعدة بيانات اختبارية.
+يشغّله `record --sandbox` و`app record --sandbox` دون شبكة، مع مستودع للقراءة فقط
+وحدّ للمعالج (sandbox-exec على macOS، وbubblewrap على Linux؛ ويتحقق `doctor` من وجوده). لا يوجد
+حدّ للذاكرة على macOS، ولم يُشغَّل مسار Linux بعد (راجع [STATUS](STATUS.md)).
+
+يعمل rust-anything على جهازك. لا ترسل أداة CLI ولا خادم MCP المحلي ولا المهارة المرفقة أي شيء من شيفرتك أو تسجيلاتك أو نتائجك إلى أي مكان، ولا تجمع أي قياس عن بُعد، ولا تحتاج إلى حساب. ما يصل إلى الشبكة هو ما تشغّله أنت أو وكيلك: Cargo، ومديرو الحزم الذين يحتاجهم الأصل، وقاعدة بيانات RustSec عندما يشغّل `gate` الأمر `cargo deny` أو `cargo audit`. التفاصيل: [الخصوصية](privacy.md).
+
+## الاستشارات
+
+تنقل قاعدة شيفرة إلى Rust؟ أقدّم استشارات لعمليات الترحيل إلى Rust: [hello@rustanything.ai](mailto:hello@rustanything.ai)
 
 ## الرعاة
 
-<p align="center">صُنع في Türkiye 🇹🇷 بواسطة <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Rust Anything مجاني ومفتوح المصدر. إن كان يفيدك في عملك، فرعايتك تبقيه مستمرًا.</p>
+<p align="center">
+  صُنع في Türkiye 🇹🇷 بواسطة <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
+  X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+  Rust Anything مجاني ومفتوح المصدر. إن كان يفيدك في عملك، فرعايتك تبقيه مستمرًا.
+</p>
 
-<p align="center"><sub><b>لا توجد عملة أو توكن لـ Rust Anything.</b> أي شخص يعرض أو يبيع واحدة لا علاقة له بهذا المشروع، فلا تثق بأي شيء مشبوه يستخدم اسمه.</sub></p>
+<p align="center"><sub>سلامتك أولًا: يحصل الرعاة هنا على شعار ورابط، وعلى إشادة في وسائل التواصل الاجتماعي. لا توصيات مدفوعة ولا أدلة إعداد لموزّعي واجهات برمجة الذكاء الاصطناعي من أطراف ثالثة، فلا شيء هنا يوجّه شيفرتك أو مفاتيحك أو بياناتك إلى مكان لم تختره.</sub></p>
+
+<p align="center"><sub><b>لا توجد عملة أو توكن لـ Rust Anything.</b> أي شخص يعرض أو يبيع واحدة لا علاقة له بهذا المشروع ولا بي، فلا تثق بأي شيء مشبوه يستخدم هذه الأسماء.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -119,140 +355,33 @@ Rust Anything مجاني ومفتوح المصدر. إن كان يفيدك في 
 
 <p align="center">رعاية بصفتك شركة، أو أي أمر آخر؟ <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
 
-<p align="center">تنقل قاعدة شيفرة إلى Rust؟ أقدّم استشارات لعمليات الترحيل إلى Rust: <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
-
-## البدء السريع
-
-الصق هذا في وكيل البرمجة لديك:
-
-```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
-```
-
-أو ثبّته بنفسك:
-
-```sh
-cargo install rust-anything   # أو: npm install -g rust-anything
-rust-anything setup           # يضيفه إلى Claude Code وCodex وCursor وGemini CLI وOpenCode
-rust-anything doctor          # يفحص بيئات التشغيل التي يحتاجها الأصل، مع طريقة الإصلاح لكل منها
-```
-
-أو باستخدام مدير حزم (ملف `.deb` مرفق بكل [إصدار](https://github.com/erkamyaman/rust-anything/releases/latest)؛ التفاصيل في [التثبيت](install.md#package-managers)):
-
-```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
-scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
-scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
-nix run github:erkamyaman/rust-anything                                # Nix
-```
-
-> [!WARNING]
-> التسجيل يشغّل الشيفرة الحقيقية للأصل. اعمل على نسخة، ووجّه أي خادم إلى قاعدة بيانات اختبارية.
-> يشغّله `record --sandbox` و`app record --sandbox` دون شبكة، مع مستودع للقراءة فقط وحدّ للمعالج (sandbox-exec على macOS، وbubblewrap على Linux؛ ويتحقق `doctor` من وجوده). لا يوجد حدّ للذاكرة على macOS، ولم يُشغَّل مسار Linux بعد (راجع [STATUS.md](STATUS.md)).
-
-> **للوكلاء:** اقرأ [rustanything.ai/llms.txt](https://rustanything.ai/llms.txt) لخطوات التثبيت وكل الأوامر وسير عمل النقل.
-
-## كيف يعمل
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/ar-dark.svg">
-    <img src="assets/how-it-works/ar-light.svg" width="880" alt="يخطط analyze لما يجب نقله؛ ثم يبني rust-anything go الجسر ويسجّل ويترك وكيلك ينقل ويمرّر النقل على gate، ويكرر ذلك حتى تتطابق كل حالة مسجّلة؛ ثم يحوّل enable الاستدعاءات إلى Rust">
-  </picture>
-</p>
-
-**ما الذي يُعدّ منجزًا.** السلوك، لا اختباراتك. يشغّل `record` الأصل على مدخلات مولّدة ومعطاة، ويحفظ ما يعيده كل استدعاء وما يرميه وما يطبعه. يكتمل النقل عندما ينجح `gate`: تتطابق كل حالة مسجّلة (بما في ذلك أنواع الأخطاء)، وتنجح جميعها: fmt وclippy و`cargo test` وفحص `unsafe` وفحص البدائل الفارغة (stub) وفحص الإجابات المسجّلة الملصوقة في النقل. تُتجاهل رسائل الأخطاء افتراضيًا. يقارنها `record --messages` في كل `diff` و`gate` لاحق. تقارن Go وSwift الرسائل مع `--messages` أو بدونه، باستثناء أخطاء trap في Swift. وتُشغَّل اختباراتك أيضًا.
-
-**ليس برهانًا.** يتحقق Rust Anything من أن الـ port يطابق البرنامج الأصلي في الحالات التي شغّلها. أما [Anneal](https://github.com/google/anneal) فيثبت صحة كود Rust مقابل مواصفة، مثل خلو كود `unsafe` من السلوك غير المعرّف. يمكن للـ port الذي يُبقي على `unsafe` أن يحصل على الاثنين: عندما يكون Anneal مثبتًا، يشغّله `gate` ويطبع سطر `anneal`.
-
-**اختيار مفسّر Python.** اضبط `RUST_ANYTHING_PYTHON` على ملف Python التنفيذي في بيئتك الافتراضية. يستخدم تسجيل Python ومقارنته و`gate` والبناء والتفعيل ذلك المفسّر. يعرض `doctor` الملف التنفيذي المختار. في `record --from-tests`، يعمل أمر الاختبار الذي تمرّره بعد `--` كما هو.
-
-**اختباراتك تصبح حالات.** يشغّل `record --from-tests -- npx jest` (أو `pytest`) مجموعة اختبارات الأصل نفسه، ويسجّل كل استدعاء تجريه للوحدة. ويثبّت `--pin-clock` الساعة والأرقام العشوائية في الجانبين، حتى تتطابق الشيفرة التي تعتمد على التاريخ.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-app-dark.svg">
-    <img src="assets/how-it-works-app-light.svg" width="880" alt="نقل تطبيق كامل: يخطط له analyze، وتتخذ أنت القرارات، ويلتقط app record سلوكه الحقيقي، ويشغّل الباب الأمامي (front door) شيفرة Rust أمام الأصل، وتنتقل الوحدات واحدة تلو الأخرى حتى لا يعود شيء إلى الأصل، ثم يترك lift تطبيقًا مكتوبًا بـ Rust بالكامل">
-  </picture>
-</p>
-
-**تطبيقات كاملة: أدوات CLI وخوادم.** يسجّل `app record` أداة CLI (رمز الخروج وstdout وstderr والملفات المكتوبة) أو، مع `--http`، إجابات الخادم عن كل طلب. ويُنشئ `app front-door` المجلد `rust/app`، وهو ملف تنفيذي بلغة Rust يتولى نقطة الدخول ويسلّم كل ما لم يُنقل بعد إلى الأصل. وينقل `app wire` الوحدات واحدة تلو الأخرى، ويجب أن يبقى `app replay` عند 100% بينما تنخفض نسبة الرجوع إلى الأصل (fallback) إلى الصفر، ويترك `app lift` تطبيقًا مكتوبًا بـ Rust بالكامل.
-
-**الآثار الجانبية تُحتسب.** النقل الذي ينسى إرسال الـ webhook أو البريد الإلكتروني يجب أن يفشل. يوجّه `app record --effects http,smtp` (أو `--effect-env WEBHOOK_URL=http-url`) التطبيق إلى بدائل محلية تسجّل كل استدعاء ورسالة صادرة، ويسجّل `--db-dump "sqlite3 app.db .dump"` قاعدة البيانات بعد كل طلب؛ ثم تتحقق إعادة التشغيل (replay) من أن النقل يفعل الشيء نفسه.
-
-**ما الذي ينتظره `app lift`.** يسرد `rust-anything obligations <repo>` ما يقدّمه الأصل (العناصر المُصدَّرة، والأوامر، والخيارات، والمسارات، ومتغيرات البيئة، والمواضع التي يفشل فيها عن قصد)، ويربط `--evidence` كل عنصر بالحالات المسجّلة التي تختبره. ويبيّن `obligations --check` ما الذي لا يزال يمنع `app lift`: عنصر لا تختبره أي حالة، أو عائلة لم يشهد عليها أحد، أو ملف متوقَّع فيه سطر `...`، أو رجوع إلى الأصل (fallback) سلكه الباب الأمامي ولا تفسّره أي حالة. العناصر المُصدَّرة وحدها يمكن سردها بالكامل؛ أما الباقي فهو ما تتعرّف عليه أدوات الكشف، ويشهد عليه شخص (`obligations attest`) أو يُعفي عنصرًا منه مع ذكر السبب (`obligations waive`)؛ وكل قرار يكتب ADR. يقدّم خادم MCP الأدوات `obligations` و`obligations_check` و`obligations_fallbacks`؛ الأداتان الأوليان تقرآن فقط، والثالثة لا تكتب إلا إذا أُعطيت `write` أو `inputs`، ولا تُعفي أيٌّ منها ولا تشهد ولا تربط حالة بالتزام: القرار متروك لك. والنقل الذي أُنجز بإصدار سابق يتوقف عند `app lift` التالي حتى لا يسرد `obligations <repo> --check` شيئًا.
-
-**الأصل لا يتوقف عن التغيّر؟** يعيد `app drift` تشغيل الأصل مقابل تسجيله ويعرض ما صار يجيب بشكل مختلف، و[GitHub Action](install.md#in-ci) يشغّل `gate` مع كل push.
-
-**القرار لك.** عندما تصحّح سلوك النقل، يحتفظ به `rules --add "<rule>"`، ويتضمّنه كل موجّه (prompt) لاحق للوكيل. كل ما يكتبه rust-anything موجود في `<repo>/rust/`.
-
-**تقرير أو ترحيل، الخيار لك.** يكتفي `analyze` و`profile` بالتقرير: خطة مرتّبة لما يجب نقله، وما هو الأكثر استهلاكًا للوقت تحت حمل عمل حقيقي. إنهما أمران عاديان، فلا يكلّف التقرير أي رموز (tokens). أما `go` فيرحّل وحدة واحدة: يبني جسرًا لأكثر دالة استهلاكًا للوقت، ويسجّلها، ويسلّم النقل إلى وكيلك، ثم يُجمّعه ويقارنه ويمرّره على `gate`، ولا يفعّله إلا عندما يتطابق كل شيء. يحتاج `go` إلى `profile`، لذا يعمل مع TS/JS وPython وGo وRuby وJava؛ ويفعّل الوحدة في مكانها مع TS/JS وPython (و`disable` يوقفها من جديد)، ومع البقية يتوقف بعد `gate` و`bench`. أما وحدات PowerShell فتمرّ عبر `bridge` و`record` و`diff` و`gate` و`enable` يدويًا: فـ`profile` لا يشغّل PowerShell.
-
-**كم يستغرق التشغيل.** تشغيل واحد لـ `go` ينقل وحدة واحدة، بحدّ أقصى `--rounds` من أدوار الوكيل (3 افتراضيًا): دور للنقل، ثم دور لكل diff أو gate يفشل. التطبيق كله تشغيل واحد لكل وحدة، فيمكنك التوقف بعد أيٍّ منها.
-
-**نموذج رخيص للخطة، ونموذج قوي للنقل.** الخطة لا تحتاج إلى نموذج. للنقل، مرّر أي أمر وكيل: `rust-anything go --agent "claude --model <model>" -- <workload>`.
-
-**الوكلاء.** يضيفه `rust-anything setup` إلى Claude Code وCodex وCursor وGemini CLI وOpenCode. ويمكن لأي عميل MCP آخر تشغيل `rust-anything mcp`، وتُثبَّت المهارة أيضًا وحدها عبر `npx skills add erkamyaman/rust-anything` (انظر [التثبيت](install.md)).
-
-## كيف فعلتها Shopify
-
-أعادت Shopify كتابة Storefront Renderer الخاص بها من Ruby إلى Rust في نحو 90 يومًا، في الوقت المناسب لـ Black Friday. كتب الوكلاء كود Rust، وحكمت أمثلة محفوظة لسلوك Ruby (يسمّونها spec) على كل تغيير: [90 days to Black Friday](https://shopify.engineering/rust) (Logan Martel، ديسمبر 2026). بأرقام المقال:
-
-- نجح 20 spec في اليوم الأول، وأكثر من 34,000 في النهاية؛
-- دُمج ما يقارب 20,000 PR حتى Black Friday؛
-- نصف استهلاك CPU ونصف زمن الاستجابة الوسيط مقارنةً بـ Ruby، وانخفض زمن استجابة الخادم الوسيط بنسبة 48%؛
-- نحو 350 مليار طلب خلال أيام Black Friday وCyber Monday الخمسة، دون incident واحد.
-
-لم تستخدم Shopify أداة Rust Anything. إنه النهج نفسه، مُعدًّا لتطبيقك: الـ case المسجلة هي الـ spec، و`diff` و`gate` و`app replay` تحكم على كل تغيير محليًا، و`fuzz --keep` و`shadow` و`app shadow --keep` تجد الـ case التي لم يكتبها أحد، والـ front door ينقل وحدة واحدة في كل مرة مع kill switch. ما يعلّمه مقالهم، وأي أمر يقوم بكل جزء: [دليل الـ porting](porting-guide.md) و[rollout](rollout.md).
-
-## اللغات
-
-| اللغة | الحالة | فُحص على |
-| --- | --- | --- |
-| TypeScript/JavaScript | متحقَّق منه | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
-| Python | متحقَّق منه | `colorsys` من CPython (2,400/2,400 حالة) |
-| Go | متحقَّق منه | `path` من Go (2,642/2,642) |
-| Ruby | متحقَّق منه | `shellwords` من Ruby 3.3 (1,617/1,617) |
-| Java | متحقَّق منه | JDK 21 خلف واجهة (facade) (4,492/4,492) |
-| C | متحقَّق منه | libavutil من ffmpeg، وglibc |
-| C# | متحقَّق منه | Google.Protobuf (2,941/2,941) |
-| PHP | متحقَّق منه | PEAR `XML_Util` (1,838/1,838) |
-| Kotlin | مختبَر | حالات الاختبار الثابتة (fixtures) في هذا المستودع؛ Android على جهاز تلفاز واحد، تطابقت 279 من 291 حالة، ولم يُتحقق بعد من 12 |
-| PowerShell | مختبَر | حالات الاختبار الثابتة (fixtures) في هذا المستودع |
-| Swift | مختبَر | حالات الاختبار الثابتة (fixtures) في هذا المستودع |
-
-**متحقَّق منه** يعني أنه نُقل من البداية إلى النهاية على شيفرة حقيقية كتبها شخص آخر؛ و**مختبَر** يعني أنه مغطّى باختبارات هذا المستودع على fixtures. كل تشغيل، مع التواريخ وطريقة التحقق: [STATUS.md](STATUS.md).
-
-## الأوامر
-
-| الأمر | ما يفعله |
-| --- | --- |
-| `rust-anything go -- <workload>` | يحلّل الأداء، ويبني جسرًا لأكثر دالة استهلاكًا للوقت، ويسجّلها، ويسلّم النقل إلى وكيلك، ويمرّره على gate، ثم يفعّله |
-| `rust-anything analyze <repo>` | خطة ترحيل مرتّبة: الوحدات، والجاهزية، والمخاطر، والاعتماديات |
-| `rust-anything profile <repo> -- <workload>` | ما الأكثر استهلاكًا للوقت تحت حمل عمل حقيقي، وما الذي يجب نقله أو تجميعه |
-| `rust-anything bridge <repo> <unit>` | حزمة crate بلغة Rust مع روابط (bindings) لوحدة واحدة، والبدائل الفارغة في `src/port.rs` |
-| `rust-anything record <crate>` | يسجّل ما يعيده الأصل وما يرميه وما يطبعه (`--inputs`، `--from-tests`، `--pin-clock`) |
-| `rust-anything explore <crate>` | كل حالة تصل إليها الفئة، كلٌّ بأقصر سلسلة استدعاءات (`--dot` يرسم المخطط) |
-| `rust-anything diff <crate>` | يعيد تشغيل كل حالة مسجّلة مقابل وحدة Rust (module) |
-| `rust-anything bench <crate>` | يقيس زمن الأصل وRust على الحالات المسجّلة، بما في ذلك الجسر |
-| `rust-anything fuzz <crate>` | مدخلات جديدة عبر الجانبين: ما لم يغطّه التسجيل |
-| `rust-anything gate <crate>` | تعريف الإنجاز |
-| `rust-anything selftest` | زرع منافذ خاطئة في مجلد مؤقت والتحقق من أن `diff` و`gate` يرفضان كلًّا منها |
-| `rust-anything enable` / `disable <crate>` | يحوّل الاستدعاءات إلى Rust، أو يعيدها |
-| `rust-anything report <crate>` | `REPORT.md` وبطاقة لطلب سحب (pull request) |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | ينقل أداة CLI أو خادمًا بالكامل |
-| `rust-anything obligations <repo>` | يسرد ما يقدّمه الأصل، ومع `--check` ما الذي لا يزال يمنع `app lift` |
-| `rust-anything result <id>` | يقرأ جزءًا من نتيجة أكبر من أن تُعطى كاملة (يحفظها `--detail summary` أو `auto`)، بمؤشر JSON و`--match` وبالصفحات |
-| `rust-anything rules <repo> --add "<rule>"` | سلوك صحّحته، تحتفظ به كل عملية نقل لاحقة |
-| `rust-anything map <repo>` | كل وحدة، وحزمتها crate، وحالاتها، وآخر diff |
-| `rust-anything cases <crate>` | لكل دالة: الحالات، ونسبة ما رمى خطأ، وأكثر الأخطاء تكرارًا؛ يضيف `--stats` أنواع القيم لكل وسيط ونتيجة؛ ويسرد `--minimize` الحالات التي لا تضيف شيئًا جديدًا |
-| `rust-anything log <repo>` | كل تفعيل أو إيقاف، وكل نتيجة لـ wire وlift وgate، من `rust/audit.jsonl` |
-| `rust-anything setup` / `doctor` / `mcp` | التثبيت للوكلاء، وفحص بيئات التشغيل، وخادم MCP |
-
 ## الرخصة
 
-[MIT](../LICENSE-MIT) © [Erkam Yaman](https://github.com/erkamyaman). النقول والشيفرة المولّدة في
-مستودعك ملكك.
+مرخّص بموجب [MIT](../LICENSE-MIT). © [Erkam Yaman](https://github.com/erkamyaman). عمليات النقل والشيفرة المولّدة في مستودعك ملكك.
+
+ما لم تصرّح صراحةً بخلاف ذلك، فإن أي مساهمة تقدّمها عمدًا لإدراجها في rust-anything تكون مرخّصة بموجب MIT، دون أي شروط أو أحكام إضافية.
+
+## المجتمع
+
+### نشاط المشروع
+
+![عينات من نجوم GitHub والتنزيلات اليومية لحزمة npm](assets/activity.svg)
+
+تحدد كل نقطة تاريخ كل نجمة ألف على GitHub كانت لا تزال موجودة عند أخذ العينة. تُظهر تسميات المخطط أعلى القيم المرسومة. وتَعُدّ الأعمدة التنزيلات اليومية لحزمة npm الرئيسية. وتُحتسب CI وعمليات التثبيت المتكررة أيضًا. [البيانات مؤرّخة](assets/activity.csv) · [حدّثها باستخدام Python وGitHub CLI](../scripts/readme-activity.py) عبر `python3 scripts/readme-activity.py --refresh`.
+
+### شارك
+
+<p>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="الترتيب اليومي لمستودعات Rust على Trendshift" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="الترتيب الأسبوعي لمستودعات Rust على Trendshift" width="250" height="55"/></a>
+</p>
+
+الأسئلة والأفكار على [Discord](https://discord.gg/FXhUEA8eBR). والأخطاء والطلبات في [issues](https://github.com/erkamyaman/rust-anything/issues).
+
+يحصل كل مساهم على شارة وبطاقات مشاركة بلغته: [اعثر على بطاقتك](https://github.com/erkamyaman/rust-anything/discussions/1508).
+
+### لا توجد عملة مشفرة
+
+ليس لـ Rust Anything أي عملة أو توكن ولن يكون له أبدًا. أي توكن يستخدم اسمه أو اسمي ليس لنا، ولا يجمع مالًا لهذا المشروع، ولا نؤيده. من فضلك لا تشترِه.
 
 </div>

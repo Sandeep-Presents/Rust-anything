@@ -458,19 +458,35 @@ impl Run {
     }
 }
 
-/// The runs in `progress.jsonl`, oldest first; a line that does not parse is skipped.
-pub fn history(crate_dir: &Path) -> Vec<Run> {
-    std::fs::read_to_string(crate_dir.join(HISTORY))
-        .unwrap_or_default()
+/// The stored runs, oldest first; a line that does not parse is skipped. A file that is there but
+/// cannot be read is an error, not an empty history: reading it as empty made the next gate run
+/// write the file without every run it could not see.
+fn stored(crate_dir: &Path) -> Result<Vec<Run>> {
+    let path = crate_dir.join(HISTORY);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => bail!(
+            "{} is not UTF-8 (UTF-16 from PowerShell?): save it as UTF-8",
+            path.display()
+        ),
+        Err(e) => return Err(e).with_context(|| format!("cannot read {}", path.display())),
+    };
+    Ok(text
         .lines()
         .filter_map(|l| serde_json::from_str(l).ok())
-        .collect()
+        .collect())
+}
+
+/// The runs in `progress.jsonl`, oldest first; a line that does not parse is skipped.
+pub fn history(crate_dir: &Path) -> Vec<Run> {
+    stored(crate_dir).unwrap_or_default()
 }
 
 /// Appends `run` to `progress.jsonl`. A run with the same commit and counts as the last one
 /// replaces it, and only the last [`HISTORY_RUNS`] are kept, so the file stays small.
 pub fn append(crate_dir: &Path, run: Run) -> Result<()> {
-    let mut runs = history(crate_dir);
+    let mut runs = stored(crate_dir)?;
     match runs.last_mut() {
         Some(last) if last.same_counts(&run) => *last = run,
         _ => runs.push(run),
@@ -785,6 +801,30 @@ mod tests {
             total: 10,
             passed: true,
         }
+    }
+
+    /// A `progress.jsonl` that is there but cannot be read is not "no runs yet": reading it as
+    /// empty made the next gate run write the file without every run it could not see.
+    #[test]
+    fn append_keeps_a_history_it_cannot_read() {
+        let dir = temp("history-unreadable");
+        append(&dir, run(2, "a")).unwrap();
+        let path = dir.join(HISTORY);
+        let text = std::fs::read_to_string(&path).unwrap();
+        // Not UTF-8, as a file written by PowerShell's `>` on Windows: `read_to_string` fails
+        // with `InvalidData`, which is not the file being absent.
+        let mut misencoded = vec![0xff, 0xfe];
+        misencoded.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+        std::fs::write(&path, &misencoded).unwrap();
+        let appended = append(&dir, run(5, "b"));
+        let after = std::fs::read(&path).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let err = appended.err().map(|e| format!("{e:#}")).unwrap_or_default();
+        assert!(err.contains("UTF-8"), "{err}");
+        assert_eq!(
+            after, misencoded,
+            "append wrote over the history it could not read"
+        );
     }
 
     #[test]

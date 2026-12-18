@@ -295,7 +295,7 @@ func rustAnythingToErr(msg string) error {
 }
 
 /// JSON helpers shared by the wrapper and the driver.
-const HELPERS_GO: &str = r#"
+pub(crate) const HELPERS_GO: &str = r#"
 // Defined floats share the built-in float kind. Look through named slices
 // and string-keyed maps too, without changing []byte's base64 encoding.
 func rustAnythingFloatType(t reflect.Type) bool {

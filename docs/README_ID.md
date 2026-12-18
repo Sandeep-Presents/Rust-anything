@@ -1,71 +1,305 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="Kepiting rust-anything">
+    <img src="assets/logo.png" width="140" height="140" alt="Kepiting Rust Anything">
   </a>
 </p>
 
 <h1 align="center">Rust Anything</h1>
 
-<p align="center">
-<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
-<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
-<a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
-<a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
-<a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
-<a href="https://rustanything.ai/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Frustanything.ai%2Fbadge-downloads.json&style=flat" alt="Total downloads, crates.io and npm"></a>
-</p>
+<p align="center"><b>Periksa port Rust terhadap program yang digantikannya.</b></p>
 
 <p align="center">
-Tulis ulang aplikasi Anda dalam Rust, dan buktikan perilakunya tetap sama.
+<a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="Versi crates.io"></a>
+<a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="Versi npm"></a>
+<a href="#aktivitas-proyek"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="Bintang GitHub"></a>
+<a href="#lisensi"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Lisensi MIT"></a>
 </p>
 
-<p align="center">
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="erkamyaman/rust-anything: #1 Rust repository of the day on Trendshift" width="250" height="55"/></a>
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="erkamyaman/rust-anything: #1 Rust repository of the week on Trendshift" width="250" height="55"/></a>
-</p>
+Rust Anything merekam apa yang dilakukan sebuah program, memutar ulang input yang sama terhadap Rust, dan menunjukkan di mana keduanya berbeda. Jalankan secara lokal, dengan atau tanpa coding agent. Tanpa akun dan tanpa telemetri.
 
-<p align="center"><b>Dokumentasi:</b> <a href="https://rustanything.ai/id">https://rustanything.ai/id</a></p>
+<table>
+<tr>
+<td width="33%" valign="top">
+<img src="assets/mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything</b><br>
+CLI gratis dan open source. Rekam versi asli, putar ulang terhadap Rust, periksa hasilnya dengan gate.<br>
+<a href="#instalasi">Instal</a>
+</td>
+<td width="33%" valign="top">
+<img src="assets/pro-mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything Pro</b><br>
+Apakah Rust sepadan? Rentang percepatan yang realistis dan biaya token setiap rencana, plus 52 skill migrasi.<br>
+<a href="https://rustanything.ai/pro">Lihat Pro</a>
+</td>
+<td width="33%" valign="top">
+<a href="https://github.com/erkamyaman/rustify"><img src="https://raw.githubusercontent.com/erkamyaman/rustify/main/assets/rustify.png" width="44" height="44" alt=""></a><br>
+<b>Rustify</b><br>
+Aplikasi Mac. Nilai sebuah proyek, lalu port sebuah fungsi, CLI, atau server HTTP.<br>
+<a href="https://github.com/erkamyaman/rustify/releases/latest">Unduh untuk Mac</a>
+</td>
+</tr>
+</table>
 
-<p align="center"><a href="translations.md">🌐 Bahasa lain</a></p>
+[Instalasi](#instalasi) · [Apakah Rust sepadan?](#apakah-rust-sepadan) · [Coba](#coba) · [Hasil](#hasil) · [Bahasa](#bahasa) · [Perintah](#perintah) · [Privasi](#keamanan-dan-privasi) · [Dokumentasi](https://rustanything.ai/) · [Terjemahan](translations.md)
 
-**[Studi kasus · Three-rs](examples/three-rs/README.md)** · [Thomas O’Neill](https://github.com/oneilltomhq) · [three-rs](https://github.com/oneilltomhq/three-rs)
+## Instalasi
 
-<p align="center">
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="webgpu_ocean"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="webgpu_tsl_vfx_tornado"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="webgpu_compute_particles_snow"></a>
-</p>
+Dengan Cargo terpasang, jalankan perintah ini satu per satu di proyek yang Anda percayai.
 
-Dengan 504 masukan tambahan, kami menemukan 63 perbedaan pada salinan yang sengaja diubah. Hasil kode Rust asli cocok dengan JavaScript pada semua 4.812 panggilan.
+```sh
+cargo install rust-anything
+rust-anything doctor
+rust-anything analyze .
+```
 
-[GET /posts · HTTP 200](https://rustanything.ai/verify#replay) · [Aktivitas proyek](assets/activity.svg) · [CSV](assets/activity.csv)
+`doctor` memeriksa tool Anda. Jika ia hanya melaporkan setup agent yang belum ada, Anda tetap bisa menjalankan `analyze` dan mencoba contoh di bawah. `analyze` [mengurutkan kandidat berdasarkan dependensi runtime](how-it-works.md#reading-a-recommendation) dan menandai risiko tanpa memakai model atau mengubah kode Anda.
 
-<details>
-<summary>Uji alat verifikasi · Node.js 22.6+, Cargo, rustfmt, Clippy</summary>
+[npm, Homebrew, Scoop, Debian, dan Nix](install.md) · [Hubungkan coding agent Anda](install.md#agents) · [Dokumentasi](https://rustanything.ai/) · [Referensi untuk agent](https://rustanything.ai/llms.txt)
+
+## Apakah Rust sepadan?
+
+Sebelum mem-port apa pun, ukur satu run nyata. `worth-it` memprofilkannya dan menjawab dari batas atasnya: percepatan maksimum seluruh run jika sebuah fungsi tidak memakan waktu sama sekali.
+
+```sh
+rust-anything worth-it . -- python3 bench.py
+```
+
+```text
+# Is Rust worth it? Worth a closer look
+
+Porting levenshtein (text.py:1) alone could make the whole run up to 9.34x faster,
+at or above the 1.30x target. That is a ceiling: a real port lands below it.
+
+- Best single function: levenshtein (text.py:1), 89% of the run including the calls
+  it makes, ceiling 9.34x
+- Rough agent cost per function: 0.3M to 3.9M tokens (middle 1.1M); 21 of 32
+  recorded ports passed
+```
+
+Jika bahkan mem-port seluruh kode milik proyek itu sendiri tidak bisa mencapai target, jawabannya **keep the original** (pertahankan versi asli). Biaya token dihitung dari 32 port oleh agent yang kami rekam. [Cara jawabannya dihitung](https://rustanything.ai/docs/concepts/worth-it)
+
+[Pro](https://rustanything.ai/pro#worth-it) mengubah pengukuran yang sama menjadi rentang percepatan yang realistis, beserta biaya token dan tingkat kelulusan setiap rencana, berdasarkan port yang direkam. Hanya ref, angka, dan nama paket publik yang dikirim; nama fungsi dan file tetap di komputer Anda. [Rustify](https://github.com/erkamyaman/rustify) melakukan keduanya dari halaman Assess-nya.
+
+## Coba
+
+### Bisakah sebuah port lolos dengan menghafal jawabannya?
+
+Dengan Node.js 22.6+, Rust, Cargo, rustfmt, dan Clippy, jalankan eksperimen bawaan ini. Ia membuat proyek sementara.
 
 ```sh
 rust-anything selftest --lang ts --only hard-coded-table --only good-port
 ```
 
+Pada run kami dengan v6.1.0, port pertama menyalin **35 nilai yang direkam** ke dalam source-nya. gate menangkapnya. Port yang benar lulus. [Periksa tesnya](../tests/selftest.rs).
+
+### Tangkap kesalahan di port Anda sendiri
+
+Sebuah fungsi TypeScript memeriksa apakah string berisi `@`. Port Rust pertama memakai `starts_with`. Ia berhasil dikompilasi dan dengan benar menolak `"plain"`, tetapi melewatkan `"a@b"`.
+
+```text
+comparison: exact
+1/2 cases match
+- hasAt("a@b"): expected {"ok":true}, got {"ok":false}
+  at return $ (value): expected true, got false
+  from inputs (inputs.jsonl:1)
+```
+
+Ubah satu baris dan putar ulang **rekaman yang sama**.
+
+```diff
+-    Ok(text.starts_with('@'))
++    Ok(text.contains('@'))
+```
+
+```text
+2/2 cases match
+pass  held-out    50 fresh and 50 perturbed inputs match the original
+Gate passed.
+```
+
+[Jalankan contohnya dari awal](examples/first-port.md) tanpa agent. Cuplikan di atas menunjukkan dua panggilan yang direkam dan 100 perbandingan tambahan dari satu run gate.
+
+**Arti lulus.** `diff` membandingkan port dengan rekaman menurut aturan yang dipilih. `gate` yang lulus berarti port memenuhi pemeriksaan yang dikonfigurasi untuk perilaku, kualitas build, dan tes. Jika didukung, `gate` juga mencoba input baru. Periksa laporan untuk [perbedaan yang diterima, kegagalan yang diketahui, dan input yang dilewati](how-it-works.md#what-loosens-a-verdict). Input yang belum diuji masih bisa berperilaku berbeda.
+
+[Periksa apa yang terlewat oleh rekaman](verification-confidence.md) dengan `rust-anything coverage rust/check-rs`. Jalankan `rust-anything confidence rust/check-rs` untuk meninjau buktinya.
+
+Untuk proyek Anda sendiri, `rust-anything setup` menghubungkan agent Anda. Jika Anda melakukan benchmark dengan `node bench.mjs`, misalnya, `rust-anything go -- node bench.mjs` memprofilkan workload itu dan menyiapkan tugas porting. Tambahkan `--agent codex` sebelum `--` untuk [menjalankan alur kerja lengkap](how-it-works.md#the-loop), yang bisa mengalihkan pemanggil ke Rust pada proyek yang didukung.
+
+## Dari mana saya mulai?
+
+| Pertanyaan Anda | Langkah pertama |
+| --- | --- |
+| Apakah Rust sepadan untuk proyek saya? | Jalankan `rust-anything worth-it . -- <your workload>`. Ia mengukur satu run nyata dan memberi tahu kapan sebaiknya mempertahankan versi asli. |
+| Modul mana yang sebaiknya dipindahkan lebih dulu? | [Baca rencana migrasi](how-it-works.md#reading-a-recommendation) dari `rust-anything analyze .`. |
+| Bisakah saya mulai sebelum menulis Rust? | [Tangkap traffic HTTP lokal](#aplikasi-utuh). Simpan request dan response lengkap hanya dengan data sintetis. |
+| Kedua server mengembalikan 200. Apakah response-nya berubah? | [Lihat judul yang diubah gagal saat replay](https://rustanything.ai/verify#replay), lalu [jalankan pemeriksaan yang sama](../demo/real-world/json-server-rs/README.md#check-the-verifier). |
+| Seberapa banyak yang masih berjalan di versi asli? | [Bandingkan kecocokan dengan fallback](#hasil) sebelum menghapusnya. |
+| Akankah Rust mempercepat loop yang ketat? | [Ukur biaya melintasi batas bahasa](examples/three-rs/README.md#at-what-size-did-batching-pay-off). |
+
+## Mengapa
+
+Dua panggilan di atas menjalankan setiap baris fungsi TypeScript. Ganti `"a@b"` dengan `"@ab"` dan port yang salah lulus di kedua kasus dengan cakupan baris yang sama. Bagian tersulit dari migrasi adalah memutuskan **perilaku mana yang harus tetap sama** dan memilih input yang akan menangkap perubahan.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/id-dark.svg">
+    <img src="assets/how-it-works/id-light.svg" width="880" alt="Analisis proyek, rekam versi asli, port satu unit, dan periksa hasilnya">
+  </picture>
+</p>
+
+## Hasil
+
+Front door Rust bisa mengirim request kembali ke program asli. Request itu tetap bisa cocok dengan rekaman. **Hanya Rust** menghitung run yang selesai tanpa fallback tersebut.
+
+| Proyek | Kecocokan yang direkam | Hanya Rust | Fallback ke versi asli |
+| --- | ---: | ---: | ---: |
+| [Prettier](real-world.md#prettier) | 17,224 / 17,224 | 15,861 (92.1%) | 1,363 (7.9%) |
+| [ESLint](real-world.md#eslint) | 10,585 / 10,585 | 10,204 (96.4%) | 381 (3.6%) |
+| [json-server](real-world.md#json-server) | 514 / 514 | 514 (100%) | 0 (0%) |
+
+Prettier menghasilkan output yang identik per byte. ESLint cocok pada stdout, stderr, dan exit code. Binary json-server akhir melayani semua 514 request HTTP yang direkam tanpa Node.
+
+Judul post yang diubah tetap mengembalikan 200, dan replay menandai body di baris 4, kolom 17. [Lihat replay yang gagal dan pemulihannya](https://rustanything.ai/verify#replay).
+
+**Kecepatan bergantung pada workload.** CLI Prettier butuh 0.20 s dibanding 3.63 s untuk 59 file repositori (**18×**). Sebagian besar keuntungan itu berasal dari tidak perlunya startup Node. Dalam benchmark terpisah yang sudah dipanaskan atas 2,360 file, median percepatan per file sekitar **7×**. Dengan 50 koneksi, json-server melayani 115,000 dibanding 19,700 request `GET /posts` per detik dalam satu run.
+
+| Library | Cocok / direkam | Apa yang ditunjukkan run |
+| --- | ---: | --- |
+| [ffmpeg libavutil](real-world.md#ffmpeg) | 225,980 / 226,447 | 467 panggilan sisanya memiliki perilaku C yang tidak terdefinisi. Driver melewatinya dan memasukkannya ke hitungan lulus. |
+| [Fuse.js](real-world.md#fusejs) | 3,414 / 3,414 | Pencarian fuzzy atas 50,000 string **32×** lebih cepat di semua core dan 5.3× di satu core. |
+| [vercel/ms](real-world.md#vercelms) | 975 / 975 | Parsing batch 100,000 string **18×** lebih cepat di semua core, 3.4× termasuk transfer awal. |
+| [Three-rs math](case-studies.md#three-rs) oleh [Thomas O’Neill](https://github.com/oneilltomhq) | 4,812 / 4,812 | Di satu Apple M4, binding Rust khusus mengalahkan JS di 0/15 pasangan pengukuran pada satu kurva per panggilan, 2/15 pada 20, dan 14/15 pada 50. [Semua 150 pasangan](../website/content/three-rs-sweeps.json) |
+| [Maskito](real-world.md#maskito) | 16,256 / 16,256 | 964 input held-out lainnya cocok. Mask angka **7.6×** lebih cepat per panggilan. Pola telepon (0.52×) dan `parseDate` (0.72×) lebih lambat daripada JavaScript. |
+
+Gunakan `bench` untuk mengukur biaya melintasi batas bahasa. Untuk fungsi kecil, mengelompokkan panggilan bisa lebih penting daripada kecepatan satu panggilan. [Run lengkap, perintah, dan keterbatasan](real-world.md)
+
+## Cara kerjanya
+
+Untuk satu unit, `bridge` membuat crate Rust beserta binding-nya. Jalankan `record` terhadap versi asli, implementasikan `src/port.rs`, lalu jalankan `build`, `diff`, dan `gate`. Gunakan `bench` untuk memeriksa apakah pemanggil benar-benar diuntungkan. [Lihat perintahnya secara berurutan](how-it-works.md#the-loop).
+
+<details>
+<summary>Checklist migrasi</summary>
+
+1. **Rekam versi asli lebih dulu.** Mulailah dengan tes integrasi, golden file, atau contoh request nyata yang sudah dibersihkan. Gunakan `record --from-tests` jika didukung. Sertakan kegagalan dan [efek samping yang dapat diamati](how-it-works.md#what-a-call-is-compared-on).
+2. **Pindahkan satu irisan setiap kali.** Pilih modul dan endpoint-nya yang bisa Anda rollback secara terpisah. Biarkan kedua versi tetap berjalan. Jika didukung, `shadow` membandingkan panggilan selagi versi asli masih menjawab.
+3. **Buat antarmukanya eksplisit.** Gunakan binding bahasa, C ABI, atau skema request dan response bersama. Gunakan [`contract`](how-it-works.md#check-one-boundary-in-two-jobs) untuk memverifikasi rekaman versi asli dan memutar ulang kasus yang sama melalui binding Rust yang sudah dibuild.
+4. **Otomatiskan edit yang berulang.** Untuk perubahan berulang seperti mengganti nama simbol, tinjau skrip deterministik sekali, uji pada fixture, dan putar ulang output-nya di CI. [Aturan proyek](how-it-works.md#port-rules) memandu agent. Tes menegakkan perilakunya.
+5. **Pilih kapan memakai AI.** Biarkan generator menangani binding. Minta agent menyusun draf kode yang belum Anda kenal atau menyarankan edge case jika itu membantu. Anda bisa menulis port dan menjalankan setiap pemeriksaan tanpa model.
+6. **Tinjau sebelum rollout.** Minta seseorang meninjau kode yang dihasilkan, perbedaan yang tidak dapat dijelaskan, dan pengecualian yang diusulkan. Untuk sebuah layanan, [uji rollback-nya](rollout.md#exercise-the-kill-switch-before-anything-moves), lalu gunakan proxy Anda untuk mengirim sebagian kecil traffic ke Rust dan membandingkan hasilnya.
+7. **Tetapkan tanggal pensiun.** Tentukan pemiliknya dan sepakati bukti yang dibutuhkan untuk menghapus jalur lama. Periksa traffic nyata, selesaikan fallback yang tersisa, dan pastikan rencana rollback sebelum cutover.
+
+**Meng-upgrade port yang sudah ada?** Jika gate terakhir hanya menyimpan jumlah entri `known-diffs.jsonl`, tinjau entri itu sekali. Jika Anda masih menerimanya, jalankan ulang `gate` dengan `--accept-known-diffs N` yang dicetaknya. Mengganti pengecualian yang sudah ditinjau kini memerlukan tinjauan baru meskipun jumlahnya tetap sama.
+
 </details>
 
+### Aplikasi utuh
 
-<p align="center">Memindahkan codebase ke Rust? Saya menawarkan konsultasi untuk migrasi ke Rust: <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-app-dark.svg">
+    <img src="assets/how-it-works-app-light.svg" width="880" alt="Rekam request nyata, pindahkan unit ke Rust, dan periksa fallback yang tersisa sebelum menghapus versi asli">
+  </picture>
+</p>
 
-<p align="center"><sub>Terjemahan ini dikelola oleh komunitas dan bisa tertinggal dari <a href="../README.md">README berbahasa Inggris</a>.</sub></p>
+**Hanya punya server asli?** [Tangkap traffic HTTP lokal](whole-apps.md#capture-http-traffic-from-one-server) sebelum menulis Rust. Ini merekam waktu, status code, dan ukuran body. Tambahkan `--save-cases` hanya untuk data uji sintetis agar request dan response tersimpan dalam plaintext untuk replay.
 
-> [!IMPORTANT]
-> **Tidak ada token kripto.** Proyek ini tidak punya koin atau token, dan tidak akan pernah punya. Token apa pun yang memakai nama proyek ini atau nama saya (misalnya di pump.fun) bukan milik saya: saya tidak membuatnya, tidak mendukungnya, dan tidak menerima uang darinya. Jangan membelinya.
+```sh
+rust-anything app capture --upstream 127.0.0.1:3000 --listen 8080 --out trace-01
+# After stopping capture, inspect the trace offline.
+rust-anything app inspect trace-01 --status 404
+```
+
+Untuk CLI atau server, `app record` menangkap interaksi nyata. Sertakan efek samping yang penting bagi Anda, seperti [webhook, email, atau perubahan database](whole-apps.md#side-effects-email-webhooks-and-databases). `app front-door` membiarkan Rust menangani sebagian request dan meneruskan sisanya. Gunakan `app replay` untuk melacak kecocokan dan fallback saat Anda memigrasikan setiap route.
+
+Jalankan `rust-anything obligations . --check` untuk menemukan celah dan meninjau waiver yang diusulkan. Setelah replay lulus tanpa fallback dan setiap unit lulus gate-nya, `app lift` dapat menghasilkan aplikasi Rust yang berdiri sendiri. [Panduan aplikasi utuh](whole-apps.md) · [Rollout dan rollback](rollout.md) · [Batas verifikasi](how-it-works.md#what-it-cant-catch)
+
+## Studi kasus
+
+- **[Three-rs](case-studies.md#three-rs)**: port Rust dari Three.js yang cahayanya bergerak dua kali lebih cepat. Empat workload CPU diputar ulang dan cocok; jalan pintas yang sengaja ditanam lulus 4,308 pemeriksaan sampai 504 input baru menangkapnya.
+- **[Bagaimana Anthropic melakukannya](case-studies.md#how-anthropic-did-it)**: jalankan model sekali, putar ulang output-nya ke kedua versi. Sekitar 70% lebih sedikit CPU per request setelah Messages API pindah ke Rust.
+- **[Bagaimana Shopify melakukannya](case-studies.md#how-shopify-did-it)**: Storefront Renderer, dari Ruby ke Rust dalam sekitar 90 hari dengan contoh tersimpan yang menilai setiap perubahan. Setengah CPU dan setengah median waktu respons.
+
+## Bahasa
+
+| Bahasa | Status | Diperiksa pada |
+| --- | --- | --- |
+| TypeScript/JavaScript | Terverifikasi | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
+| Python | Terverifikasi | `colorsys` milik CPython (2,400/2,400 kasus) |
+| Go | Terverifikasi | `path` milik Go (2,642/2,642) |
+| Ruby | Terverifikasi | `shellwords` dari Ruby 3.3 (1,617/1,617) |
+| Java | Terverifikasi | JDK 21 di balik facade (4,492/4,492) |
+| C | Terverifikasi | libavutil milik ffmpeg, glibc |
+| C# | Terverifikasi | Google.Protobuf (2,941/2,941) |
+| PHP | Terverifikasi | PEAR `XML_Util` (1,838/1,838) |
+| Kotlin | Teruji | fixture repositori ini; Android di satu TV, 279 dari 291 kasus cocok, 12 belum diselidiki |
+| PowerShell | Teruji | fixture repositori ini |
+| Swift | Teruji | fixture repositori ini |
+
+**Terverifikasi** berarti di-port dari ujung ke ujung pada kode nyata yang ditulis orang lain; **Teruji** berarti dicakup oleh tes repositori ini pada fixture. Setiap run, dengan tanggal dan cara pemeriksaannya: [STATUS.md](STATUS.md).
+
+## Perintah
+
+<details>
+<summary>Tampilkan referensi perintah</summary>
+
+| Perintah | Fungsinya |
+| --- | --- |
+| `rust-anything go -- <workload>` | Memprofilkan workload dan menyiapkan port. Tambahkan `--agent` agar agent menjalankannya sampai verifikasi dan benchmark. |
+| `rust-anything worth-it <repo> -- <workload>` | Apakah port sepadan? Batas atas yang diukur, fungsi terbaik untuk di-port, dan perkiraan biaya token (`--target 1.5`) |
+| `rust-anything analyze <repo>` | Rencana migrasi berperingkat: unit, kesiapan, risiko, dependensi |
+| `rust-anything profile <repo> -- <workload>` | Apa yang panas di bawah workload nyata, dan apa yang perlu di-port atau di-batch |
+| `rust-anything bridge <repo> <unit>` | Crate Rust dengan binding untuk satu unit, stub di `src/port.rs` |
+| `rust-anything record <crate>` | Merekam apa yang dikembalikan, dilempar, dan dicetak versi asli (`--inputs`, `--from-tests`, `--pin-clock`) |
+| `rust-anything explore <crate>` | Setiap state yang dicapai sebuah class, masing-masing lewat urutan panggilan terpendeknya (`--dot` menggambar grafnya) |
+| `rust-anything diff <crate>` | Membandingkan port dengan rekaman dan menampilkan perbedaannya |
+| `rust-anything bench <crate> --batch-sweep <function>` | Untuk batch N-API JS/TS yang dihasilkan, menemukan ukuran teruji terkecil yang konsisten mengungguli JS. [Metode dan batasannya](https://rustanything.ai/docs/concepts/bench#find-a-batch-size) |
+| `rust-anything bench <crate>` | Mengukur waktu versi asli dan Rust pada kasus yang direkam, termasuk bridge; menyebut load average dan versi Node, dan memperingatkan jika salah satunya tidak sesuai |
+| `rust-anything fuzz <crate>` | Input baru melalui kedua sisi: apa yang tidak tercakup oleh rekaman |
+| `rust-anything gate <crate>` | Memeriksa rekaman, perilaku, build, tes, dan keputusan review |
+| `rust-anything selftest` | Menanam port yang salah di folder sementara dan memeriksa bahwa `diff` dan `gate` menolak masing-masing |
+| `rust-anything enable` / `disable <crate>` | Mengalihkan pemanggil ke Rust, atau kembali |
+| `rust-anything report <crate>` | `REPORT.md` dan kartu untuk pull request |
+| `rust-anything contract` | Memeriksa [rekaman versi asli dan bridge yang sudah dibuild](how-it-works.md#check-one-boundary-in-two-jobs) secara terpisah |
+| `rust-anything app inspect` | Memfilter [trace HTTP offline](whole-apps.md#inspect-a-capture-offline) berdasarkan status, method, dan latensi |
+| `rust-anything app shadow-replay` | [Memutar ulang panggilan dependensi yang direkam](shadow-replay.md) secara berurutan dan menemukan ketidakcocokan pertama. Build dari source. |
+| `rust-anything app client-check` | [Memeriksa perilaku client](shadow-replay.md#check-a-client-port) terhadap tujuh rencana uji offline. Build dari source. |
+| `rust-anything app shadow` | Membandingkan [setiap request baca ke-N pada satu route](whole-apps.md#shadow-live-traffic) selagi versi asli menjawab |
+| `rust-anything app capture` | Men-trace satu server lokal dan secara opsional menyimpan kasus HTTP untuk replay |
+| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Mem-port seluruh CLI atau server |
+| `rust-anything obligations <repo>` | Apa yang ditawarkan versi asli, dan dengan `--check` apa yang masih memblokir `app lift` |
+| `rust-anything result <id>` | Membaca sebagian hasil yang terlalu besar untuk diberikan utuh (`--detail summary` atau `auto` menyimpannya), lewat JSON pointer, `--match`, dan halaman |
+| `rust-anything rules <repo> --add "<rule>"` | Perilaku yang Anda koreksi, dipertahankan oleh setiap port berikutnya |
+| `rust-anything map <repo>` | Setiap unit, crate-nya, kasusnya, dan diff terakhir |
+| `rust-anything cases <crate>` | Per fungsi: kasus, porsi yang melempar error, error teratas; `--stats` menambahkan jenis nilai per argumen dan hasil; `--minimize` mencantumkan kasus yang tidak menambahkan hal baru |
+| `rust-anything log <repo>` | Setiap pengaktifan atau penonaktifan, hasil wire, lift, dan gate, dari `rust/audit.jsonl` |
+| `rust-anything setup` / `doctor` / `mcp` | Instal untuk agent, periksa runtime, server MCP |
+
+</details>
+
+## Keamanan dan privasi
+
+Merekam menjalankan kode asli dari versi aslinya. Bekerjalah pada salinan, dan arahkan server ke database uji.
+`record --sandbox` dan `app record --sandbox` menjalankannya tanpa jaringan, dengan repositori read-only
+dan batas CPU (sandbox-exec di macOS, bubblewrap di Linux; `doctor` memeriksa ketersediaannya). Tidak ada
+batas memori di macOS, dan jalur Linux belum pernah dijalankan (lihat [STATUS](STATUS.md)).
+
+rust-anything berjalan di mesin Anda. CLI, server MCP lokalnya, dan skill bawaannya tidak mengirim kode, rekaman, atau hasil Anda ke mana pun, tidak mengumpulkan telemetri, dan tidak memerlukan akun. Yang menjangkau jaringan adalah apa yang Anda atau agent Anda jalankan: Cargo, package manager yang dibutuhkan versi asli Anda, dan database RustSec saat `gate` menjalankan `cargo deny` atau `cargo audit`. Detail: [Privasi](privacy.md).
+
+## Konsultasi
+
+Memindahkan codebase ke Rust? Saya menawarkan konsultasi untuk migrasi ke Rust: [hello@rustanything.ai](mailto:hello@rustanything.ai)
 
 ## Sponsor
 
-<p align="center">Dibuat di Türkiye 🇹🇷 oleh <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Rust Anything gratis dan open source. Jika membantu pekerjaan Anda, sponsor Anda membuatnya terus berjalan.</p>
+<p align="center">
+  Dibuat di Türkiye 🇹🇷 oleh <a href="https://github.com/erkamyaman">erKam Yaman</a><br>
+  X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+  Rust Anything gratis dan open source. Jika membantu pekerjaan Anda, sponsor Anda membuatnya terus berjalan.
+</p>
 
 <p align="center"><sub>Keamanan Anda yang utama: sponsor mendapat logo dan tautan di sini, serta shout-out di media sosial. Tidak ada rekomendasi berbayar dan tidak ada panduan setup untuk reseller API AI pihak ketiga, jadi tidak ada apa pun di sini yang mengarahkan kode, key, atau data Anda ke tempat yang tidak Anda pilih.</sub></p>
 
-<p align="center"><sub><b>Tidak ada koin atau token Rust Anything.</b> Siapa pun yang menawarkan atau menjualnya tidak berafiliasi dengan proyek ini, jadi jangan percaya apa pun yang mencurigakan yang memakai namanya.</sub></p>
+<p align="center"><sub><b>Tidak ada koin atau token Rust Anything.</b> Siapa pun yang menawarkan atau menjualnya tidak berafiliasi dengan proyek ini atau dengan saya, jadi jangan percaya apa pun yang mencurigakan yang memakai nama-nama ini.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -119,138 +353,31 @@ Rust Anything gratis dan open source. Jika membantu pekerjaan Anda, sponsor Anda
 
 <p align="center">Sponsor sebagai perusahaan, atau hal lain? <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
 
-<p align="center">Memindahkan codebase ke Rust? Saya menawarkan konsultasi untuk migrasi ke Rust: <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
-
-## Mulai cepat
-
-Tempel ini ke agen coding Anda:
-
-```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
-```
-
-Atau pasang sendiri:
-
-```sh
-cargo install rust-anything   # atau: npm install -g rust-anything
-rust-anything setup           # menambahkannya ke Claude Code, Codex, Cursor, Gemini CLI, dan OpenCode
-rust-anything doctor          # memeriksa runtime yang dibutuhkan versi asli Anda, beserta perbaikan untuk masing-masing
-```
-
-Atau dengan manajer paket (`.deb` tersedia di setiap [rilis](https://github.com/erkamyaman/rust-anything/releases/latest); selengkapnya di [instalasi](install.md#package-managers)):
-
-```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
-scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
-scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
-nix run github:erkamyaman/rust-anything                                # Nix
-```
-
-> [!WARNING]
-> Perekaman menjalankan kode sungguhan dari versi asli. Bekerjalah pada salinan, dan arahkan server ke basis data uji.
-> `record --sandbox` dan `app record --sandbox` menjalankannya tanpa jaringan, dengan repositori hanya-baca dan batas CPU (sandbox-exec di macOS, bubblewrap di Linux; `doctor` memeriksa keberadaannya). Tidak ada batas memori di macOS, dan jalur Linux belum pernah dijalankan (lihat [STATUS.md](STATUS.md)).
-
-> [!TIP]
-> **Agen:** baca [rustanything.ai/llms.txt](https://rustanything.ai/llms.txt) untuk langkah instalasi, semua perintah, dan alur porting.
-
-## Cara kerjanya
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/id-dark.svg">
-    <img src="assets/how-it-works/id-light.svg" width="880" alt="analyze merencanakan apa yang di-port; rust-anything go membuat jembatan, merekam, membiarkan agen Anda mem-port dan menjalankan gate, berulang sampai setiap kasus yang direkam cocok; lalu enable mengalihkan pemanggil ke Rust">
-  </picture>
-</p>
-
-**Apa yang dianggap selesai.** Perilaku, bukan tes Anda. `record` menjalankan versi asli dengan input yang dihasilkan dan yang diberikan, lalu menyimpan apa yang dikembalikan, dilempar, dan dicetak setiap panggilan. Port selesai saat `gate` lolos: setiap kasus yang direkam cocok (termasuk tipe error), dan fmt, clippy, `cargo test`, pemeriksaan `unsafe`, pemeriksaan stub, serta pemeriksaan jawaban rekaman yang ditempel ke port semuanya lolos. Pesan error diabaikan secara default. `record --messages` membandingkannya di setiap `diff` dan `gate` berikutnya. Go dan Swift membandingkan pesan dengan atau tanpa `--messages`, kecuali untuk trap Swift. Tes Anda sendiri juga dijalankan.
-
-**Bukan bukti formal.** Rust Anything memeriksa bahwa port sama dengan program asli pada kasus yang dijalankannya. [Anneal](https://github.com/google/anneal) membuktikan kode Rust terhadap sebuah spesifikasi, misalnya bahwa kode `unsafe` bebas dari undefined behavior. Port yang mempertahankan `unsafe` bisa memakai keduanya: saat Anneal terpasang, `gate` menjalankannya dan mencetak baris `anneal`.
-
-**Pilih interpreter Python.** Setel `RUST_ANYTHING_PYTHON` ke executable Python dari virtual environment Anda. Perekaman, diff, `gate`, build, dan pengaktifan Python memakai interpreter itu. `doctor` menampilkan executable yang dipilih. Untuk `record --from-tests`, perintah tes yang Anda berikan setelah `--` tetap dijalankan apa adanya.
-
-**Tes Anda menjadi kasus.** `record --from-tests -- npx jest` (atau `pytest`) menjalankan suite tes milik versi asli dan merekam setiap panggilan yang dibuatnya ke unit. `--pin-clock` mengunci jam dan angka acak di kedua sisi, sehingga kode yang bergantung pada tanggal bisa cocok.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-app-dark.svg">
-    <img src="assets/how-it-works-app-light.svg" width="880" alt="Mem-port seluruh aplikasi: analyze merencanakannya, Anda yang memutuskan, app record merekam perilaku nyatanya, front door menjalankan Rust di depan versi asli, unit dipindahkan satu per satu sampai tidak ada lagi yang kembali ke versi asli, lalu lift menyisakan aplikasi Rust murni">
-  </picture>
-</p>
-
-**Aplikasi utuh: CLI dan server.** `app record` merekam CLI (kode keluar, stdout, stderr, file yang ditulis) atau, dengan `--http`, jawaban server untuk setiap permintaan. `app front-door` membuat kerangka `rust/app`, binary Rust yang memegang titik masuk dan menyerahkan semua yang belum di-port ke versi asli. `app wire` memindahkan unit satu per satu, `app replay` harus tetap 100% sementara tingkat fallback turun ke nol, dan `app lift` menyisakan aplikasi Rust murni.
-
-**Efek samping ikut dihitung.** Port yang lupa mengirim webhook atau email harus gagal. `app record --effects http,smtp` (atau `--effect-env WEBHOOK_URL=http-url`) mengarahkan aplikasi ke pengganti lokal yang merekam setiap panggilan dan email keluar, dan `--db-dump "sqlite3 app.db .dump"` merekam basis data setelah setiap permintaan; replay memeriksa bahwa port melakukan hal yang sama.
-
-**Apa yang ditunggu `app lift`.** `rust-anything obligations <repo>` mendaftar apa yang ditawarkan versi asli (export, perintah, flag, route, variabel lingkungan, tempat-tempat ia sengaja gagal), dan `--evidence` menautkan setiap item ke kasus rekaman yang menjalankannya. `obligations --check` menyebutkan apa yang masih memblokir `app lift`: item yang tidak dijalankan kasus mana pun, kelompok yang belum disahkan siapa pun, file yang diharapkan dengan baris `...`, fallback yang diambil front door yang tidak dijelaskan kasus mana pun. Hanya export yang bisa didaftar lengkap; sisanya adalah apa yang dikenali detektor, dan seseorang mengesahkannya (`obligations attest`) atau mengecualikan sebuah item dengan alasan (`obligations waive`); setiap keputusan menulis sebuah ADR. Server MCP menyediakan `obligations`, `obligations_check`, dan `obligations_fallbacks`; dua yang pertama hanya membaca, yang ketiga hanya menulis bila diberi `write` atau `inputs`, dan tidak satu pun yang mengecualikan, mengesahkan, atau mengikat kasus ke sebuah kewajiban: keputusan ada di tangan Anda. Port yang dibuat dengan rilis sebelumnya berhenti di `app lift` berikutnya sampai `obligations <repo> --check` tidak mendaftar apa pun.
-
-**Versi asli terus berubah?** `app drift` memutar ulang versi asli terhadap rekamannya dan mendaftar apa yang kini menjawab berbeda, dan [GitHub Action](install.md#in-ci) menjalankan `gate` di setiap push.
-
-**Anda yang memutuskan.** Saat Anda mengoreksi perilaku port, `rules --add "<rule>"` menyimpannya, dan setiap prompt agen berikutnya menyertakannya. Semua yang ditulis rust-anything ada di `<repo>/rust/`.
-
-**Laporan atau migrasi, Anda yang pilih.** `analyze` dan `profile` hanya melapor: rencana berperingkat tentang apa yang perlu di-port, dan bagian mana yang panas di bawah beban kerja nyata. Keduanya perintah biasa, jadi laporannya tidak memakan token. `go` memigrasikan satu unit: membuat jembatan untuk fungsi terpanas, merekamnya, menyerahkan port ke agen Anda, lalu mem-build, membandingkan, dan menjalankan `gate` padanya, dan baru mengaktifkannya saat semuanya cocok. `go` membutuhkan `profile`, jadi ia berjalan untuk TS/JS, Python, Go, Ruby, dan Java; untuk TS/JS dan Python ia mengaktifkan unit di tempat (`disable` mematikannya kembali), dan untuk yang lain ia berhenti setelah `gate` dan `bench`. Unit PowerShell melewati `bridge`, `record`, `diff`, `gate`, dan `enable` secara manual: `profile` tidak menjalankan PowerShell.
-
-**Berapa lama satu run.** Satu run `go` mem-port satu unit, dengan paling banyak `--rounds` giliran agen (default 3): satu untuk port, lalu satu per diff atau gate yang gagal. Seluruh aplikasi berarti satu run per unit, jadi Anda bisa berhenti setelah yang mana pun.
-
-**Model murah untuk rencana, model kuat untuk port.** Rencana tidak butuh model. Untuk port, berikan perintah agen apa pun: `rust-anything go --agent "claude --model <model>" -- <workload>`.
-
-**Agen.** `rust-anything setup` menambahkannya ke Claude Code, Codex, Cursor, Gemini CLI, dan OpenCode. Klien MCP lain bisa menjalankan `rust-anything mcp`, dan skill-nya juga bisa dipasang sendiri dengan `npx skills add erkamyaman/rust-anything` (lihat [instalasi](install.md)).
-
-## Bagaimana Shopify melakukannya
-
-Shopify menulis ulang Storefront Renderer-nya dari Ruby ke Rust dalam sekitar 90 hari, tepat waktu untuk Black Friday. Agen menulis Rust-nya, dan contoh tersimpan dari perilaku Ruby (mereka menyebutnya spec) menilai setiap perubahan: [90 days to Black Friday](https://shopify.engineering/rust) (Logan Martel, Desember 2026). Angka dari artikelnya:
-
-- 20 spec lolos di hari pertama, lebih dari 34,000 di akhir;
-- hampir 20,000 PR di-merge sebelum Black Friday;
-- separuh CPU dan separuh waktu respons median dibanding Ruby, dengan waktu respons median server turun 48%;
-- sekitar 350 miliar request selama lima hari Black Friday dan Cyber Monday, tanpa satu incident pun.
-
-Shopify tidak memakai Rust Anything. Ini pendekatan yang sama, dikemas untuk aplikasi Anda: case yang direkam adalah spec-nya, `diff`, `gate` dan `app replay` menilai setiap perubahan secara lokal, `fuzz --keep`, `shadow` dan `app shadow --keep` menemukan case yang tidak ditulis siapa pun, dan front door memindahkan satu unit setiap kali, dengan kill switch. Apa yang diajarkan tulisan mereka, dan perintah mana yang mengerjakan tiap bagian: [panduan porting](porting-guide.md) dan [rollout](rollout.md).
-
-## Bahasa
-
-| Bahasa | Status | Diperiksa pada |
-| --- | --- | --- |
-| TypeScript/JavaScript | Terverifikasi | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
-| Python | Terverifikasi | `colorsys` milik CPython (2,400/2,400 kasus) |
-| Go | Terverifikasi | `path` milik Go (2,642/2,642) |
-| Ruby | Terverifikasi | `shellwords` dari Ruby 3.3 (1,617/1,617) |
-| Java | Terverifikasi | JDK 21 di balik facade (4,492/4,492) |
-| C | Terverifikasi | libavutil milik ffmpeg, glibc |
-| C# | Terverifikasi | Google.Protobuf (2,941/2,941) |
-| PHP | Terverifikasi | PEAR `XML_Util` (1,838/1,838) |
-| Kotlin | Teruji | fixture repositori ini; Android di satu TV, 279 dari 291 kasus cocok, 12 belum diselidiki |
-| PowerShell | Teruji | fixture repositori ini |
-| Swift | Teruji | fixture repositori ini |
-
-**Terverifikasi** berarti di-port dari ujung ke ujung pada kode nyata yang ditulis orang lain; **Teruji** berarti dicakup oleh tes repositori ini pada fixture. Setiap run, dengan tanggal dan cara pemeriksaannya: [STATUS.md](STATUS.md).
-
-## Perintah
-
-| Perintah | Fungsinya |
-| --- | --- |
-| `rust-anything go -- <workload>` | Mem-profile, membuat jembatan untuk fungsi terpanas, merekamnya, menyerahkan port ke agen Anda, menjalankan gate, mengaktifkannya |
-| `rust-anything analyze <repo>` | Rencana migrasi berperingkat: unit, kesiapan, risiko, dependensi |
-| `rust-anything profile <repo> -- <workload>` | Bagian mana yang panas di bawah beban kerja nyata, dan apa yang perlu di-port atau digabung |
-| `rust-anything bridge <repo> <unit>` | Crate Rust dengan binding untuk satu unit, stub di `src/port.rs` |
-| `rust-anything record <crate>` | Merekam apa yang dikembalikan, dilempar, dan dicetak versi asli (`--inputs`, `--from-tests`, `--pin-clock`) |
-| `rust-anything explore <crate>` | Setiap state yang dicapai sebuah class, masing-masing lewat urutan panggilan terpendeknya (`--dot` menggambar grafnya) |
-| `rust-anything diff <crate>` | Memutar ulang setiap kasus rekaman terhadap modul Rust |
-| `rust-anything bench <crate>` | Mengukur waktu versi asli dan Rust pada kasus rekaman, termasuk jembatannya |
-| `rust-anything fuzz <crate>` | Input baru melalui kedua sisi: apa yang tidak tercakup rekaman |
-| `rust-anything gate <crate>` | Definisi selesai |
-| `rust-anything selftest` | Menanam port yang salah di folder sementara dan memeriksa bahwa `diff` dan `gate` menolak masing-masing |
-| `rust-anything enable` / `disable <crate>` | Mengalihkan pemanggil ke Rust, atau kembali |
-| `rust-anything report <crate>` | `REPORT.md` dan kartu untuk pull request |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Mem-port seluruh CLI atau server |
-| `rust-anything obligations <repo>` | Apa yang ditawarkan versi asli, dan dengan `--check` apa yang masih memblokir `app lift` |
-| `rust-anything result <id>` | Membaca sebagian hasil yang terlalu besar untuk diberikan utuh (`--detail summary` atau `auto` menyimpannya), lewat JSON pointer, `--match` dan halaman |
-| `rust-anything rules <repo> --add "<rule>"` | Perilaku yang Anda koreksi, dipertahankan oleh setiap port berikutnya |
-| `rust-anything map <repo>` | Setiap unit, crate-nya, kasusnya, dan diff terakhirnya |
-| `rust-anything cases <crate>` | Per fungsi: kasus, porsi yang melempar error, error yang paling sering; `--stats` menambahkan jenis nilai per argumen dan hasil; `--minimize` mendaftar kasus yang tidak menambah hal baru |
-| `rust-anything log <repo>` | Setiap pengaktifan atau penonaktifan, serta setiap hasil wire, lift, dan gate, dari `rust/audit.jsonl` |
-| `rust-anything setup` / `doctor` / `mcp` | Instalasi untuk agen, pemeriksaan runtime, server MCP |
-
 ## Lisensi
 
-[MIT](../LICENSE-MIT) © [Erkam Yaman](https://github.com/erkamyaman). Port dan kode yang dihasilkan di repositori Anda adalah milik Anda.
+Dilisensikan di bawah [MIT](../LICENSE-MIT). © [Erkam Yaman](https://github.com/erkamyaman). Port dan kode yang dihasilkan di repositori Anda adalah milik Anda.
+
+Kecuali Anda menyatakan sebaliknya secara eksplisit, setiap kontribusi yang Anda kirimkan dengan sengaja untuk dimasukkan ke rust-anything dilisensikan di bawah MIT, tanpa syarat atau ketentuan tambahan.
+
+## Komunitas
+
+### Aktivitas proyek
+
+![Sampel bintang GitHub dan unduhan harian paket npm](assets/activity.svg)
+
+Setiap titik menandai tanggal setiap bintang GitHub keseribu yang masih ada saat sampel diambil. Label grafik menunjukkan nilai tertinggi yang diplot. Batang menghitung unduhan harian paket npm utama. CI dan instalasi berulang juga ikut terhitung. [Data bertanggal](assets/activity.csv) · [Perbarui dengan Python dan GitHub CLI](../scripts/readme-activity.py) menggunakan `python3 scripts/readme-activity.py --refresh`.
+
+### Ikut terlibat
+
+<p>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="Peringkat Rust harian di Trendshift" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="Peringkat Rust mingguan di Trendshift" width="250" height="55"/></a>
+</p>
+
+Pertanyaan dan ide di [Discord](https://discord.gg/FXhUEA8eBR). Bug dan permintaan di [issues](https://github.com/erkamyaman/rust-anything/issues).
+
+Setiap kontributor mendapat badge dan kartu untuk dibagikan dalam bahasanya sendiri: [temukan milik Anda](https://github.com/erkamyaman/rust-anything/discussions/1508).
+
+### Tidak ada token kripto
+
+Rust Anything tidak punya koin atau token dan tidak akan pernah punya. Token yang memakai nama proyek ini atau nama saya bukan milik kami, tidak mengumpulkan uang untuk proyek ini, dan tidak didukung. Mohon jangan membelinya.

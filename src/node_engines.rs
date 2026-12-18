@@ -53,7 +53,7 @@ fn version_file(text: &str) -> Option<String> {
 }
 
 fn mise_node(text: &str) -> Option<String> {
-    let doc: toml_edit::DocumentMut = text.parse().ok()?;
+    let doc: toml_edit::DocumentMut = crate::lang::without_bom(text).parse().ok()?;
     let node = doc.get("tools")?.get("node")?;
     let first = match node.as_array() {
         Some(versions) => versions.get(0).and_then(|v| {
@@ -338,6 +338,10 @@ mod tests {
             Some("23")
         );
         assert_eq!(mise_node("[tools]\npython = \"3\"\n"), None);
+        assert_eq!(
+            mise_node("\u{feff}[tools]\nnode = \"24\"\n").as_deref(),
+            Some("24")
+        );
     }
 
     #[test]

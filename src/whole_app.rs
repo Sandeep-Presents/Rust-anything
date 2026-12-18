@@ -14,6 +14,7 @@ use toml_edit::DocumentMut;
 use crate::analyze::{Report, Status, crate_for};
 use crate::lang::Lang;
 use crate::ts::deps::Fit;
+use crate::ts::discover::Workspace;
 
 #[derive(Debug, Serialize)]
 pub struct WholeApp {
@@ -162,19 +163,26 @@ fn manifest_entries(root: &Path, lang: Lang) -> Vec<EntryPoint> {
     }
     if let Ok(doc) = read(root, "pyproject.toml").parse::<DocumentMut>() {
         let tables = [
-            doc.get("project").and_then(|p| p.get("scripts")),
+            doc.get("project")
+                .and_then(|p| p.get("scripts"))
+                .map(|table| (table, "pyproject.toml scripts")),
             doc.get("tool")
                 .and_then(|t| t.get("poetry"))
-                .and_then(|p| p.get("scripts")),
+                .and_then(|p| p.get("scripts"))
+                .map(|table| (table, "pyproject.toml scripts")),
+            (lang == Lang::Python)
+                .then(|| doc.get("project").and_then(|p| p.get("gui-scripts")))
+                .flatten()
+                .map(|table| (table, "pyproject.toml gui-scripts")),
         ];
-        for table in tables.into_iter().flatten() {
+        for (table, evidence) in tables.into_iter().flatten() {
             if let Some(t) = table.as_table_like() {
                 for (name, target) in t.iter() {
                     out.push(EntryPoint {
                         kind: "cli",
                         path: target.as_str().unwrap_or_default().to_string(),
                         name: Some(name.to_string()),
-                        evidence: "pyproject.toml scripts".into(),
+                        evidence: evidence.into(),
                     });
                 }
             }
@@ -449,6 +457,10 @@ pub fn declared(root: &Path, lang: Lang) -> BTreeSet<String> {
     let Ok(ws) = ws else {
         return BTreeSet::new();
     };
+    declared_in(&ws)
+}
+
+fn declared_in(ws: &Workspace) -> BTreeSet<String> {
     let packages = &ws.packages;
     packages
         .iter()
@@ -462,6 +474,14 @@ pub fn declared(root: &Path, lang: Lang) -> BTreeSet<String> {
 }
 
 pub fn whole_app(root: &Path, report: &Report) -> WholeApp {
+    plan(root, report, declared(root, report.language))
+}
+
+pub fn whole_app_in(root: &Path, report: &Report, workspace: &Workspace) -> WholeApp {
+    plan(root, report, declared_in(workspace))
+}
+
+fn plan(root: &Path, report: &Report, declared: BTreeSet<String>) -> WholeApp {
     let lang = report.language;
     let mut entry_points = manifest_entries(root, lang);
     for found in code_entries(root, report) {
@@ -497,7 +517,6 @@ pub fn whole_app(root: &Path, report: &Report) -> WholeApp {
         }
     }
 
-    let declared = declared(root, lang);
     let imported: BTreeSet<&String> = report.units.iter().flat_map(|u| &u.external_deps).collect();
     let key = |name: &str| match crate_for(lang, name) {
         Some(m) if !m.tooling => (Some(m.row), String::new()),
@@ -1018,6 +1037,42 @@ mod tests {
         assert_eq!(entries(r#"["bin/demo"]"#), one);
         assert_eq!(entries(r#"["./bin/a","bin/b"]"#).len(), 2);
         assert!(entries("null").is_empty());
+    }
+
+    #[test]
+    fn python_gui_scripts_are_included_in_whole_app_analysis() {
+        let dir = repo(&[
+            (
+                "pyproject.toml",
+                "[project]\nname = \"demo\"\nversion = \"0.1.0\"\n\
+                 [project.scripts]\ndemo-cli = \"demo.cli:main\"\n\
+                 [project.gui-scripts]\ndemo-gui = \"demo.gui:main\"\n",
+            ),
+            ("demo/__init__.py", ""),
+            ("demo/cli.py", "def main():\n    return 0\n"),
+            ("demo/gui.py", "def main():\n    return 0\n"),
+        ]);
+        let report = crate::analyze::analyze(&dir).unwrap();
+        let plan = whole_app(&dir, &report);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(plan.shape, "cli");
+        assert!(
+            plan.entry_points.iter().any(|entry| {
+                entry.kind == "cli"
+                    && entry.path == "demo.gui:main"
+                    && entry.name.as_deref() == Some("demo-gui")
+                    && entry.evidence == "pyproject.toml gui-scripts"
+            }),
+            "{:?}",
+            plan.entry_points
+        );
+        assert!(
+            plan.entry_points.iter().any(|entry| {
+                entry.path == "demo.cli:main" && entry.name.as_deref() == Some("demo-cli")
+            }),
+            "{:?}",
+            plan.entry_points
+        );
     }
 
     #[test]

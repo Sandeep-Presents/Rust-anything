@@ -4,39 +4,43 @@
   </a>
 </p>
 
-<p align="center">
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="Daily Rust ranking on Trendshift" width="250" height="55"/></a>
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="Weekly Rust ranking on Trendshift" width="250" height="55"/></a>
-</p>
-
 <h1 align="center">Rust Anything</h1>
 
 <p align="center"><b>Check a Rust port against the program it replaces.</b></p>
 
 <p align="center">
-<a href="https://rustanything.ai/docs/guides/rustify"><img src="https://img.shields.io/badge/Rustify-Mac_app-b34a1a?labelColor=111111" alt="Rustify desktop app for Mac"></a>
 <a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
 <a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
 <a href="#project-activity"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
-<a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a>
-<a href="https://rustanything.ai/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Frustanything.ai%2Fbadge-downloads.json&style=flat" alt="Total downloads, crates.io and npm"></a>
 </p>
 
 Rust Anything records what a program does, replays the same inputs against Rust and shows you where the two differ. Run it locally with or without a coding agent. No account or telemetry.
 
-<h3 align="center">
-  <sup><a href="https://github.com/erkamyaman/rustify"><img src="https://raw.githubusercontent.com/erkamyaman/rustify/main/assets/rustify.png" alt="Rustify logo" width="48" height="48" align="middle"></a></sup>
-  <a href="https://github.com/erkamyaman/rustify">Rustify</a> · The Rust Anything desktop app
-  <sup><img src="https://img.shields.io/badge/NEW-b34a1a?style=flat-square" alt="New" align="middle"></sup>
-</h3>
+<table>
+<tr>
+<td width="33%" valign="top">
+<img src="docs/assets/mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything</b><br>
+The free, open source CLI. Record the original, replay it against Rust, gate the result.<br>
+<a href="#install">Install</a>
+</td>
+<td width="33%" valign="top">
+<img src="docs/assets/pro-mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything Pro</b><br>
+Is Rust worth it? A realistic speedup range and the token cost of each plan, plus 52 migration skills.<br>
+<a href="https://rustanything.ai/pro">See Pro</a>
+</td>
+<td width="33%" valign="top">
+<a href="https://github.com/erkamyaman/rustify"><img src="https://raw.githubusercontent.com/erkamyaman/rustify/main/assets/rustify.png" width="44" height="44" alt=""></a><br>
+<b>Rustify</b><br>
+The Mac app. Assess a project, then port a function, CLI or HTTP server.<br>
+<a href="https://github.com/erkamyaman/rustify/releases/latest">Download for Mac</a>
+</td>
+</tr>
+</table>
 
-<p align="center">
-  Port a function, a whole CLI app or an HTTP server to Rust. Compare its output with the original.<br>
-  <strong><a href="https://github.com/erkamyaman/rustify/releases/latest">Download for Mac (Apple Silicon)</a></strong> · <a href="https://rustanything.ai/docs/guides/rustify">Desktop guide</a>
-</p>
-
-[Install](#install) · [Try it](#try-it) · [Results](#results) · [Three-rs](#three-rs) · [Languages](#languages) · [Commands](#commands) · [Privacy](#security-and-privacy) · [Activity](#project-activity) · [Translations](docs/translations.md)
+[Install](#install) · [Is Rust worth it?](#is-rust-worth-it) · [Try it](#try-it) · [Results](#results) · [Languages](#languages) · [Commands](#commands) · [Privacy](#security-and-privacy) · [Docs](https://rustanything.ai/) · [Translations](docs/translations.md)
 
 ## Install
 
@@ -51,6 +55,30 @@ rust-anything analyze .
 `doctor` checks your tools. If it reports only missing agent setup, you can still run `analyze` and try the example below. `analyze` [orders candidates by runtime dependency](docs/how-it-works.md#reading-a-recommendation) and flags risks without using a model or changing your code.
 
 [npm, Homebrew, Scoop, Debian and Nix](docs/install.md) · [Connect your coding agent](docs/install.md#agents) · [Documentation](https://rustanything.ai/) · [Agent reference](https://rustanything.ai/llms.txt)
+
+## Is Rust worth it?
+
+Before porting anything, measure one real run. `worth-it` profiles it and answers from the ceiling: the most the whole run could speed up if a function took no time at all.
+
+```sh
+rust-anything worth-it . -- python3 bench.py
+```
+
+```text
+# Is Rust worth it? Worth a closer look
+
+Porting levenshtein (text.py:1) alone could make the whole run up to 9.34x faster,
+at or above the 1.30x target. That is a ceiling: a real port lands below it.
+
+- Best single function: levenshtein (text.py:1), 89% of the run including the calls
+  it makes, ceiling 9.34x
+- Rough agent cost per function: 0.3M to 3.9M tokens (middle 1.1M); 21 of 32
+  recorded ports passed
+```
+
+When even porting all of the project's own code could not reach the target, it says **keep the original** instead. The token cost is pooled from 32 agent ports we recorded. [How the answer is worked out](https://rustanything.ai/docs/concepts/worth-it)
+
+[Pro](https://rustanything.ai/pro#worth-it) turns the same measurement into a realistic speedup range and the token cost and pass rate of each plan, from recorded ports. Only refs, numbers and public package names are sent; function and file names stay on your computer. [Rustify](https://github.com/erkamyaman/rustify) does both from its Assess page.
 
 ## Try it
 
@@ -101,14 +129,12 @@ For your own project, `rust-anything setup` connects your agent. If you benchmar
 
 | Your question | First step |
 | --- | --- |
+| Is Rust worth it for my project? | Run `rust-anything worth-it . -- <your workload>`. It measures one real run and says when to keep the original. |
 | Which module should I move first? | [Read the migration plan](docs/how-it-works.md#reading-a-recommendation) from `rust-anything analyze .`. |
 | Can I start before writing Rust? | [Capture local HTTP traffic](#whole-apps). Save full requests and responses only with synthetic data. |
 | Both servers returned 200. Did the response change? | [See a changed title fail replay](https://rustanything.ai/verify#replay), then [run the same check](demo/real-world/json-server-rs/README.md#check-the-verifier). |
 | How much still runs on the original? | [Compare matches with fallbacks](#results) before removing it. |
 | Will Rust speed up a tight loop? | [Measure the cost of crossing the language boundary](docs/examples/three-rs/README.md#at-what-size-did-batching-pay-off). |
-
-> [!IMPORTANT]
-> **No crypto token.** This project has no coin or token, and never will. Any token using its name or mine (for example on pump.fun) is not mine: I did not create it, I don't endorse it, and I take no money from it. Don't buy it.
 
 ## Why
 
@@ -133,14 +159,7 @@ A Rust front door can send a request back to the original program. That request 
 
 Prettier produced byte-identical output. ESLint matched stdout, stderr and exit codes. The final json-server binary served all 514 recorded HTTP requests without Node.
 
-[See a failed HTTP replay and the recovery](https://rustanything.ai/verify#replay).
-First we replay **1 of 514** HTTP cases after changing a post title. The server still
-returns 200, but the verifier flags the body at line 4, column 17. After we restore the
-title, **514/514** cases match with zero skips. That includes 145 recorded errors, 35 of
-them HTTP 500. A match means the port preserved that behavior.
-[Run the check locally](demo/real-world/json-server-rs/README.md#check-the-verifier) or
-[inspect both JSON reports](website/content/replay-proof.json). This replay checks the
-recorded responses. The standalone build was verified separately.
+A changed post title still returned 200, and replay flagged the body at line 4, column 17. [See the failed replay and the recovery](https://rustanything.ai/verify#replay).
 
 **Speed depends on the workload.** The Prettier CLI took 0.20 s versus 3.63 s on 59 repository files (**18×**). Most of that gain came from avoiding Node startup. In a separate warmed-up benchmark over 2,360 files, the median speedup per file was about **7×**. With 50 connections, json-server served 115,000 versus 19,700 `GET /posts` requests per second in one run.
 
@@ -149,42 +168,17 @@ recorded responses. The standalone build was verified separately.
 | [ffmpeg libavutil](docs/real-world.md#ffmpeg) | 225,980 / 226,447 | The remaining 467 calls had undefined C behavior. The driver skipped them and included them in its pass count. |
 | [Fuse.js](docs/real-world.md#fusejs) | 3,414 / 3,414 | Fuzzy search over 50,000 strings was **32×** faster on all cores and 5.3× on one. |
 | [vercel/ms](docs/real-world.md#vercelms) | 975 / 975 | Parsing a batch of 100,000 strings was **18×** faster on all cores, 3.4× including the initial transfer. |
-| [Three-rs math](#three-rs) by [Thomas O’Neill](https://github.com/oneilltomhq) | 4,812 / 4,812 | On one Apple M4, the custom Rust binding beat JS in 0/15 timing pairs at one curve per call, 2/15 at 20 and 14/15 at 50. [All 150 pairs](website/content/three-rs-sweeps.json) |
+| [Three-rs math](docs/case-studies.md#three-rs) by [Thomas O’Neill](https://github.com/oneilltomhq) | 4,812 / 4,812 | On one Apple M4, the custom Rust binding beat JS in 0/15 timing pairs at one curve per call, 2/15 at 20 and 14/15 at 50. [All 150 pairs](website/content/three-rs-sweeps.json) |
 | [Maskito](docs/real-world.md#maskito) | 16,256 / 16,256 | Another 964 held-out inputs matched. A number mask was **7.6×** faster per call. A phone pattern (0.52×) and `parseDate` (0.72×) were slower than JavaScript. |
 
 Use `bench` to measure the cost of crossing the language boundary. For small functions, batching calls can matter more than the speed of one call. [Full runs, commands and limitations](docs/real-world.md)
-
-## Three-rs
-
-[![Three.js and three-rs lighting before and after correcting the orbit speed](docs/examples/three-rs/lights.gif)](https://github.com/oneilltomhq/three-rs/pull/382)
-
-[Thomas O’Neill](https://github.com/oneilltomhq) created [three-rs](https://github.com/oneilltomhq/three-rs), a Rust port of [Three.js](https://github.com/mrdoob/three.js). In this scene, the lights started in the right place but moved twice as fast in Rust. Two seconds in, Three.js’s image comparator flagged **4,346 pixels**. [See the fix](https://github.com/oneilltomhq/three-rs/pull/382).
-
-Rust Anything replayed [four CPU workloads](docs/examples/three-rs/README.md#four-workloads-on-apple-m4) covering scene visibility, cloth motion and two model loads. **All four matched.**
-
-<details>
-<summary>How a deliberately broken animation curve passed 4,308 checks</summary>
-
-We planted a shortcut in a copy of the Rust code. When the two Bézier handles coincided inside a segment, it returned the input time. Only 33 of the first 449 curve calls sampled a time between the endpoints. None triggered the shortcut.
-
-We added 504 inputs. Here’s one curve sample at time `0.015625` with handles `[0, 1, 0, 1]`.
-
-```diff
-- Three.js          0.5781250002259539
-+ Rust shortcut     0.015625
-```
-
-The shortcut now failed **63 times**. The unchanged Rust implementation matched **4,812 of 4,812** calls across 15 functions. Eight exports were outside the adapter.
-
-</details>
-
-[Read the case study](docs/examples/three-rs/README.md) · [Inspect three replay reports](docs/examples/three-rs/README.md#what-rust-anything-checked) · [See the upstream benchmarks](https://github.com/oneilltomhq/three-rs/pull/383)
 
 ## How it works
 
 For a single unit, `bridge` creates the Rust crate and its bindings. Run `record` against the original, implement `src/port.rs`, then run `build`, `diff` and `gate`. Use `bench` to check whether callers actually benefit. [See the commands in order](docs/how-it-works.md#the-loop).
 
-### Migration checklist
+<details>
+<summary>Migration checklist</summary>
 
 1. **Record the original first.** Start with integration tests, golden files or sanitized examples of real requests. Use `record --from-tests` where supported. Include failures and [observable side effects](docs/how-it-works.md#what-a-call-is-compared-on).
 2. **Move one slice at a time.** Pick a module and its endpoints that you can roll back independently. Keep both versions running. Where supported, `shadow` compares calls while the original still answers.
@@ -195,6 +189,8 @@ For a single unit, `bridge` creates the Rust crate and its bindings. Run `record
 7. **Set a retirement date.** Name the owner and agree on the evidence needed to delete the old path. Check real traffic, resolve remaining fallbacks and confirm the rollback plan before the cutover.
 
 **Upgrading an existing port?** If the last gate stored only the number of `known-diffs.jsonl` entries, review those entries once. If you still accept them, rerun `gate` with the `--accept-known-diffs N` it prints. Replacing a reviewed exception now requires a new review even if the count stays the same.
+
+</details>
 
 ### Whole apps
 
@@ -217,38 +213,11 @@ For a CLI or server, `app record` captures real interactions. Include the side e
 
 Run `rust-anything obligations . --check` to find gaps and review any proposed waivers. Once replay passes with zero fallbacks and each unit passes its gate, `app lift` can produce a standalone Rust app. [Whole-app guide](docs/whole-apps.md) · [Rollout and rollback](docs/rollout.md) · [Limits of verification](docs/how-it-works.md#what-it-cant-catch)
 
-## How Anthropic did it
+## Case studies
 
-Calling Claude twice with the same prompt can produce two different answers. So how did Anthropic check its Python and Rust versions of the Messages API against each other?
-
-**They ran the model once.** The Python service handled the live request. The Rust version received a replay of the same model output. Comparing intermediate steps let the team pinpoint differences as small as two JSON keys appearing in a different order, without logging the prompt text.
-
-In [Migrating our Messages API to Rust](https://www.anthropic.com/research/migrating-api-to-rust), Anthropic reports **about 70% less CPU per request** and **about 20% lower median time to first token**.
-
-The lesson for your own port is to record the output of anything that can vary between runs. If both versions read the same recorded reply, you can compare how they handle it.
-
-**Try [shadow replay](docs/shadow-replay.md) from source.** Our example gives the same prompt two different answers. The port matches both. Change one letter in the outgoing prompt and Rust Anything stops at the first different byte, before sending the recorded answer. No model key needed.
-
-### Our contributions to the Anthropic Rust SDK
-
-Separately from Anthropic’s server migration, we submitted three regression tests to its [public Rust SDK](https://github.com/anthropics/anthropic-sdk-rust). The SDK already passed all three.
-
-| What happens when… | What the test checks |
-| --- | --- |
-| [The connection drops after `message_stop`](https://github.com/anthropics/anthropic-sdk-rust/pull/5) | The text remains available, but finalizing the message reports the incomplete response and keeps the request ID. |
-| [The caller cancels a wait for page two](https://github.com/anthropics/anthropic-sdk-rust/pull/6) | Resuming the iterator returns every item in order and fetches each page only once. |
-| [The last retry fails](https://github.com/anthropics/anthropic-sdk-rust/pull/7) | The error carries the final response’s request ID, or no ID if that response omitted it. |
-
-## How Shopify did it
-
-Shopify rewrote its Storefront Renderer from Ruby to Rust in about 90 days, in time for Black Friday, with agents writing the Rust and saved examples of the Ruby behavior (they call them specs) judging every change: [90 days to Black Friday](https://shopify.engineering/rust) (Logan Martel, December 2026). In the article's numbers:
-
-- 20 specs passing on day one, more than 34,000 by the end;
-- nearly 20,000 pull requests merged by Black Friday;
-- half the CPU and half the median response time of Ruby, with median server response time down 48%;
-- about 350 billion requests over the five days of Black Friday and Cyber Monday, without a single incident.
-
-Shopify did not use Rust Anything. It is the same approach, packaged for your app: recorded cases are the specs, `diff`, `gate` and `app replay` judge every change locally, `fuzz --keep`, `shadow` and `app shadow --keep` find the cases nobody wrote, and the front door moves one unit at a time with a kill switch. What their write-up teaches, and which command does each part: [porting guide](docs/porting-guide.md) and [rollout](docs/rollout.md).
+- **[Three-rs](docs/case-studies.md#three-rs)**: a Rust port of Three.js whose lights moved twice as fast. Four CPU workloads replayed and matched; a planted shortcut passed 4,308 checks until 504 new inputs caught it.
+- **[How Anthropic did it](docs/case-studies.md#how-anthropic-did-it)**: run the model once, replay its output to both versions. About 70% less CPU per request after moving the Messages API to Rust.
+- **[How Shopify did it](docs/case-studies.md#how-shopify-did-it)**: the Storefront Renderer, Ruby to Rust in about 90 days with saved examples judging every change. Half the CPU and half the median response time.
 
 ## Languages
 
@@ -276,6 +245,7 @@ Shopify did not use Rust Anything. It is the same approach, packaged for your ap
 | Command | What it does |
 | --- | --- |
 | `rust-anything go -- <workload>` | Profile a workload and prepare a port. Add `--agent` to run an agent through verification and benchmarking. |
+| `rust-anything worth-it <repo> -- <workload>` | Is a port worth it? The measured ceiling, the best function to port and a rough token cost (`--target 1.5`) |
 | `rust-anything analyze <repo>` | Ranked migration plan: units, readiness, risks, dependencies |
 | `rust-anything profile <repo> -- <workload>` | What is hot under a real workload, and what to port or batch |
 | `rust-anything bridge <repo> <unit>` | Rust crate with bindings for one unit, stubs in `src/port.rs` |
@@ -399,6 +369,15 @@ Each dot marks the date of every thousandth GitHub star still present when sampl
 
 ### Get involved
 
+<p>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="Daily Rust ranking on Trendshift" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="Weekly Rust ranking on Trendshift" width="250" height="55"/></a>
+</p>
+
 Questions and ideas on [Discord](https://discord.gg/FXhUEA8eBR). Bugs and requests in [issues](https://github.com/erkamyaman/rust-anything/issues).
 
 Every contributor gets a badge and share cards in their own language: [find yours](https://github.com/erkamyaman/rust-anything/discussions/1508).
+
+### No crypto token
+
+Rust Anything has no coin or token and never will. A token using its name or mine is not ours, takes no money for this project, and is not endorsed. Please don't buy it.

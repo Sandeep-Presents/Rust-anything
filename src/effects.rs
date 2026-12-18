@@ -1117,63 +1117,85 @@ fn serve_smtp_mode(stream: TcpStream, events: &Mutex<Vec<String>>, raw: bool) {
             return;
         }
         let cmd = line.trim_end();
-        let upper = cmd.to_ascii_uppercase();
-        let ok = if upper.starts_with("EHLO") {
-            say("250-rust-anything") && say("250 AUTH PLAIN LOGIN")
-        } else if upper.starts_with("HELO") {
-            say("250 rust-anything")
-        } else if upper.starts_with("MAIL FROM:") {
-            from = cmd[10..].trim().to_string();
-            say("250 OK")
-        } else if upper.starts_with("RCPT TO:") {
-            to.push(cmd[8..].trim().to_string());
-            say("250 OK")
-        } else if upper == "DATA" {
-            if !say("354 End data with <CR><LF>.<CR><LF>") {
-                return;
+        let (verb, arguments) = cmd.split_once(' ').unwrap_or((cmd, ""));
+        let verb = verb.to_ascii_uppercase();
+        let arguments = arguments.trim();
+        let ok = match verb.as_str() {
+            "EHLO" if !arguments.is_empty() => {
+                say("250-rust-anything") && say("250 AUTH PLAIN LOGIN")
             }
-            let mut data = String::new();
-            loop {
-                let mut l = String::new();
-                if reader.read_line(&mut l).unwrap_or(0) == 0 {
+            "HELO" if !arguments.is_empty() => say("250 rust-anything"),
+            "EHLO" | "HELO" => say("501 5.5.2 Syntax: EHLO or HELO hostname"),
+            "MAIL"
+                if arguments
+                    .get(..5)
+                    .is_some_and(|prefix| prefix.eq_ignore_ascii_case("FROM:"))
+                    && !arguments[5..].trim().is_empty() =>
+            {
+                from = arguments[5..].trim().to_string();
+                say("250 OK")
+            }
+            "RCPT"
+                if arguments
+                    .get(..3)
+                    .is_some_and(|prefix| prefix.eq_ignore_ascii_case("TO:"))
+                    && !arguments[3..].trim().is_empty() =>
+            {
+                to.push(arguments[3..].trim().to_string());
+                say("250 OK")
+            }
+            "MAIL" | "RCPT" => say("501 5.5.2 Syntax error in parameters or arguments"),
+            "DATA" if arguments.is_empty() => {
+                if !say("354 End data with <CR><LF>.<CR><LF>") {
                     return;
                 }
-                let t = l.trim_end_matches(['\r', '\n']);
-                if t == "." {
-                    break;
+                let mut data = String::new();
+                loop {
+                    let mut l = String::new();
+                    if reader.read_line(&mut l).unwrap_or(0) == 0 {
+                        return;
+                    }
+                    let t = l.trim_end_matches(['\r', '\n']);
+                    if t == "." {
+                        break;
+                    }
+                    data.push_str(
+                        t.strip_prefix('.')
+                            .filter(|_| t.starts_with(".."))
+                            .unwrap_or(t),
+                    );
+                    data.push('\n');
                 }
-                data.push_str(
-                    t.strip_prefix('.')
-                        .filter(|_| t.starts_with(".."))
-                        .unwrap_or(t),
+                let body = if raw {
+                    data
+                } else {
+                    crate::mime::format_email(&data)
+                };
+                push(
+                    events,
+                    format!("smtp from {from} to {}\n{body}", to.join(", ")),
                 );
-                data.push('\n');
+                from.clear();
+                to.clear();
+                say("250 OK queued")
             }
-            let body = if raw {
-                data
-            } else {
-                crate::mime::format_email(&data)
-            };
-            push(
-                events,
-                format!("smtp from {from} to {}\n{body}", to.join(", ")),
-            );
-            from.clear();
-            to.clear();
-            say("250 OK queued")
-        } else if upper.starts_with("AUTH") {
-            say("235 Authentication succeeded")
-        } else if upper == "RSET" {
-            from.clear();
-            to.clear();
-            say("250 OK")
-        } else if upper == "QUIT" {
-            let _ = say("221 Bye");
-            return;
-        } else if upper.starts_with("STARTTLS") {
-            say("454 TLS not available")
-        } else {
-            say("250 OK")
+            "DATA" => say("501 5.5.2 DATA does not take arguments"),
+            "AUTH" if !arguments.is_empty() => say("235 Authentication succeeded"),
+            "AUTH" => say("501 5.5.2 AUTH requires a mechanism"),
+            "RSET" if arguments.is_empty() => {
+                from.clear();
+                to.clear();
+                say("250 OK")
+            }
+            "RSET" => say("501 5.5.2 RSET does not take arguments"),
+            "QUIT" if arguments.is_empty() => {
+                let _ = say("221 Bye");
+                return;
+            }
+            "QUIT" => say("501 5.5.2 QUIT does not take arguments"),
+            "STARTTLS" if arguments.is_empty() => say("454 4.7.0 TLS not available"),
+            "STARTTLS" => say("501 5.5.2 STARTTLS does not take arguments"),
+            _ => say("500 5.5.1 Command unrecognized"),
         };
         if !ok {
             return;
@@ -1192,6 +1214,50 @@ fn dump_text(stdout: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn smtp_rejects_malformed_and_unsupported_commands() {
+        fn response(command: &str) -> String {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = std::thread::spawn(move || {
+                let (stream, _) = listener.accept().unwrap();
+                serve_smtp_mode(stream, &Mutex::new(Vec::new()), false);
+            });
+            let mut stream = TcpStream::connect(address).unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            stream
+                .write_all(format!("{command}\r\n").as_bytes())
+                .unwrap();
+            line.clear();
+            reader.read_line(&mut line).unwrap();
+            drop(reader);
+            drop(stream);
+            server.join().unwrap();
+            line.trim_end().to_string()
+        }
+
+        for command in [
+            "EHLO-invalid",
+            "HELOinvalid",
+            "AUTHENTICATE PLAIN",
+            "STARTTLS-now",
+            "NOOP",
+        ] {
+            assert_eq!(
+                response(command),
+                "500 5.5.1 Command unrecognized",
+                "{command}"
+            );
+        }
+        assert_eq!(response("EHLO"), "501 5.5.2 Syntax: EHLO or HELO hostname");
+        assert_eq!(
+            response("MAIL"),
+            "501 5.5.2 Syntax error in parameters or arguments"
+        );
+    }
 
     #[test]
     fn a_binary_body_counts_its_bytes_in_the_singular_for_one() {

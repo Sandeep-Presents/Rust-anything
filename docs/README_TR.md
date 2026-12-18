@@ -1,69 +1,302 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="rust-anything yengeci">
+    <img src="assets/logo.png" width="140" height="140" alt="Rust Anything yengeci">
   </a>
 </p>
 
 <h1 align="center">Rust Anything</h1>
 
+<p align="center"><b>Bir Rust port'unu, yerini aldığı programa karşı kontrol edin.</b></p>
+
 <p align="center">
 <a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
 <a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
-<a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
-<a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
-<a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
-<a href="https://rustanything.ai/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Frustanything.ai%2Fbadge-downloads.json&style=flat" alt="Total downloads, crates.io and npm"></a>
+<a href="#proje-etkinliği"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
+<a href="#lisans"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a>
 </p>
 
-<p align="center">
-Uygulamanızı Rust ile yeniden yazın ve hâlâ aynı davrandığını kanıtlayın.
-</p>
+Rust Anything bir programın ne yaptığını kaydeder, aynı girdileri Rust'a karşı yeniden oynatır ve ikisinin nerede ayrıldığını gösterir. Kodlama ajanıyla ya da ajansız, yerelde çalıştırın. Hesap ya da telemetri yok.
 
-<p align="center">
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="erkamyaman/rust-anything: #1 Rust repository of the day on Trendshift" width="250" height="55"/></a>
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="erkamyaman/rust-anything: #1 Rust repository of the week on Trendshift" width="250" height="55"/></a>
-</p>
+<table>
+<tr>
+<td width="33%" valign="top">
+<img src="assets/mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything</b><br>
+Ücretsiz, açık kaynaklı CLI. Orijinali kaydedin, Rust'a karşı yeniden oynatın, sonucu gate'ten geçirin.<br>
+<a href="#kurulum">Kurulum</a>
+</td>
+<td width="33%" valign="top">
+<img src="assets/pro-mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything Pro</b><br>
+Rust'a değer mi? Gerçekçi bir hızlanma aralığı ve her planın token maliyeti, artı 52 geçiş skill'i.<br>
+<a href="https://rustanything.ai/pro">Pro'yu inceleyin</a>
+</td>
+<td width="33%" valign="top">
+<a href="https://github.com/erkamyaman/rustify"><img src="https://raw.githubusercontent.com/erkamyaman/rustify/main/assets/rustify.png" width="44" height="44" alt=""></a><br>
+<b>Rustify</b><br>
+Mac uygulaması. Bir projeyi değerlendirin, sonra bir fonksiyonu, CLI'ı ya da HTTP sunucusunu port edin.<br>
+<a href="https://github.com/erkamyaman/rustify/releases/latest">Mac için indirin</a>
+</td>
+</tr>
+</table>
 
-<p align="center"><b>Dokümantasyon:</b> <a href="https://rustanything.ai/tr">https://rustanything.ai/tr</a></p>
+[Kurulum](#kurulum) · [Rust'a değer mi?](#rusta-değer-mi) · [Deneyin](#deneyin) · [Sonuçlar](#sonuçlar) · [Diller](#diller) · [Komutlar](#komutlar) · [Gizlilik](#güvenlik-ve-gizlilik) · [Dokümantasyon](https://rustanything.ai/) · [Çeviriler](translations.md)
 
-<p align="center"><a href="translations.md">🌐 Diğer diller</a></p>
+## Kurulum
 
-**[Vaka çalışması · Three-rs](examples/three-rs/README.md)** · [Thomas O’Neill](https://github.com/oneilltomhq) · [three-rs](https://github.com/oneilltomhq/three-rs)
+Cargo kuruluysa, güvendiğiniz bir projede bu komutları tek tek çalıştırın.
 
-<p align="center">
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="webgpu_ocean"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="webgpu_tsl_vfx_tornado"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="webgpu_compute_particles_snow"></a>
-</p>
+```sh
+cargo install rust-anything
+rust-anything doctor
+rust-anything analyze .
+```
 
-Bilerek değiştirdiğimiz kopyada 504 ek girdiyle 63 fark yakaladık. Orijinal Rust kodu 4.812 çağrının tamamında JavaScript ile aynı sonucu verdi.
+`doctor` araçlarınızı kontrol eder. Yalnızca eksik ajan kurulumunu bildiriyorsa yine de `analyze` çalıştırabilir ve aşağıdaki örneği deneyebilirsiniz. `analyze` [adayları çalışma zamanı bağımlılığına göre sıralar](how-it-works.md#reading-a-recommendation) ve model kullanmadan ya da kodunuzu değiştirmeden riskleri işaretler.
 
-[GET /posts · HTTP 200](https://rustanything.ai/verify#replay) · [Proje etkinliği](assets/activity.svg) · [CSV](assets/activity.csv)
+[npm, Homebrew, Scoop, Debian ve Nix](install.md) · [Kodlama ajanınızı bağlayın](install.md#agents) · [Dokümantasyon](https://rustanything.ai/) · [Ajan başvurusu](https://rustanything.ai/llms.txt)
 
-<details>
-<summary>Doğrulayıcıyı dene · Node.js 22.6+, Cargo, rustfmt, Clippy</summary>
+## Rust'a değer mi?
+
+Herhangi bir şeyi port etmeden önce gerçek bir çalıştırmayı ölçün. `worth-it` onun profilini çıkarır ve cevabı tavandan verir: bir fonksiyon hiç zaman almasaydı bütün çalıştırmanın en fazla ne kadar hızlanabileceği.
+
+```sh
+rust-anything worth-it . -- python3 bench.py
+```
+
+```text
+# Is Rust worth it? Worth a closer look
+
+Porting levenshtein (text.py:1) alone could make the whole run up to 9.34x faster,
+at or above the 1.30x target. That is a ceiling: a real port lands below it.
+
+- Best single function: levenshtein (text.py:1), 89% of the run including the calls
+  it makes, ceiling 9.34x
+- Rough agent cost per function: 0.3M to 3.9M tokens (middle 1.1M); 21 of 32
+  recorded ports passed
+```
+
+Projenin kendi kodunun tamamını port etmek bile hedefe ulaşamıyorsa, bunun yerine **orijinali koruyun** der. Token maliyeti, kaydettiğimiz 32 ajan port'undan derlenir. [Cevabın nasıl hesaplandığı](https://rustanything.ai/docs/concepts/worth-it)
+
+[Pro](https://rustanything.ai/pro#worth-it) aynı ölçümü, kaydedilmiş port'lardan yola çıkarak gerçekçi bir hızlanma aralığına ve her planın token maliyetine ve geçme oranına dönüştürür. Yalnızca ref'ler, sayılar ve herkese açık paket adları gönderilir; fonksiyon ve dosya adları bilgisayarınızda kalır. [Rustify](https://github.com/erkamyaman/rustify) ikisini de Assess sayfasından yapar.
+
+## Deneyin
+
+### Bir port cevapları ezberleyerek paçayı kurtarabilir mi?
+
+Node.js 22.6+, Rust, Cargo, rustfmt ve Clippy ile bu yerleşik deneyi çalıştırın. Geçici bir proje oluşturur.
 
 ```sh
 rust-anything selftest --lang ts --only hard-coded-table --only good-port
 ```
 
+v6.1.0 çalıştırmamızda ilk port **35 kayıtlı değeri** kaynak koduna kopyaladı. Gate onu yakaladı. Doğru port geçti. [Testi inceleyin](../tests/selftest.rs).
+
+### Kendi port'unuzdaki bir hatayı yakalayın
+
+Bir TypeScript fonksiyonu bir string'in `@` içerip içermediğini kontrol ediyor. İlk Rust port'u `starts_with` kullanıyor. Derleniyor ve `"plain"` girdisini doğru şekilde reddediyor, ama `"a@b"` girdisini kaçırıyor.
+
+```text
+comparison: exact
+1/2 cases match
+- hasAt("a@b"): expected {"ok":true}, got {"ok":false}
+  at return $ (value): expected true, got false
+  from inputs (inputs.jsonl:1)
+```
+
+Bir satırı değiştirin ve **aynı kaydı** yeniden oynatın.
+
+```diff
+-    Ok(text.starts_with('@'))
++    Ok(text.contains('@'))
+```
+
+```text
+2/2 cases match
+pass  held-out    50 fresh and 50 perturbed inputs match the original
+Gate passed.
+```
+
+[Örneği sıfırdan çalıştırın](examples/first-port.md), ajan olmadan. Yukarıdaki alıntılar iki kayıtlı çağrıyı ve tek bir gate çalıştırmasındaki 100 ek karşılaştırmayı gösteriyor.
+
+**Geçmek ne anlama gelir.** `diff`, port'u seçilen kurallar altında kayıtla karşılaştırır. Geçen bir `gate`, port'un davranış, derleme kalitesi ve testler için yapılandırılmış kontrolleri geçtiği anlamına gelir. Desteklenen yerlerde `gate` yeni girdileri de dener. Raporda [kabul edilmiş farkları, bilinen hataları ve atlanan girdileri](how-it-works.md#what-loosens-a-verdict) kontrol edin. Test edilmemiş girdiler yine de farklı davranabilir.
+
+`rust-anything coverage rust/check-rs` ile [kaydın neyi kaçırdığını kontrol edin](verification-confidence.md). Kanıtı gözden geçirmek için `rust-anything confidence rust/check-rs` çalıştırın.
+
+Kendi projeniz için `rust-anything setup` ajanınızı bağlar. Örneğin `node bench.mjs` ile benchmark yapıyorsanız, `rust-anything go -- node bench.mjs` o iş yükünün profilini çıkarır ve bir port görevi hazırlar. [Tüm akışı çalıştırmak](how-it-works.md#the-loop) için `--` öncesine `--agent codex` ekleyin; desteklenen projelerde bu akış çağıranları Rust'a geçirebilir.
+
+## Nereden başlamalıyım?
+
+| Sorunuz | İlk adım |
+| --- | --- |
+| Projem için Rust'a değer mi? | `rust-anything worth-it . -- <your workload>` çalıştırın. Gerçek bir çalıştırmayı ölçer ve orijinalin ne zaman korunması gerektiğini söyler. |
+| Önce hangi modülü taşımalıyım? | `rust-anything analyze .` çıktısındaki [geçiş planını okuyun](how-it-works.md#reading-a-recommendation). |
+| Rust yazmadan önce başlayabilir miyim? | [Yerel HTTP trafiğini yakalayın](#bütün-uygulamalar). Tam istekleri ve cevapları yalnızca sentetik verilerle kaydedin. |
+| İki sunucu da 200 döndürdü. Cevap değişti mi? | [Değişmiş bir başlığın replay'de başarısız olduğunu görün](https://rustanything.ai/verify#replay), sonra [aynı kontrolü çalıştırın](../demo/real-world/json-server-rs/README.md#check-the-verifier). |
+| Ne kadarı hâlâ orijinal üzerinde çalışıyor? | Orijinali kaldırmadan önce [eşleşmeleri fallback'lerle karşılaştırın](#sonuçlar). |
+| Rust sıkı bir döngüyü hızlandırır mı? | [Dil sınırını geçmenin maliyetini ölçün](examples/three-rs/README.md#at-what-size-did-batching-pay-off). |
+
+## Neden
+
+Yukarıdaki iki çağrı TypeScript fonksiyonunun her satırını çalıştırdı. `"a@b"` yerine `"@ab"` koyun; yanlış port aynı satır kapsamıyla iki vakayı da geçer. Bir geçişin zor kısmı, **hangi davranışın aynı kalması gerektiğine** karar vermek ve bir değişikliği yakalayacak girdileri seçmektir.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/tr-dark.svg">
+    <img src="assets/how-it-works/tr-light.svg" width="880" alt="Projeyi analiz edin, orijinali kaydedin, bir birimi port edin ve sonucu kontrol edin">
+  </picture>
+</p>
+
+## Sonuçlar
+
+Bir Rust ön kapısı bir isteği orijinal programa geri gönderebilir. O istek yine de kayıtla eşleşebilir. **Yalnızca Rust**, bu fallback olmadan tamamlanan çalıştırmaları sayar.
+
+| Proje | Kayıtlı eşleşmeler | Yalnızca Rust | Orijinale fallback |
+| --- | ---: | ---: | ---: |
+| [Prettier](real-world.md#prettier) | 17,224 / 17,224 | 15,861 (92.1%) | 1,363 (7.9%) |
+| [ESLint](real-world.md#eslint) | 10,585 / 10,585 | 10,204 (96.4%) | 381 (3.6%) |
+| [json-server](real-world.md#json-server) | 514 / 514 | 514 (100%) | 0 (0%) |
+
+Prettier bayt bayt aynı çıktıyı üretti. ESLint stdout, stderr ve çıkış kodlarında eşleşti. Son json-server ikilisi kayıtlı 514 HTTP isteğinin tamamına Node olmadan cevap verdi.
+
+Değiştirilmiş bir gönderi başlığı yine 200 döndürdü ve replay gövdeyi satır 4, sütun 17'de işaretledi. [Başarısız replay'i ve kurtarmayı görün](https://rustanything.ai/verify#replay).
+
+**Hız iş yüküne bağlıdır.** Prettier CLI, 59 repo dosyasında 3.63 s yerine 0.20 s sürdü (**18×**). Bu kazancın çoğu Node başlangıcından kaçınmaktan geldi. 2,360 dosya üzerinde ısınmış ayrı bir benchmark'ta dosya başına medyan hızlanma yaklaşık **7×** oldu. 50 bağlantıyla json-server, tek bir çalıştırmada saniyede 19,700 yerine 115,000 `GET /posts` isteğine cevap verdi.
+
+| Kütüphane | Eşleşen / kaydedilen | Çalıştırmaların gösterdiği |
+| --- | ---: | --- |
+| [ffmpeg libavutil](real-world.md#ffmpeg) | 225,980 / 226,447 | Kalan 467 çağrıda tanımsız C davranışı vardı. Sürücü onları atladı ve geçen sayısına dahil etti. |
+| [Fuse.js](real-world.md#fusejs) | 3,414 / 3,414 | 50,000 string üzerinde bulanık arama tüm çekirdeklerde **32×**, tek çekirdekte 5.3× daha hızlıydı. |
+| [vercel/ms](real-world.md#vercelms) | 975 / 975 | 100,000 string'lik bir grubu ayrıştırmak tüm çekirdeklerde **18×**, ilk aktarım dahil 3.4× daha hızlıydı. |
+| [Three-rs matematiği](case-studies.md#three-rs), [Thomas O’Neill](https://github.com/oneilltomhq) tarafından | 4,812 / 4,812 | Tek bir Apple M4'te özel Rust bağlaması, çağrı başına bir eğride 15 zamanlama çiftinin 0'ında, 20'de 2'sinde ve 50'de 14'ünde JS'i geçti. [150 çiftin tamamı](../website/content/three-rs-sweeps.json) |
+| [Maskito](real-world.md#maskito) | 16,256 / 16,256 | Ayrılmış 964 girdi daha eşleşti. Bir sayı maskesi çağrı başına **7.6×** daha hızlıydı. Bir telefon kalıbı (0.52×) ve `parseDate` (0.72×) JavaScript'ten yavaştı. |
+
+Dil sınırını geçmenin maliyetini ölçmek için `bench` kullanın. Küçük fonksiyonlarda çağrıları toplu yapmak, tek bir çağrının hızından daha önemli olabilir. [Tüm çalıştırmalar, komutlar ve sınırlamalar](real-world.md)
+
+## Nasıl çalışır
+
+Tek bir birim için `bridge`, Rust crate'ini ve bağlamalarını oluşturur. Orijinale karşı `record` çalıştırın, `src/port.rs` dosyasını yazın, sonra `build`, `diff` ve `gate` çalıştırın. Çağıranların gerçekten fayda görüp görmediğini kontrol etmek için `bench` kullanın. [Komutları sırasıyla görün](how-it-works.md#the-loop).
+
+<details>
+<summary>Geçiş kontrol listesi</summary>
+
+1. **Önce orijinali kaydedin.** Entegrasyon testleri, golden dosyalar ya da gerçek isteklerin temizlenmiş örnekleriyle başlayın. Desteklenen yerlerde `record --from-tests` kullanın. Hataları ve [gözlemlenebilir yan etkileri](how-it-works.md#what-a-call-is-compared-on) dahil edin.
+2. **Her seferinde bir dilim taşıyın.** Bağımsız olarak geri alabileceğiniz bir modül ve uç noktalarını seçin. İki sürümü de çalışır tutun. Desteklenen yerlerde `shadow`, orijinal hâlâ cevap verirken çağrıları karşılaştırır.
+3. **Arayüzü açık hâle getirin.** Dil bağlamaları, bir C ABI ya da paylaşılan bir istek ve cevap şeması kullanın. Orijinal kaydı doğrulamak ve aynı vakaları derlenmiş Rust bağlamaları üzerinden yeniden oynatmak için [`contract`](how-it-works.md#check-one-boundary-in-two-jobs) kullanın.
+4. **Tekrarlanabilir düzenlemeleri otomatikleştirin.** Sembol yeniden adlandırma gibi tekrarlanan değişiklikler için deterministik bir script'i bir kez gözden geçirin, fixture'lar üzerinde test edin ve çıktısını CI'da yeniden oynatın. [Proje kuralları](how-it-works.md#port-rules) ajanlara yol gösterir. Testler davranışı zorunlu kılar.
+5. **Yapay zekâyı ne zaman kullanacağınızı seçin.** Bağlamaları bir üreticiye bırakın. İşe yaradığında bir ajandan tanımadığınız kodun taslağını yazmasını ya da uç durumlar önermesini isteyin. Port'u model olmadan yazabilir ve her kontrolü çalıştırabilirsiniz.
+6. **Yayına almadan önce gözden geçirin.** Üretilmiş kodu, açıklanmamış farkları ve önerilen istisnaları bir insan gözden geçirsin. Bir servis için [geri dönüşü test edin](rollout.md#exercise-the-kill-switch-before-anything-moves), sonra proxy'nizle trafiğin küçük bir payını Rust'a gönderin ve sonuçları karşılaştırın.
+7. **Bir emeklilik tarihi belirleyin.** Sahibini belirleyin ve eski yolu silmek için gereken kanıt üzerinde anlaşın. Geçişten önce gerçek trafiği kontrol edin, kalan fallback'leri çözün ve geri dönüş planını doğrulayın.
+
+**Mevcut bir port'u mu yükseltiyorsunuz?** Son gate yalnızca `known-diffs.jsonl` kayıtlarının sayısını sakladıysa, bu kayıtları bir kez gözden geçirin. Hâlâ kabul ediyorsanız `gate`'i, yazdırdığı `--accept-known-diffs N` ile yeniden çalıştırın. Gözden geçirilmiş bir istisnayı değiştirmek, sayı aynı kalsa bile artık yeni bir gözden geçirme gerektirir.
+
 </details>
 
+### Bütün uygulamalar
 
-<p align="center">Bir kod tabanını Rust'a mı taşıyorsunuz? Rust geçişleri için danışmanlık veriyorum: <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-app-dark.svg">
+    <img src="assets/how-it-works-app-light.svg" width="880" alt="Gerçek istekleri kaydedin, birimleri Rust'a taşıyın ve orijinali kaldırmadan önce kalan fallback'leri kontrol edin">
+  </picture>
+</p>
 
-<p align="center"><sub>Bu çeviri topluluk tarafından sürdürülmektedir ve <a href="../README.md">İngilizce README</a>'nin gerisinde kalabilir.</sub></p>
+**Elinizde yalnızca orijinal sunucu mu var?** Rust yazmadan önce [yerel HTTP trafiğini yakalayın](whole-apps.md#capture-http-traffic-from-one-server). Bu, zamanlamaları, durum kodlarını ve gövde boyutlarını kaydeder. Düz metin istekleri ve cevapları replay için saklamak üzere `--save-cases` seçeneğini yalnızca sentetik test verileriyle ekleyin.
 
-> [!IMPORTANT]
-> **Kripto token yok.** Bu projenin bir coin'i ya da token'ı yok ve hiçbir zaman olmayacak. Bu projenin ya da benim adımı kullanan her token (örneğin pump.fun'da) benim değil: ben oluşturmadım, desteklemiyorum ve ondan para almıyorum. Satın almayın.
+```sh
+rust-anything app capture --upstream 127.0.0.1:3000 --listen 8080 --out trace-01
+# After stopping capture, inspect the trace offline.
+rust-anything app inspect trace-01 --status 404
+```
+
+Bir CLI ya da sunucu için `app record` gerçek etkileşimleri yakalar. Önem verdiğiniz yan etkileri, örneğin [webhook'ları, e-postayı ya da veritabanı değişikliklerini](whole-apps.md#side-effects-email-webhooks-and-databases) dahil edin. `app front-door`, bazı istekleri Rust'ın karşılamasını ve gerisini iletmesini sağlar. Her route'u taşırken hem eşleşmeleri hem fallback'leri izlemek için `app replay` kullanın.
+
+Boşlukları bulmak ve önerilen muafiyetleri gözden geçirmek için `rust-anything obligations . --check` çalıştırın. Replay sıfır fallback ile geçtiğinde ve her birim kendi gate'ini geçtiğinde, `app lift` tek başına çalışan bir Rust uygulaması üretebilir. [Bütün uygulama rehberi](whole-apps.md) · [Yayına alma ve geri dönüş](rollout.md) · [Doğrulamanın sınırları](how-it-works.md#what-it-cant-catch)
+
+## Vaka çalışmaları
+
+- **[Three-rs](case-studies.md#three-rs)**: ışıkları iki kat hızlı hareket eden, Three.js'in bir Rust port'u. Dört CPU iş yükü yeniden oynatıldı ve eşleşti; bilerek eklenen bir kısayol, 504 yeni girdi onu yakalayana kadar 4,308 kontrolü geçti.
+- **[Anthropic bunu nasıl yaptı](case-studies.md#how-anthropic-did-it)**: modeli bir kez çalıştırın, çıktısını iki sürüme de yeniden oynatın. Messages API'yi Rust'a taşıdıktan sonra istek başına yaklaşık %70 daha az CPU.
+- **[Shopify bunu nasıl yaptı](case-studies.md#how-shopify-did-it)**: Storefront Renderer, kaydedilmiş örneklerin her değişikliği değerlendirdiği yaklaşık 90 günde Ruby'den Rust'a. Yarı yarıya CPU ve yarı yarıya medyan cevap süresi.
+
+## Diller
+
+| Dil | Durum | Nerede kontrol edildi |
+| --- | --- | --- |
+| TypeScript/JavaScript | Doğrulandı | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
+| Python | Doğrulandı | CPython'ın `colorsys` modülü (2,400/2,400 vaka) |
+| Go | Doğrulandı | Go'nun `path` paketi (2,642/2,642) |
+| Ruby | Doğrulandı | Ruby 3.3'ten `shellwords` (1,617/1,617) |
+| Java | Doğrulandı | Bir cephe arkasında JDK 21 (4,492/4,492) |
+| C | Doğrulandı | ffmpeg'in libavutil'i, glibc |
+| C# | Doğrulandı | Google.Protobuf (2,941/2,941) |
+| PHP | Doğrulandı | PEAR `XML_Util` (1,838/1,838) |
+| Kotlin | Test edildi | bu reponun fixture'ları; bir TV'de Android, 291 vakanın 279'u eşleşti, 12'si incelenmedi |
+| PowerShell | Test edildi | bu reponun fixture'ları |
+| Swift | Test edildi | bu reponun fixture'ları |
+
+**Doğrulandı**, başkasının yazdığı gerçek kod üzerinde baştan sona port edildi demektir; **Test edildi**, bu reponun fixture'lar üzerindeki testleriyle kapsandı demektir. Her çalıştırma, tarihleri ve nasıl kontrol edildiğiyle: [STATUS.md](STATUS.md).
+
+## Komutlar
+
+<details>
+<summary>Komut başvurusunu göster</summary>
+
+| Komut | Ne yapar |
+| --- | --- |
+| `rust-anything go -- <workload>` | Bir iş yükünün profilini çıkarır ve bir port hazırlar. Bir ajanı doğrulama ve benchmark adımlarından geçirmek için `--agent` ekleyin. |
+| `rust-anything worth-it <repo> -- <workload>` | Bir port'a değer mi? Ölçülen tavan, port edilecek en iyi fonksiyon ve kabaca token maliyeti (`--target 1.5`) |
+| `rust-anything analyze <repo>` | Sıralı taşıma planı: birimler, hazırlık, riskler, bağımlılıklar |
+| `rust-anything profile <repo> -- <workload>` | Gerçek bir iş yükü altında neyin sıcak olduğu, neyin port edileceği ya da toplu çağrılacağı |
+| `rust-anything bridge <repo> <unit>` | Bir birim için bağlamaları olan Rust crate'i, stub'lar `src/port.rs` içinde |
+| `rust-anything record <crate>` | Orijinalin döndürdüğünü, fırlattığını ve yazdırdığını kaydeder (`--inputs`, `--from-tests`, `--pin-clock`) |
+| `rust-anything explore <crate>` | Bir class'ın ulaştığı her durum, her biri en kısa çağrı dizisiyle (`--dot` grafiği çizer) |
+| `rust-anything diff <crate>` | Port'u kayıtla karşılaştırır ve farkları gösterir |
+| `rust-anything bench <crate> --batch-sweep <function>` | Üretilmiş bir JS/TS N-API batch'i için JS'e karşı kalıcı bir kazanç sağlayan, test edilmiş en küçük boyutu bulur. [Yöntem ve sınırlar](https://rustanything.ai/docs/concepts/bench#find-a-batch-size) |
+| `rust-anything bench <crate>` | Orijinali ve Rust'ı kayıtlı vakalarda, köprü dahil ölçer; yük ortalamasını ve Node sürümünü belirtir, ikisinden biri uygun değilse uyarır |
+| `rust-anything fuzz <crate>` | İki taraftan da yeni girdiler: kaydın kapsamadığı şeyler |
+| `rust-anything gate <crate>` | Kaydı, davranışı, derlemeyi, testleri ve gözden geçirme kararlarını kontrol eder |
+| `rust-anything selftest` | Geçici bir klasöre yanlış port'lar koyar ve `diff` ile `gate`'in her birini reddettiğini kontrol eder |
+| `rust-anything enable` / `disable <crate>` | Çağıranları Rust'a geçirir ya da geri alır |
+| `rust-anything report <crate>` | `REPORT.md` ve bir pull request için kart |
+| `rust-anything contract` | [Orijinal kaydı ve derlenmiş köprüyü](how-it-works.md#check-one-boundary-in-two-jobs) birbirinden bağımsız kontrol eder |
+| `rust-anything app inspect` | [Çevrimdışı HTTP izlerini](whole-apps.md#inspect-a-capture-offline) duruma, metoda ve gecikmeye göre filtreler |
+| `rust-anything app shadow-replay` | [Kaydedilmiş bağımlılık çağrılarını](shadow-replay.md) sırayla yeniden oynatır ve ilk uyuşmazlığı bulur. Kaynaktan derleme gerekir. |
+| `rust-anything app client-check` | [İstemci davranışını](shadow-replay.md#check-a-client-port) yedi çevrimdışı test planına karşı kontrol eder. Kaynaktan derleme gerekir. |
+| `rust-anything app shadow` | Orijinal cevap verirken [bir route altındaki her N. okuma isteğini](whole-apps.md#shadow-live-traffic) karşılaştırır |
+| `rust-anything app capture` | Tek bir yerel sunucuyu izler ve isteğe bağlı olarak replay için HTTP vakalarını saklar |
+| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Bütün bir CLI'ı ya da sunucuyu port eder |
+| `rust-anything obligations <repo>` | Orijinalin sundukları, `--check` ile de `app lift`'i hâlâ neyin engellediği |
+| `rust-anything result <id>` | Tamamı verilemeyecek kadar büyük bir sonucun bir kısmını okur (`--detail summary` ya da `auto` onu saklar): JSON pointer, `--match` ve sayfalarla |
+| `rust-anything rules <repo> --add "<rule>"` | Düzelttiğiniz davranış, sonraki her port'ta korunur |
+| `rust-anything map <repo>` | Her birim, crate'i, vakaları ve son diff'i |
+| `rust-anything cases <crate>` | Fonksiyon başına: vakalar, hata fırlatanların oranı, en sık hatalar; `--stats` argüman ve sonuç başına değer türlerini ekler; `--minimize` yeni bir şey katmayan vakaları listeler |
+| `rust-anything log <repo>` | Her devreye alma ya da kapatma, her wire, lift ve gate sonucu, `rust/audit.jsonl` dosyasından |
+| `rust-anything setup` / `doctor` / `mcp` | Ajanlar için kurulum, çalışma ortamı kontrolü, MCP sunucusu |
+
+</details>
+
+## Güvenlik ve gizlilik
+
+Kayıt, orijinalin gerçek kodunu çalıştırır. Bir kopya üzerinde çalışın ve sunucuyu bir test veritabanına yönlendirin. `record --sandbox` ve `app record --sandbox` onu ağ erişimi olmadan, repo salt okunur hâlde ve bir CPU sınırıyla çalıştırır (macOS'te sandbox-exec, Linux'ta bubblewrap; `doctor` bunun olup olmadığını kontrol eder). macOS'te bellek sınırı yoktur ve Linux yolu henüz çalıştırılmadı (bkz. [STATUS](STATUS.md)).
+
+rust-anything sizin makinenizde çalışır. CLI, yerel MCP sunucusu ve paketlenmiş skill; kodunuzu, kayıtlarınızı ya da sonuçlarınızı hiçbir yere göndermez, telemetri toplamaz ve hesap gerektirmez. Ağa çıkan şey sizin ya da ajanınızın çalıştırdığıdır: Cargo, orijinalinizin ihtiyaç duyduğu paket yöneticileri ve `gate` `cargo deny` ya da `cargo audit` çalıştırdığında RustSec veritabanı. Ayrıntılar: [Gizlilik](privacy.md).
+
+## Danışmanlık
+
+Bir kod tabanını Rust'a mı taşıyorsunuz? Rust geçişleri için danışmanlık veriyorum: [hello@rustanything.ai](mailto:hello@rustanything.ai)
 
 ## Sponsorlar
 
-<p align="center">Türkiye'de 🇹🇷 <a href="https://github.com/erkamyaman">erKam Yaman</a> tarafından yapıldı<br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Rust Anything ücretsiz ve açık kaynaktır. İşinize yarıyorsa, sponsor olmanız geliştirmeyi sürdürür.</p>
+<p align="center">
+  Türkiye'de 🇹🇷 <a href="https://github.com/erkamyaman">erKam Yaman</a> tarafından yapıldı<br>
+  X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+  Rust Anything ücretsiz ve açık kaynaktır. İşinize yarıyorsa, sponsor olmanız geliştirmeyi sürdürür.
+</p>
 
-<p align="center"><sub><b>Rust Anything'in hiçbir coin'i veya token'ı yok.</b> Böyle bir şey teklif eden ya da satan kimsenin bu projeyle ya da benimle bir ilgisi yok; bu isimleri kullanan şüpheli hiçbir şeye güvenmeyin.</sub></p>
+<p align="center"><sub>Önce sizin güvenliğiniz: sponsorlar burada bir logo ve bir bağlantı, sosyal medyada da bir teşekkür alır. Ücretli tavsiye yok, üçüncü taraf yapay zekâ API aracı satıcıları için kurulum rehberi de yok; böylece burada hiçbir şey kodunuzu, anahtarlarınızı ya da verilerinizi sizin seçmediğiniz bir yere yönlendirmez.</sub></p>
+
+<p align="center"><sub><b>Rust Anything'in hiçbir coin'i ya da token'ı yok.</b> Böyle bir şey teklif eden ya da satan kimsenin bu projeyle ya da benimle bir ilgisi yok; bu isimleri kullanan şüpheli ya da güvenilmez hiçbir şeye güvenmeyin.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -117,138 +350,31 @@ Rust Anything ücretsiz ve açık kaynaktır. İşinize yarıyorsa, sponsor olma
 
 <p align="center">Şirket olarak sponsorluk ya da başka bir konu mu? <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
 
-<p align="center">Bir kod tabanını Rust'a mı taşıyorsunuz? Rust geçişleri için danışmanlık veriyorum: <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
-
-## Hızlı başlangıç
-
-Bunu kodlama ajanınıza yapıştırın:
-
-```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
-```
-
-Ya da kendiniz kurun:
-
-```sh
-cargo install rust-anything   # ya da: npm install -g rust-anything
-rust-anything setup           # Claude Code, Codex, Cursor, Gemini CLI ve OpenCode'a ekler
-rust-anything doctor          # orijinalinizin ihtiyaç duyduğu çalışma ortamlarını denetler, her biri için çözümüyle
-```
-
-Ya da bir paket yöneticisiyle (`.deb` her [release](https://github.com/erkamyaman/rust-anything/releases/latest) ile birlikte gelir; ayrıntılar: [kurulum](install.md#package-managers)):
-
-```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
-scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
-scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
-nix run github:erkamyaman/rust-anything                                # Nix
-```
-
-> [!WARNING]
-> Kayıt, orijinalin gerçek kodunu çalıştırır. Bir kopya üzerinde çalışın ve sunucuyu bir test veritabanına yönlendirin.
-> `record --sandbox` ve `app record --sandbox` onu ağ erişimi olmadan, repo salt okunur hâlde ve bir CPU sınırıyla çalıştırır (macOS'te sandbox-exec, Linux'ta bubblewrap; `doctor` bunun olup olmadığını kontrol eder). macOS'te bellek sınırı yoktur ve Linux yolu henüz çalıştırılmadı (bkz. [STATUS.md](STATUS.md)).
-
-> [!TIP]
-> **Ajanlar:** kurulum adımları, tüm komutlar ve port etme akışı için [rustanything.ai/llms.txt](https://rustanything.ai/llms.txt) dosyasını okuyun.
-
-## Nasıl çalışır
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/tr-dark.svg">
-    <img src="assets/how-it-works/tr-light.svg" width="880" alt="analyze neyin port edileceğini planlar; rust-anything go köprü kurar, kaydeder, portu ajanınıza yazdırır ve gate'ten geçirir, kaydedilen her vaka eşleşene kadar tekrarlar; ardından enable çağıranları Rust'a geçirir">
-  </picture>
-</p>
-
-**Ne zaman bitmiş sayılır.** Testleriniz değil, davranış. `record` orijinali üretilmiş ve verilmiş girdilerle çalıştırır ve her çağrının döndürdüğünü, fırlattığını ve yazdırdığını kaydeder. Bir port, `gate` geçtiğinde biter: kaydedilen her vaka eşleşir (hata türleri dahil); fmt, clippy, `cargo test`, `unsafe` kontrolü, stub kontrolü ve porta yapıştırılmış kayıtlı cevap kontrolü de geçer. Hata mesajları varsayılan olarak yok sayılır. `record --messages` onları sonraki her `diff` ve `gate` çalışmasında karşılaştırır. Go ve Swift, Swift trap'leri dışında, mesajları `--messages` olsa da olmasa da karşılaştırır. Kendi testleriniz de çalışır.
-
-**Bir ispat değil.** Rust Anything, bir port'un çalıştırdığı vakalarda orijinal programla aynı davrandığını kontrol eder. [Anneal](https://github.com/google/anneal) ise Rust kodunu bir spesifikasyona karşı ispatlar, örneğin `unsafe` kodunun tanımsız davranıştan arınmış olduğunu. `unsafe` tutan bir port ikisine birden sahip olabilir: Anneal kuruluysa `gate` onu çalıştırır ve bir `anneal` satırı yazdırır.
-
-**Python yorumlayıcısını seçin.** `RUST_ANYTHING_PYTHON` değişkenini sanal ortamınızdaki Python çalıştırılabilir dosyasına ayarlayın. Python için kayıt, diff, `gate`, build ve enable bu yorumlayıcıyı kullanır. `doctor` seçilen çalıştırılabilir dosyayı gösterir. `record --from-tests` için `--` sonrasında verdiğiniz test komutu olduğu gibi çalışır.
-
-**Testleriniz vakaya dönüşür.** `record --from-tests -- npx jest` (ya da `pytest`) orijinalin kendi test takımını çalıştırır ve birime yaptığı her çağrıyı kaydeder. `--pin-clock` iki tarafta da saati ve rastgele sayıları sabitler, böylece tarihe bağlı kod da eşleşebilir.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-app-dark.svg">
-    <img src="assets/how-it-works-app-light.svg" width="880" alt="Bütün bir uygulamayı port etmek: analyze planlar, kararları siz verirsiniz, app record gerçek davranışını kaydeder, front door Rust'ı orijinalin önünde çalıştırır, birimler hiçbir şey orijinale düşmeyene kadar birer birer taşınır, sonra lift geriye saf bir Rust uygulaması bırakır">
-  </picture>
-</p>
-
-**Bütün uygulamalar: CLI'lar ve sunucular.** `app record` bir CLI'ı (çıkış kodu, stdout, stderr, yazılan dosyalar) ya da `--http` ile bir sunucunun her isteğe verdiği cevapları kaydeder. `app front-door`, giriş noktasını üstlenen ve henüz port edilmemiş her şeyi orijinale devreden bir Rust ikilisi olan `rust/app` iskeletini kurar. `app wire` birimleri birer birer taşır, fallback oranı sıfıra inerken `app replay` %100'de kalmalıdır ve `app lift` geriye saf bir Rust uygulaması bırakır.
-
-**Yan etkiler de sayılır.** Webhook'u ya da e-postayı göndermeyi unutan bir port başarısız olmalıdır. `app record --effects http,smtp` (ya da `--effect-env WEBHOOK_URL=http-url`) uygulamayı giden her çağrıyı ve e-postayı kaydeden yerel yedeklere yönlendirir, `--db-dump "sqlite3 app.db .dump"` ise her istekten sonra veritabanını kaydeder; replay portun da aynısını yaptığını kontrol eder.
-
-**`app lift` neyi bekler.** `rust-anything obligations <repo>` orijinalin sunduklarını listeler (export'lar, komutlar, flag'ler, route'lar, ortam değişkenleri, bilerek hata verdiği yerler), `--evidence` ise her maddeyi onu çalıştıran kaydedilmiş vakalara bağlar. `obligations --check`, `app lift`'i hâlâ neyin engellediğini söyler: hiçbir vakanın çalıştırmadığı bir madde, kimsenin onaylamadığı bir aile, `...` satırı içeren beklenen bir dosya, front door'un düştüğü ve hiçbir vakanın açıklamadığı bir fallback. Yalnızca export'lar eksiksiz listelenebilir; geri kalanı dedektörlerin tanıdıklarıdır ve bunu bir insan onaylar (`obligations attest`) ya da bir maddeyi gerekçesiyle muaf tutar (`obligations waive`); her karar bir ADR yazar. MCP sunucusu `obligations`, `obligations_check` ve `obligations_fallbacks` sunar; ilk ikisi yalnızca okur, üçüncüsü yalnızca `write` ya da `inputs` verildiğinde yazar ve hiçbiri muaf tutmaz, onaylamaz ya da bir vakayı bir yükümlülüğe bağlamaz: karar size kalır. Önceki bir sürümle yapılmış bir port, `obligations <repo> --check` hiçbir şey listelemeyene kadar bir sonraki `app lift`'te durur.
-
-**Orijinal değişmeye devam mı ediyor?** `app drift` orijinali kendi kaydına karşı yeniden oynatır ve artık farklı cevap verenleri listeler; [GitHub Action](install.md#in-ci) da her push'ta `gate` çalıştırır.
-
-**Kararları siz verirsiniz.** Portun davranışını düzelttiğinizde `rules --add "<rule>"` bunu saklar ve sonraki her ajan istemi onu içerir. rust-anything'in yazdığı her şey `<repo>/rust/` içinde durur.
-
-**Rapor mu, taşıma mı, siz seçin.** `analyze` ve `profile` yalnızca rapor verir: neyin port edileceğine dair sıralı bir plan ve gerçek bir iş yükü altında neyin sıcak olduğu. Bunlar düz komutlardır, bu yüzden rapor hiç token harcamaz. `go` bir birimi taşır: en sıcak fonksiyon için köprü kurar, onu kaydeder, portu ajanınıza verir, sonra derler, karşılaştırır ve `gate`'ten geçirir; yalnızca her şey eşleşirse devreye alır. `go` için `profile` gerekir, bu yüzden TS/JS, Python, Go, Ruby ve Java için çalışır; TS/JS ve Python'da birimi yerinde devreye alır (`disable` yeniden kapatır), diğerlerinde `gate` ve `bench`'ten sonra durur. PowerShell birimleri `bridge`, `record`, `diff`, `gate` ve `enable` adımlarından elle geçer: `profile` PowerShell çalıştırmaz.
-
-**Bir çalıştırma ne kadar sürer.** Bir `go` çalıştırması bir birimi port eder ve en fazla `--rounds` ajan turu kullanır (varsayılan 3): biri port için, sonra başarısız her diff ya da gate için bir tane. Bütün bir uygulama birim başına bir çalıştırmadır, yani herhangi birinden sonra durabilirsiniz.
-
-**Plan için ucuz model, port için güçlü model.** Plan için model gerekmez. Port için herhangi bir ajan komutu verin: `rust-anything go --agent "claude --model <model>" -- <workload>`.
-
-**Ajanlar.** `rust-anything setup` onu Claude Code, Codex, Cursor, Gemini CLI ve OpenCode'a ekler. Diğer MCP istemcileri `rust-anything mcp` çalıştırabilir; skill ayrıca `npx skills add erkamyaman/rust-anything` ile tek başına da kurulur (bkz. [kurulum](install.md)).
-
-## Shopify bunu nasıl yaptı
-
-Shopify, Storefront Renderer'ını yaklaşık 90 günde, Black Friday'e yetişecek şekilde Ruby'den Rust'a yeniden yazdı. Rust'ı ajanlar yazdı, Ruby davranışının kaydedilmiş örnekleri (onlar bunlara spec diyor) her değişikliği değerlendirdi: [90 days to Black Friday](https://shopify.engineering/rust) (Logan Martel, Aralık 2026). Makaledeki rakamlarla:
-
-- ilk gün 20 spec geçti, sonunda 34,000'den fazlası;
-- Black Friday'e kadar 20,000'e yakın PR merge edildi;
-- Ruby'nin yarısı kadar CPU ve yarısı kadar medyan yanıt süresi; medyan sunucu yanıt süresi %48 düştü;
-- Black Friday ve Cyber Monday'in beş gününde yaklaşık 350 milyar istek, tek bir incident yaşanmadan.
-
-Shopify, Rust Anything kullanmadı. Yaklaşım aynı, sizin uygulamanız için paketlenmiş hali: kaydedilen case'ler spec'lerdir, `diff`, `gate` ve `app replay` her değişikliği yerelde değerlendirir, `fuzz --keep`, `shadow` ve `app shadow --keep` kimsenin yazmadığı case'leri bulur, front door da bir kill switch ile her seferinde bir birimi taşır. Yazılarının öğrettikleri ve her parçayı hangi komutun yaptığı: [porting rehberi](porting-guide.md) ve [rollout](rollout.md).
-
-## Diller
-
-| Dil | Durum | Nerede denendi |
-| --- | --- | --- |
-| TypeScript/JavaScript | Doğrulandı | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
-| Python | Doğrulandı | CPython'ın `colorsys` modülü (2,400/2,400 vaka) |
-| Go | Doğrulandı | Go'nun `path` paketi (2,642/2,642) |
-| Ruby | Doğrulandı | Ruby 3.3'ten `shellwords` (1,617/1,617) |
-| Java | Doğrulandı | Bir cephe arkasında JDK 21 (4,492/4,492) |
-| C | Doğrulandı | ffmpeg'in libavutil'i, glibc |
-| C# | Doğrulandı | Google.Protobuf (2,941/2,941) |
-| PHP | Doğrulandı | PEAR `XML_Util` (1,838/1,838) |
-| Kotlin | Test edildi | bu reponun fixture'ları; bir TV'de Android, 291 vakanın 279'u eşleşti, 12'si henüz incelenmedi |
-| PowerShell | Test edildi | bu reponun fixture'ları |
-| Swift | Test edildi | bu reponun fixture'ları |
-
-**Doğrulandı**, başkasının yazdığı gerçek kod üzerinde baştan sona port edildi demektir; **Test edildi**, bu reponun fixture'lar üzerindeki testleriyle kapsandı demektir. Her çalıştırma, tarihleri ve nasıl kontrol edildiğiyle: [STATUS.md](STATUS.md).
-
-## Komutlar
-
-| Komut | Ne yapar |
-| --- | --- |
-| `rust-anything go -- <workload>` | Profil çıkarır, en sıcak fonksiyon için köprü kurar, onu kaydeder, portu ajanınıza verir, gate'ten geçirir, devreye alır |
-| `rust-anything analyze <repo>` | Sıralı taşıma planı: birimler, hazırlık, riskler, bağımlılıklar |
-| `rust-anything profile <repo> -- <workload>` | Gerçek bir iş yükü altında neyin sıcak olduğu, neyin port edileceği ya da toplu çağrılacağı |
-| `rust-anything bridge <repo> <unit>` | Bir birim için bağlamaları olan Rust crate'i, stub'lar `src/port.rs` içinde |
-| `rust-anything record <crate>` | Orijinalin döndürdüğünü, fırlattığını ve yazdırdığını kaydeder (`--inputs`, `--from-tests`, `--pin-clock`) |
-| `rust-anything explore <crate>` | Bir class'ın ulaştığı her durum, her biri en kısa çağrı dizisiyle (`--dot` grafiği çizer) |
-| `rust-anything diff <crate>` | Kaydedilen her vakayı Rust modülüne karşı yeniden oynatır |
-| `rust-anything bench <crate>` | Orijinali ve Rust'ı kaydedilen vakalarda ölçer, köprü dahil |
-| `rust-anything fuzz <crate>` | İki taraftan da yeni girdiler: kaydın kapsamadığı şeyler |
-| `rust-anything gate <crate>` | Bitmiş sayılmanın tanımı |
-| `rust-anything selftest` | Geçici bir klasöre yanlış portlar koyar ve `diff` ile `gate`in her birini reddettiğini kontrol eder |
-| `rust-anything enable` / `disable <crate>` | Çağıranları Rust'a geçirir ya da geri alır |
-| `rust-anything report <crate>` | `REPORT.md` ve bir pull request için kart |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Bütün bir CLI'ı ya da sunucuyu port eder |
-| `rust-anything obligations <repo>` | Orijinalin sundukları, `--check` ile de `app lift`'i hâlâ neyin engellediği |
-| `rust-anything result <id>` | Tamamı verilemeyecek kadar büyük bir sonucun bir kısmını okur (`--detail summary` ya da `auto` onu saklar): JSON pointer, `--match` ve sayfalarla |
-| `rust-anything rules <repo> --add "<rule>"` | Düzelttiğiniz davranış, sonraki her portta korunur |
-| `rust-anything map <repo>` | Her birim, crate'i, vakaları ve son diff'i |
-| `rust-anything cases <crate>` | Fonksiyon başına: vakalar, hata fırlatanların oranı, en sık hatalar; `--stats` argüman ve sonuç başına değer türlerini ekler; `--minimize` yeni bir şey katmayan vakaları listeler |
-| `rust-anything log <repo>` | Her devreye alma ya da kapatma, her wire, lift ve gate sonucu, `rust/audit.jsonl` dosyasından |
-| `rust-anything setup` / `doctor` / `mcp` | Ajanlar için kurulum, çalışma ortamı kontrolü, MCP sunucusu |
-
 ## Lisans
 
-[MIT](../LICENSE-MIT) © [Erkam Yaman](https://github.com/erkamyaman). Reponuzdaki portlar ve üretilmiş kod sizindir.
+[MIT](../LICENSE-MIT) ile lisanslanmıştır. © [Erkam Yaman](https://github.com/erkamyaman). Reponuzdaki port'lar ve üretilmiş kod sizindir.
+
+Aksini açıkça belirtmediğiniz sürece, rust-anything'e dahil edilmek üzere bilerek gönderdiğiniz her katkı, ek hüküm ya da koşul olmaksızın MIT ile lisanslanır.
+
+## Topluluk
+
+### Proje etkinliği
+
+![Örneklenmiş GitHub star'ları ve günlük npm paket indirmeleri](assets/activity.svg)
+
+Her nokta, örnekleme anında hâlâ duran her bininci GitHub star'ının tarihini gösterir. Grafik etiketleri çizilen en yüksek değerleri gösterir. Çubuklar ana npm paketinin günlük indirmelerini sayar. CI ve tekrarlanan kurulumlar da sayılır. [Tarihli veri](assets/activity.csv) · `python3 scripts/readme-activity.py --refresh` ile [Python ve GitHub CLI kullanarak yenileyin](../scripts/readme-activity.py).
+
+### Katılın
+
+<p>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="Trendshift'te günlük Rust sıralaması" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="Trendshift'te haftalık Rust sıralaması" width="250" height="55"/></a>
+</p>
+
+Sorular ve fikirler için [Discord](https://discord.gg/FXhUEA8eBR). Hatalar ve istekler için [issues](https://github.com/erkamyaman/rust-anything/issues).
+
+Her contributor kendi dilinde bir rozet ve paylaşım kartları alır: [sizinkini bulun](https://github.com/erkamyaman/rust-anything/discussions/1508).
+
+### Kripto token yok
+
+Rust Anything'in hiçbir coin'i ya da token'ı yok ve hiçbir zaman olmayacak. Onun ya da benim adımı kullanan bir token bizim değildir, bu proje için para toplamaz ve desteklenmez. Lütfen satın almayın.
