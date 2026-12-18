@@ -89,6 +89,29 @@ fn upstream(responses: Vec<&'static str>) -> (SocketAddr, std::thread::JoinHandl
 }
 
 #[test]
+fn unsupported_transfer_coding_returns_501_and_closes_only_that_request() {
+    const OK: &str = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
+    let root = scratch("unsupported-transfer-coding");
+    let out = root.join("cases");
+    let (original, server) = upstream(vec![OK]);
+    let (child, addr) = start(&out, original, 1, false);
+
+    let rejected = request(
+        addr,
+        "POST /upload HTTP/1.1\r\nTransfer-Encoding: gzip, chunked\r\n\r\n",
+    );
+    assert!(
+        rejected.starts_with("HTTP/1.1 501 Not Implemented"),
+        "{rejected:?}"
+    );
+    assert_eq!(request(addr, "GET / HTTP/1.1\r\n\r\n"), OK);
+
+    let result = child.wait_with_output().unwrap();
+    assert!(result.status.success(), "{result:?}");
+    assert_eq!(server.join().unwrap().len(), 1);
+}
+
+#[test]
 fn default_forwards_once_and_keeps_no_paths_headers_or_bodies() {
     const REPLY: &str = "HTTP/1.1 200 OK\r\nSet-Cookie: private-cookie\r\nTransfer-Encoding: chunked\r\n\r\n7\r\nprivate\r\n0\r\n\r\n";
     let root = scratch("private");

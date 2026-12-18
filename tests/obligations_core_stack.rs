@@ -152,6 +152,39 @@ fn deep_python_does_not_crash_the_command() {
 }
 
 #[test]
+fn a_long_chain_in_a_file_smaller_than_the_biggest_does_not_crash_the_command() {
+    let flat = "export const z = 1;\n".repeat(5_000);
+    let chain = format!(
+        "export const a = x{};\nexport const K = process.env.K;\n",
+        ".b".repeat(20_000)
+    );
+    let repo = Repo::new(
+        "deep-not-biggest",
+        &[
+            ("package.json", PACKAGE),
+            ("src/index.js", &chain),
+            ("src/big.js", &flat),
+            ("src/small.js", "export const s = 1;\n"),
+        ],
+    );
+    assert_survives(&repo, ".b x 20000 next to a bigger file");
+
+    let flat = "z = 1\n".repeat(20_000);
+    let chain = format!("a = x{}\n", ".b".repeat(20_000));
+    let repo = Repo::new(
+        "py-deep-not-biggest",
+        &[
+            ("pyproject.toml", PYPROJECT),
+            ("app/main.py", &chain),
+            ("app/big.py", &flat),
+            ("app/small.py", "s = 1\n"),
+        ],
+    );
+    let (ok, stderr, _) = run(&repo);
+    assert!(ok, "python chain next to a bigger file: {stderr}");
+}
+
+#[test]
 fn a_python_file_too_deep_to_read_says_so_and_not_that_all_is_built() {
     let source = format!(
         "import os\nK = os.getenv('K')\na = {}1{}\n",

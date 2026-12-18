@@ -50,7 +50,7 @@ pub fn repo_of(path: &Path) -> PathBuf {
 /// `root` that is not a folder: that says nothing about which repository the folder belongs to.
 fn named_root(crate_dir: &Path) -> Option<PathBuf> {
     let text = std::fs::read_to_string(crate_dir.join(MANIFEST)).ok()?;
-    let raw: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let raw: serde_json::Value = serde_json::from_str(crate::lang::without_bom(&text)).ok()?;
     let root = PathBuf::from(raw["root"].as_str()?);
     let root = if root.is_relative() {
         crate_dir.join(root)
@@ -83,7 +83,7 @@ pub fn file(root: &Path) -> PathBuf {
 fn parse(text: &str) -> Vec<String> {
     let mut rules: Vec<String> = Vec::new();
     let mut in_rule = false;
-    for line in text.lines() {
+    for line in crate::lang::without_bom(text).lines() {
         let trimmed = line.trim_start();
         if let Some(rule) = trimmed
             .strip_prefix("- ")
@@ -470,5 +470,13 @@ mod tests {
         assert!(!dir.join(FILE).exists(), "reading writes nothing");
         assert!(add(&dir, &["  ".into()]).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn parse_strips_leading_utf8_bom() {
+        assert_eq!(
+            parse("\u{feff}- keep exact order\n- second rule\n"),
+            vec!["keep exact order", "second rule"]
+        );
     }
 }

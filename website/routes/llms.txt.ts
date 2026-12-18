@@ -43,7 +43,7 @@ Install Rust Anything (npm i -g rust-anything, or cargo install rust-anything) a
 
 ## Optional Pro service
 
-[Pro](https://rustanything.ai/pro) adds a hosted crate index, recipes and [${proSkills.length} migration skills](https://rustanything.ai/pro#skills). The migration-review skill checks for missing inputs around business thresholds and produces a local report. In the [checkout example](https://rustanything.ai/pro#case-study), testing exactly the free shipping threshold caught a delivery charge that two recorded orders and 20 extra comparisons missed. Local verification works without a subscription.
+[Pro](https://rustanything.ai/pro) adds a hosted crate index, recipes and [${proSkills.length} migration skills](https://rustanything.ai/pro#skills). The migration-review skill checks for missing inputs around business thresholds and produces a local report. In the [checkout example](https://rustanything.ai/pro#case-study), testing exactly the free shipping threshold caught a delivery charge that two recorded orders and 20 extra comparisons missed. Local verification works without a subscription. To ask whether Rust is worth it for a project, run \`rust-anything worth-it . -- <workload>\` for the free measured answer; Pro's worth_it_score tool and the worth-it skill add a realistic speedup range and the token cost of each plan from recorded ports ([how it works](https://rustanything.ai/docs/concepts/worth-it)). Rustify's Assess page does the same with a saved Pro key.
 
 Before reporting a speedup, check the backend calls and their effects, then compare the raw samples against the baseline.
 
@@ -63,6 +63,10 @@ ${skillGroups.map(group => '### ' + group.title + '\n\n' +
 - json-server lifted to one Rust binary: 74 MB to 3.5 MB idle memory, 514/514 HTTP cases matching at 0% fallback
 
 [Read the evidence and limits](https://rustanything.ai/verify)
+
+## Founder
+
+[Erkam Yaman](https://rustanything.ai/about) is the founder of Rust Anything (17k+ ⭐), an OSS maintainer and an Angular contributor. He builds [Rustify](https://github.com/erkamyaman/rustify), the desktop app for Rust Anything. See his [profile](https://erkamyaman.dev/llms.txt) for his other projects and open-source programs.
 
 ## Links
 

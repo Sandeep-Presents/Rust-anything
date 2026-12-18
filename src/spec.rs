@@ -201,19 +201,64 @@ fn load_approvals(dir: &Path) -> Result<Approvals> {
     serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))
 }
 
+/// Whether `path` is a symlink whose target is a directory. Symlinks to files remain
+/// ordinary inputs; directory symlinks are skipped so recursive scans cannot loop.
+fn is_directory_symlink(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|link| {
+        link.file_type().is_symlink() && std::fs::metadata(path).is_ok_and(|target| target.is_dir())
+    })
+}
+
 fn files_in(dir: &Path, out: &mut Vec<PathBuf>) {
+    // Best-effort walk for `source_version` and `placeholders_check`: an unreadable folder or
+    // entry skips only that subtree, never the readable files that sort after it.
     let Ok(rd) = std::fs::read_dir(dir) else {
         return;
     };
     let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
     entries.sort();
     for path in entries {
+        // Directory symlinks can point to this folder or one of its ancestors. Do not
+        // follow them: case hashing must terminate even when inputs contain a symlink cycle.
+        if is_directory_symlink(&path) {
+            continue;
+        }
         if path.is_dir() {
             files_in(&path, out);
         } else {
             out.push(path);
         }
     }
+}
+
+/// The files under `dir`, in order; a folder that is not there holds none, and one that is there
+/// but cannot be listed is an error naming it. The case hash reads every file a folder holds, so
+/// an unreadable folder must not read as an empty one: the hash it made left the inputs out, and
+/// the case then read as changed once the folder's mode was restored.
+fn files_in_checked(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(rd) => rd,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        // A regular file in an optional folder slot (a stray `<case>.out`, an `fs.base` that names
+        // a file) holds no files; replay does not read it as a folder either.
+        Err(_) if std::fs::metadata(dir).is_ok_and(|meta| !meta.is_dir()) => return Ok(()),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", dir.display())),
+    };
+    let mut entries: Vec<_> = entries
+        .collect::<std::io::Result<Vec<_>>>()
+        .with_context(|| format!("reading {}", dir.display()))?
+        .into_iter()
+        .map(|e| e.path())
+        .collect();
+    entries.sort();
+    for path in entries {
+        if path.is_dir() {
+            files_in_checked(&path, out)?;
+        } else {
+            out.push(path);
+        }
+    }
+    Ok(())
 }
 
 /// The hash `spec approve` records and `spec check` compares: whole, or an error.
@@ -235,7 +280,7 @@ fn case_hash(cases: &Path, name: &str) -> Result<String> {
         .filter(|p| p.is_file())
         .collect();
     for side in ["in", "out"] {
-        files_in(&cases.join(format!("{name}.{side}")), &mut files);
+        files_in_checked(&cases.join(format!("{name}.{side}")), &mut files)?;
     }
     let base = std::fs::read_to_string(cases.join(format!("{name}.toml")))
         .ok()
@@ -248,7 +293,7 @@ fn case_hash(cases: &Path, name: &str) -> Result<String> {
         });
     if let Some(base) = base {
         let mut inputs = Vec::new();
-        files_in(&cases.join(base), &mut inputs);
+        files_in_checked(&cases.join(base), &mut inputs)?;
         for file in inputs {
             if !files.contains(&file) {
                 files.push(file);
@@ -1316,6 +1361,89 @@ fn real() {
         assert_eq!(after, before, "approve wrote over the approval it had");
     }
 
+    /// An input folder that is there but cannot be listed is not an empty folder: reading it as
+    /// none made `spec approve` save a hash without the inputs in it, and `spec check` then said
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_folder_does_not_hide_its_readable_siblings_from_the_source_scan() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = crate::app::temp_dir("spec-unreadable-sibling").unwrap();
+        std::fs::create_dir_all(root.join("a-private")).unwrap();
+        std::fs::write(root.join("z.rs"), "fn main() {}\n").unwrap();
+        std::fs::set_permissions(
+            root.join("a-private"),
+            std::fs::Permissions::from_mode(0o000),
+        )
+        .unwrap();
+        let hidden = std::fs::read_dir(root.join("a-private"));
+        let mut files = Vec::new();
+        files_in(&root, &mut files);
+        std::fs::set_permissions(
+            root.join("a-private"),
+            std::fs::Permissions::from_mode(0o755),
+        )
+        .unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        if hidden.is_ok() {
+            return; // Running as root: the mode does not hide the folder.
+        }
+        assert!(
+            files
+                .iter()
+                .any(|p| p.file_name().and_then(|n| n.to_str()) == Some("z.rs")),
+            "{files:?}"
+        );
+    }
+
+    #[test]
+    fn a_regular_file_in_an_optional_case_folder_slot_holds_no_files() {
+        let root = crate::app::temp_dir("spec-file-slot").unwrap();
+        let file = root.join("count.out");
+        std::fs::write(&file, "x").unwrap();
+        let mut files = Vec::new();
+        files_in_checked(&file, &mut files).unwrap();
+        assert!(files.is_empty(), "{files:?}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// the case changed after the folder's mode was restored, although nothing in it moved.
+    #[cfg(unix)]
+    #[test]
+    fn an_approve_that_cannot_list_an_input_folder_keeps_the_approvals_it_had() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = crate::app::temp_dir("spec-unreadable-input-folder-approve").unwrap();
+        let app = root.join("demo");
+        new_app(&app, Some("demo")).unwrap();
+        let cases = app.join(CASES);
+        let folder = cases.join("shared");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("input.txt"), "one\ntwo\n").unwrap();
+        std::fs::write(
+            cases.join("count.toml"),
+            "bin.name = \"demo\"\nargs = [\"input.txt\"]\nfs.base = \"shared\"\nfs.sandbox = true\n",
+        )
+        .unwrap();
+        std::fs::write(cases.join("count.stdout"), "2\n").unwrap();
+        approve(&app, &[]).unwrap();
+        let path = app.join(APPROVED);
+        let before = std::fs::read(&path).unwrap();
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let hidden = std::fs::read_dir(&folder);
+        let again = approve(&app, &["count".to_string()]);
+        let after = std::fs::read(&path).unwrap();
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        if hidden.is_ok() {
+            return; // Running as root: the mode does not hide the folder.
+        }
+        let err = again
+            .err()
+            .map(|e| format!("{e:#}"))
+            .unwrap_or_else(|| "approve recorded a hash it could not list".to_string());
+        assert!(err.contains("shared"), "{err}");
+        assert_eq!(after, before, "approve wrote over the approval it had");
+    }
+
     /// The same for a case's own input: an `fs.base` file that cannot be read was hashed as an
     /// empty file, so the approval saved over the real one and the input then read as changed.
     #[cfg(unix)]
@@ -1353,5 +1481,26 @@ fn real() {
             .unwrap_or_else(|| "approve recorded a hash it could not read".to_string());
         assert!(err.contains("input.txt"), "{err}");
         assert_eq!(after, before, "approve wrote over the approval it had");
+    }
+    /// Case input hashing must not recurse forever through self-referential or ancestor
+    /// directory symlinks. Symlinks to regular files remain part of the input set.
+    #[cfg(unix)]
+    #[test]
+    fn case_hash_skips_directory_symlink_cycles() {
+        use std::os::unix::fs::symlink;
+
+        let root = crate::app::temp_dir("spec-symlink-cycle").unwrap();
+        let cases = root.join(CASES);
+        let input = cases.join("hello.in");
+        let nested = input.join("nested");
+        std::fs::create_dir_all(&nested).unwrap();
+        std::fs::write(nested.join("value.txt"), "value").unwrap();
+        symlink(".", input.join("self")).unwrap();
+        symlink("..", nested.join("ancestor")).unwrap();
+
+        let hash = case_hash(&cases, "hello");
+        let _ = std::fs::remove_dir_all(&root);
+
+        assert!(hash.is_ok(), "case hashing failed: {hash:?}");
     }
 }

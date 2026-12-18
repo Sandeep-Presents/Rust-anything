@@ -164,7 +164,8 @@ impl State {
             ),
             read => read.with_context(|| format!("reading {}", path.display()))?,
         };
-        serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))
+        serde_json::from_str(crate::lang::without_bom(&text))
+            .with_context(|| format!("parsing {}", path.display()))
     }
 
     fn save(&self, repo: &Path) -> Result<()> {
@@ -2213,5 +2214,26 @@ mod helper;
 "##;
         let kept = keep_helper_modules(existing, generated, &["alpha"]);
         assert!(kept.contains("mod helper;"), "{kept}");
+    }
+
+    #[test]
+    fn state_load_strips_utf8_bom() {
+        let dir = std::env::temp_dir().join(format!("ra-fd-bom-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("index.ts"), "export function hi() {}\n").unwrap();
+        front_door(&FrontDoorOptions {
+            repo: &dir,
+            library: true,
+            check: false,
+            commands: &[],
+        })
+        .unwrap();
+        let state_path = state_file(&dir);
+        let json = std::fs::read_to_string(&state_path).unwrap();
+        std::fs::write(&state_path, format!("\u{feff}{json}")).unwrap();
+        let loaded = State::load(&dir).unwrap();
+        assert!(loaded.commands.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

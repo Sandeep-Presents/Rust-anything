@@ -214,8 +214,10 @@ pub(crate) fn diff_from(
         );
     }
     let out = crate::harness::fresh_result(crate_dir, "diff")?;
-    driver(crate_dir, m, "diff", &cases, &out, 0, true)?;
-    crate::harness::read_result(crate_dir, &out, "php driver (diff)")
+    let mut cmd = driver_command(crate_dir, m, "diff", &cases, &out, 0, true)?;
+    crate::harness::pass_error_text(&mut cmd, m);
+    let output = crate::harness::watched(&mut cmd, &crate_dir.join(WORK_DIR), &cases);
+    crate::harness::read_driver_result(crate_dir, &out, "PHP driver (diff)", output)
 }
 
 pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow>> {

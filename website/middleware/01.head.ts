@@ -27,6 +27,25 @@ const LOCALE_LINKS = (rest: string) =>
 
 const AUTHOR = { '@type': 'Person', name: 'Erkam Yaman', url: `${SITE_ORIGIN}/about` }
 
+const ORG_ID = `${SITE_ORIGIN}/#organization`
+const ALT_NAMES = ['rust-anything', 'RustAnything']
+
+const ORGANIZATION = {
+  '@type': 'Organization',
+  '@id': ORG_ID,
+  name: 'Rust Anything',
+  alternateName: ALT_NAMES,
+  url: `${SITE_ORIGIN}/`,
+  logo: `${SITE_ORIGIN}/icon-512.png`,
+  founder: AUTHOR,
+  sameAs: [
+    REPO_URL,
+    'https://crates.io/crates/rust-anything',
+    'https://www.npmjs.com/package/rust-anything',
+    'https://www.linkedin.com/company/145507679',
+  ],
+}
+
 const jsonLd = (data: unknown) =>
   `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`
 
@@ -61,9 +80,20 @@ function structuredData(path: string, title: string, description: string): strin
     return jsonLd({
       '@context': 'https://schema.org',
       '@graph': [
+        ORGANIZATION,
+        {
+          '@type': 'WebSite',
+          '@id': `${SITE_ORIGIN}/#website`,
+          name: 'Rust Anything',
+          alternateName: ALT_NAMES,
+          url: `${SITE_ORIGIN}/`,
+          publisher: { '@id': ORG_ID },
+        },
         {
           '@type': 'SoftwareApplication',
           name: 'Rust Anything',
+          alternateName: ALT_NAMES,
+          image: `${SITE_ORIGIN}/og/index.png`,
           applicationCategory: 'DeveloperApplication',
           operatingSystem: 'macOS, Linux, Windows',
           description,
@@ -74,8 +104,9 @@ function structuredData(path: string, title: string, description: string): strin
           license: 'https://opensource.org/licenses/MIT',
           offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
           author: AUTHOR,
+          publisher: { '@id': ORG_ID },
+          sameAs: [REPO_URL, 'https://crates.io/crates/rust-anything', 'https://www.npmjs.com/package/rust-anything'],
         },
-        { '@type': 'WebSite', name: 'Rust Anything', url: SITE_ORIGIN },
       ],
     })
   }
@@ -89,7 +120,7 @@ function structuredData(path: string, title: string, description: string): strin
           description,
           url,
           author: AUTHOR,
-          publisher: { '@type': 'Organization', name: 'Rust Anything', url: SITE_ORIGIN },
+          publisher: { '@type': 'Organization', '@id': ORG_ID, name: 'Rust Anything', url: `${SITE_ORIGIN}/` },
         },
         {
           '@type': 'BreadcrumbList',
@@ -164,7 +195,10 @@ export default defineMiddleware(async (c, next) => {
   const descMatch = head.match(/<meta[^>]*name="description"[^>]*content="([^"]*)"/i)
   const description = descMatch ? decode(descMatch[1]) : DESCRIPTION
   const found = res.status < 400
-  const socialTitle = path === '/pro' ? 'Rust Anything Pro' : title
+  const rest = stripLocale(path)
+  const home = found && (rest === '/' || rest === '')
+  const pageTitle = home ? `Rust Anything: ${title}` : ''
+  const socialTitle = path === '/pro' ? 'Rust Anything Pro' : pageTitle || title
   const tags = [
     descMatch ? '' : `<meta name="description" content="${escapeAttr(description)}">`,
     `<meta property="og:title" content="${escapeAttr(socialTitle)}">`,
@@ -178,7 +212,9 @@ export default defineMiddleware(async (c, next) => {
   ].join('')
   const info = localeInfo(localeOf(path))
   const htmlOpen = `<html lang="${info.lang}"${'rtl' in info && info.rtl ? ' dir="rtl"' : ''}`
-  const rest = stripLocale(path)
   const alternates = found && (rest === '/' || rest.startsWith('/docs/')) ? LOCALE_LINKS(rest) : ''
-  rebuild((html.slice(0, headEnd) + tags + alternates + html.slice(headEnd)).replace(/<html lang="en"/, htmlOpen))
+  const titledHead = pageTitle
+    ? head.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeAttr(pageTitle)}</title>`)
+    : head
+  rebuild((titledHead + tags + alternates + html.slice(headEnd)).replace(/<html lang="en"/, htmlOpen))
 })

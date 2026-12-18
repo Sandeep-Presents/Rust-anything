@@ -25,16 +25,20 @@ export default function About() {
           />
           <h1>About the author</h1>
           <p>
-            I'm Erkam Yaman (kæm), a software engineer in Istanbul. Most days I work inside the Angular codebase, mainly
-            Angular's docs and docs-infra, and I created <a href="https://angularians.dev">Angularians</a>,{' '}
-            <a href="https://slide-ng.dev">slide.ng</a> and <a href="https://angular-docs.tr">angular-docs.tr</a>. I work
-            at Kolay Randevu.
+            I'm Erkam Yaman (kæm), an OSS maintainer based in Istanbul. I founded Rust Anything (17k+ ⭐) and I'm building{' '}
+            <a href="https://github.com/erkamyaman/rustify">Rustify</a>, its desktop app.
           </p>
           <p>
-            I built Rust Anything because moving an app to Rust is a long, complex process, and I wanted to automate
-            it so developers all around the world can ship apps that use less storage and run faster. It doesn't
-            translate code. It records what the original app does and
-            checks every piece of the Rust rewrite against that recording before it moves on.
+            I wanted to move slow code to Rust while keeping the behavior people rely on. Rust Anything records what
+            the original does and replays those same inputs against the Rust version. Rustify lets you do that for a
+            function, a CLI app or an HTTP server.
+          </p>
+          <p>
+            I work at Kolay Randevu and contribute to Angular's docs and tooling. I also created{' '}
+            <a href="https://angularians.dev">Angularians</a>, <a href="https://slide-ng.dev">slide.ng</a> and{' '}
+            <a href="https://angular-docs.tr">angular-docs.tr</a>. I participate in{' '}
+            <a href="https://openai.com/form/codex-for-oss/">Codex for Open Source</a> and{' '}
+            <a href="https://claude.com/contact-sales/claude-for-oss">Claude for Open Source</a>.
           </p>
           <p>
             Two real ports so far, both <a href={REAL_WORLD}>measured and written up</a>: Prettier, 18.8x to 19.8x faster

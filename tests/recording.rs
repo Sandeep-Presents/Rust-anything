@@ -333,6 +333,99 @@ fn records_the_calls_a_ruby_test_suite_makes_with_their_test_and_line() {
 }
 
 #[test]
+fn records_the_calls_a_go_test_suite_makes_without_changing_its_files() {
+    if !common::have("go") {
+        return;
+    }
+    let source = "package textkit\n\nimport \"strings\"\n\nfunc Tag(s string, times int) string {\n\treturn s + strings.Repeat(\"!\", times)\n}\n\nfunc Add(a, b int) int { return a + b }\n\nfunc Skip(_ int) int { return 0 }\n";
+    let root = project(
+        "go",
+        &[
+            ("go.mod", "module example.com/textkit\n\ngo 1.21\n"),
+            ("textkit.go", source),
+            (
+                "textkit_test.go",
+                "package textkit\n\nimport \"testing\"\n\nfunc TestTag(t *testing.T) {\n\tif Tag(\"hi\", 2) != \"hi!!\" {\n\t\tt.Fatal(\"tag\")\n\t}\n\tAdd(1, 2)\n\tAdd(1, 2)\n\tTag(string([]byte{0xff}), 1)\n\tSkip(1)\n}\n",
+            ),
+        ],
+    );
+    let (printed, inputs) = from_tests(&root, "textkit.go", &["go", "test", "."]);
+    let after = std::fs::read_to_string(root.join("textkit.go")).unwrap();
+    let leftovers: Vec<_> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".go") && n != "textkit.go" && n != "textkit_test.go")
+        .collect();
+    let cases = std::fs::read_to_string(root.join("port").join("cases.jsonl")).unwrap();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(after, source);
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+    assert!(printed.contains("Captured 2 calls"), "{printed}");
+    assert!(
+        printed.contains("not captured: Skip (textkit.go): has an unnamed parameter"),
+        "{printed}"
+    );
+    let lines: Vec<serde_json::Value> = inputs
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let tag = lines.iter().find(|l| l["fn"] == "Tag").unwrap();
+    assert_eq!(tag["args"], serde_json::json!(["hi", 2]));
+    assert_eq!(tag["from"]["file"], "textkit_test.go");
+    assert_eq!(tag["from"]["line"], 6);
+    assert_eq!(tag["from"]["test"], "TestTag");
+    assert_eq!(lines.iter().filter(|l| l["fn"] == "Add").count(), 1);
+    assert_eq!(
+        lines.iter().filter(|l| l["fn"] == "Tag").count(),
+        1,
+        "{inputs}"
+    );
+    assert!(cases.contains(r#""ok":"hi!!""#), "{cases}");
+}
+
+#[test]
+fn go_records_the_calls_a_ruby_workload_makes() {
+    if !common::have_ruby_3() {
+        return;
+    }
+    let root = project(
+        "go-rb",
+        &[
+            ("textkit.gemspec", ""),
+            (
+                "lib/textkit.rb",
+                "module Textkit\n  module_function\n\n  def score(s)\n    s.each_char.sum { |c| c.ord % 7 }\n  end\nend\n",
+            ),
+            (
+                "main.rb",
+                "require_relative \"lib/textkit\"\n\n4000.times { |i| Textkit.score(\"word #{i % 40}\") }\n",
+            ),
+        ],
+    );
+    let out = common::cli()
+        .current_dir(&root)
+        .args(["go", "--json", "--lang", "ruby", "--function", "score"])
+        .args(["--", "ruby", "main.rb"])
+        .output()
+        .unwrap();
+    let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_default();
+    let inputs =
+        std::fs::read_to_string(root.join("rust/score-rs/test-inputs.jsonl")).unwrap_or_default();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        json["recording"]["captured"],
+        40,
+        "{json}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(json["stage"], "waiting_for_port", "{json}");
+    assert!(
+        inputs.contains(r#"{"fn":"score","args":["word 0"],"from":{"source":"tests","file":"main.rb","line":3}}"#),
+        "{inputs}"
+    );
+}
+
+#[test]
 fn records_python_test_calls_that_pass_arguments_by_keyword() {
     if !common::have("python3") {
         return;

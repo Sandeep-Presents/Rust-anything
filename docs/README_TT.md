@@ -1,69 +1,302 @@
 <p align="center">
   <a href="https://rustanything.ai/">
-    <img src="assets/logo.png" width="140" height="140" alt="rust-anything крабы">
+    <img src="assets/logo.png" width="140" height="140" alt="Rust Anything кысласы">
   </a>
 </p>
 
 <h1 align="center">Rust Anything</h1>
 
+<p align="center"><b>Rust портын ул алыштыра торган программага каршы тикшерегез.</b></p>
+
 <p align="center">
 <a href="https://crates.io/crates/rust-anything"><img src="https://img.shields.io/crates/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=crates.io" alt="crates.io version"></a>
 <a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
-<a href="https://github.com/erkamyaman/rust-anything/stargazers"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
-<a href="https://discord.gg/FXhUEA8eBR"><img src="https://img.shields.io/badge/discord-join-111111?style=flat&colorA=111111&colorB=b34a1a" alt="Discord"></a>
-<a href="https://github.com/erkamyaman/rust-anything#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a><br>
-<a href="https://rustanything.ai/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Frustanything.ai%2Fbadge-downloads.json&style=flat" alt="Total downloads, crates.io and npm"></a>
+<a href="#проект-активлыгы"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
+<a href="#лицензия"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a>
 </p>
 
-<p align="center">
-Кушымтагызны Rust телендә яңадан языгыз һәм аның элеккечә эшләвен исбатлагыз.
-</p>
+Rust Anything программаның нәрсә эшләгәнен яза, шул ук кертү мәгълүматларын Rust'ка каршы кабат эшләтә һәм икесенең кайда аерылганын күрсәтә. Аны кодлау агенты белән яки агентсыз, җирле эшләтегез. Аккаунт та, телеметрия дә юк.
 
-<p align="center">
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="erkamyaman/rust-anything: #1 Rust repository of the day on Trendshift" width="250" height="55"/></a>
-<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="erkamyaman/rust-anything: #1 Rust repository of the week on Trendshift" width="250" height="55"/></a>
-</p>
+<table>
+<tr>
+<td width="33%" valign="top">
+<img src="assets/mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything</b><br>
+Бушлай, ачык чыганаклы CLI. Оригиналны языгыз, аны Rust'ка каршы кабат эшләтегез, нәтиҗәне gate аша үткәрегез.<br>
+<a href="#урнаштыру">Урнаштыру</a>
+</td>
+<td width="33%" valign="top">
+<img src="assets/pro-mark.svg" width="44" height="44" alt=""><br>
+<b>Rust Anything Pro</b><br>
+Rust'ка тора мы? Чынбарлыкка якын тизләнү диапазоны һәм һәр планның token бәясе, өстәвенә 52 күчерү skill'ы.<br>
+<a href="https://rustanything.ai/pro">Pro'ны карагыз</a>
+</td>
+<td width="33%" valign="top">
+<a href="https://github.com/erkamyaman/rustify"><img src="https://raw.githubusercontent.com/erkamyaman/rustify/main/assets/rustify.png" width="44" height="44" alt=""></a><br>
+<b>Rustify</b><br>
+Mac кушымтасы. Проектны бәяләгез, аннары функцияне, CLI'ны яки HTTP серверны портлагыз.<br>
+<a href="https://github.com/erkamyaman/rustify/releases/latest">Mac өчен йөкләгез</a>
+</td>
+</tr>
+</table>
 
-<p align="center"><b>Документация:</b> <a href="https://rustanything.ai/tt">https://rustanything.ai/tt</a></p>
+[Урнаштыру](#урнаштыру) · [Rust'ка тора мы?](#rustка-тора-мы) · [Сынап карагыз](#сынап-карагыз) · [Нәтиҗәләр](#нәтиҗәләр) · [Телләр](#телләр) · [Боерыклар](#боерыклар) · [Хосусыйлык](#иминлек-һәм-хосусыйлык) · [Документация](https://rustanything.ai/) · [Тәрҗемәләр](translations.md)
 
-<p align="center"><a href="translations.md">🌐 Башка телләр</a></p>
+## Урнаштыру
 
-**[Гамәли мисал · Three-rs](examples/three-rs/README.md)** · [Thomas O’Neill](https://github.com/oneilltomhq) · [three-rs](https://github.com/oneilltomhq/three-rs)
+Cargo урнаштырылган булса, сез ышанган проектта бу боерыкларны берәм-берәм эшләтегез.
 
-<p align="center">
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_ocean.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_ocean.jpg" width="32%" alt="webgpu_ocean"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_tsl_vfx_tornado.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_tsl_vfx_tornado.jpg" width="32%" alt="webgpu_tsl_vfx_tornado"></a>
-  <a href="https://github.com/erkamyaman/three-rs/blob/c66660ca21546b09274d4a63e6b9351b8206b761/examples/webgpu_compute_particles_snow.rs"><img src="https://raw.githubusercontent.com/erkamyaman/three-rs/c66660ca21546b09274d4a63e6b9351b8206b761/docs/gallery/webgpu_compute_particles_snow.jpg" width="32%" alt="webgpu_compute_particles_snow"></a>
-</p>
+```sh
+cargo install rust-anything
+rust-anything doctor
+rust-anything analyze .
+```
 
-Өстәмә 504 кертү махсус үзгәртелгән күчермәдә 63 аерма күрсәтте. Башлангыч Rust кодының нәтиҗәләре 4812 чакыруның барысында да JavaScript белән туры килде.
+`doctor` коралларыгызны тикшерә. Әгәр ул агент көйләнешенең генә юклыгын хәбәр итсә, сез барыбер `analyze` эшләтә һәм түбәндәге мисалны сынап карый аласыз. `analyze` [кандидатларны эшләү вакытындагы бәйлелек буенча тәртипкә сала](how-it-works.md#reading-a-recommendation) һәм модель кулланмыйча яки кодыгызны үзгәртмичә куркынычларны билгели.
 
-[GET /posts · HTTP 200](https://rustanything.ai/verify#replay) · [Проект активлыгы](assets/activity.svg) · [CSV](assets/activity.csv)
+[npm, Homebrew, Scoop, Debian һәм Nix](install.md) · [Кодлау агентыгызны тоташтырыгыз](install.md#agents) · [Документация](https://rustanything.ai/) · [Агент өчен белешмә](https://rustanything.ai/llms.txt)
 
-<details>
-<summary>Тикшерү коралын сынау · Node.js 22.6+, Cargo, rustfmt, Clippy</summary>
+## Rust'ка тора мы?
+
+Нәрсәне дә булса портлаганчы, бер чын эшләтүне үлчәгез. `worth-it` аның профилен төзи һәм җавапны түшәмнән бирә: бер функция бөтенләй вакыт алмаса, бөтен эшләтү иң күбе күпме тизләнә алыр иде.
+
+```sh
+rust-anything worth-it . -- python3 bench.py
+```
+
+```text
+# Is Rust worth it? Worth a closer look
+
+Porting levenshtein (text.py:1) alone could make the whole run up to 9.34x faster,
+at or above the 1.30x target. That is a ceiling: a real port lands below it.
+
+- Best single function: levenshtein (text.py:1), 89% of the run including the calls
+  it makes, ceiling 9.34x
+- Rough agent cost per function: 0.3M to 3.9M tokens (middle 1.1M); 21 of 32
+  recorded ports passed
+```
+
+Проектның үз кодын тулысынча портлау да максатка ирешә алмаса, ул моның урынына **оригиналны калдырыгыз** ди. Token бәясе без язган 32 агент портыннан җыела. [Җавап ничек исәпләнә](https://rustanything.ai/docs/concepts/worth-it)
+
+[Pro](https://rustanything.ai/pro#worth-it) шул ук үлчәүне язылган портлар нигезендә чынбарлыкка якын тизләнү диапазонына, һәр планның token бәясенә һәм үтү өлешенә әйләндерә. Ref'лар, саннар һәм ачык пакет исемнәре генә җибәрелә; функция һәм файл исемнәре компьютерыгызда кала. [Rustify](https://github.com/erkamyaman/rustify) икесен дә Assess битеннән эшли.
+
+## Сынап карагыз
+
+### Порт җавапларны ятлап кына үтә аламы?
+
+Node.js 22.6+, Rust, Cargo, rustfmt һәм Clippy белән бу эчке экспериментны эшләтегез. Ул вакытлы проект булдыра.
 
 ```sh
 rust-anything selftest --lang ts --only hard-coded-table --only good-port
 ```
 
+Безнең v6.1.0 эшләтүдә беренче порт **35 язылган кыйммәтне** үз чыганак кодына күчерде. Gate аны тотты. Дөрес порт үтте. [Тестны карагыз](../tests/selftest.rs).
+
+### Үз портыгыздагы хатаны тотыгыз
+
+TypeScript функциясе юлда `@` бармы-юкмы икәнен тикшерә. Беренче Rust порты `starts_with` куллана. Ул компиляцияләнә һәм `"plain"` кертүен дөрес кире кага, ләкин `"a@b"` кертүен күрми кала.
+
+```text
+comparison: exact
+1/2 cases match
+- hasAt("a@b"): expected {"ok":true}, got {"ok":false}
+  at return $ (value): expected true, got false
+  from inputs (inputs.jsonl:1)
+```
+
+Бер юлны үзгәртегез һәм **шул ук язманы** кабат эшләтегез.
+
+```diff
+-    Ok(text.starts_with('@'))
++    Ok(text.contains('@'))
+```
+
+```text
+2/2 cases match
+pass  held-out    50 fresh and 50 perturbed inputs match the original
+Gate passed.
+```
+
+[Мисалны баштан эшләтегез](examples/first-port.md), агентсыз. Югарыдагы өзекләр ике язылган чакыруны һәм бер gate эшләтүендәге 100 өстәмә чагыштыруны күрсәтә.
+
+**Үтү нәрсәне аңлата.** `diff` портны сайланган кагыйдәләр буенча язма белән чагыштыра. Үткән `gate` портның тотыш, төзелеш сыйфаты һәм тестлар өчен көйләнгән тикшерүләрне үткәнен аңлата. Ярдәм ителгән урыннарда `gate` яңа кертүләрне дә сынап карый. Хисапта [кабул ителгән аермаларны, билгеле хаталарны һәм калдырылган кертүләрне](how-it-works.md#what-loosens-a-verdict) тикшерегез. Сыналмаган кертүләр барыбер башкача эшли ала.
+
+`rust-anything coverage rust/check-rs` белән [язма нәрсәне калдырганын тикшерегез](verification-confidence.md). Дәлилләрне карап чыгу өчен `rust-anything confidence rust/check-rs` эшләтегез.
+
+Үз проектыгыз өчен `rust-anything setup` агентыгызны тоташтыра. Мәсәлән, `node bench.mjs` белән benchmark ясасагыз, `rust-anything go -- node bench.mjs` шул йөкләнешнең профилен төзи һәм портлау биремен әзерли. [Тулы эш барышын эшләтү](how-it-works.md#the-loop) өчен `--` алдыннан `--agent codex` өстәгез; ярдәм ителгән проектларда ул чакыручыларны Rust'ка күчерә ала.
+
+## Кайдан башларга?
+
+| Сезнең сорау | Беренче адым |
+| --- | --- |
+| Минем проект өчен Rust'ка тора мы? | `rust-anything worth-it . -- <your workload>` эшләтегез. Ул бер чын эшләтүне үлчи һәм оригиналны кайчан калдырырга кирәклеген әйтә. |
+| Иң элек кайсы модульне күчерергә? | `rust-anything analyze .` чыгышыннан [күчерү планын укыгыз](how-it-works.md#reading-a-recommendation). |
+| Rust язганчы ук башлап буламы? | [Җирле HTTP трафигын тотыгыз](#бөтен-кушымталар). Тулы сорауларны һәм җавапларны синтетик мәгълүматлар белән генә саклагыз. |
+| Ике сервер да 200 кайтарды. Җавап үзгәрдеме? | [Үзгәртелгән исемнең кабат эшләтүдә үтмәвен карагыз](https://rustanything.ai/verify#replay), аннары [шул ук тикшерүне эшләтегез](../demo/real-world/json-server-rs/README.md#check-the-verifier). |
+| Күпмесе әле оригиналда эшли? | Оригиналны алып ташлаганчы [туры килүләрне fallback'лар белән чагыштырыгыз](#нәтиҗәләр). |
+| Rust тыгыз циклны тизләтерме? | [Тел чиген узуның бәясен үлчәгез](examples/three-rs/README.md#at-what-size-did-batching-pay-off). |
+
+## Ни өчен
+
+Югарыдагы ике чакыру TypeScript функциясенең һәр юлын эшләтте. `"a@b"` урынына `"@ab"` куегыз, һәм дөрес булмаган порт шул ук юл колачы белән ике очракны да үтә. Күчерүнең авыр өлеше **нинди тотыш үзгәрмичә калырга тиешлеген** хәл итү һәм үзгәрешне тотачак кертүләрне сайлау.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/tt-dark.svg">
+    <img src="assets/how-it-works/tt-light.svg" width="880" alt="Проектны анализлагыз, оригиналны языгыз, бер берәмлекне портлагыз һәм нәтиҗәне тикшерегез">
+  </picture>
+</p>
+
+## Нәтиҗәләр
+
+Rust алгы ишеге сорауны оригинал программага кире җибәрә ала. Ул сорау барыбер язмага туры килергә мөмкин. **Rust гына** баганасы шундый fallback'сыз тәмамланган эшләтүләрне генә саный.
+
+| Проект | Язылган туры килүләр | Rust гына | Оригиналга fallback |
+| --- | ---: | ---: | ---: |
+| [Prettier](real-world.md#prettier) | 17,224 / 17,224 | 15,861 (92.1%) | 1,363 (7.9%) |
+| [ESLint](real-world.md#eslint) | 10,585 / 10,585 | 10,204 (96.4%) | 381 (3.6%) |
+| [json-server](real-world.md#json-server) | 514 / 514 | 514 (100%) | 0 (0%) |
+
+Prettier байтка-байт бертөрле чыгыш бирде. ESLint stdout, stderr һәм чыгу кодларында туры килде. Соңгы json-server бинар файлы язылган 514 HTTP сорауның барысына да Node'сыз хезмәт күрсәтте.
+
+Үзгәртелгән язма исеме барыбер 200 кайтарды, һәм кабат эшләтү җавап эчтәлеген 4 нче юлның 17 нче баганасында билгеләде. [Үтмәгән кабат эшләтүне һәм торгызуны карагыз](https://rustanything.ai/verify#replay).
+
+**Тизлек йөкләнешкә бәйле.** Prettier CLI репозиторийның 59 файлында 3.63 s урынына 0.20 s алды (**18×**). Бу отышның күбесе Node башлануыннан качудан килде. 2,360 файлда аерым җылытылган benchmark'та файлга медиана тизләнү якынча **7×** булды. 50 тоташу белән json-server бер эшләтүдә секундына 19,700 урынына 115,000 `GET /posts` сорауга хезмәт күрсәтте.
+
+| Китапханә | Туры килгән / язылган | Эшләтүләр нәрсә күрсәтте |
+| --- | ---: | --- |
+| [ffmpeg libavutil](real-world.md#ffmpeg) | 225,980 / 226,447 | Калган 467 чакыруда билгеләнмәгән C тотышы бар иде. Драйвер аларны калдырды һәм үткәннәр санына кертте. |
+| [Fuse.js](real-world.md#fusejs) | 3,414 / 3,414 | 50,000 юл буенча төгәл булмаган эзләү барлык ядрәләрдә **32×**, бер ядрәдә 5.3× тизрәк булды. |
+| [vercel/ms](real-world.md#vercelms) | 975 / 975 | 100,000 юллык төркемне анализлау барлык ядрәләрдә **18×**, башлангыч тапшыруны кертеп 3.4× тизрәк булды. |
+| [Three-rs математикасы](case-studies.md#three-rs), авторы [Thomas O’Neill](https://github.com/oneilltomhq) | 4,812 / 4,812 | Бер Apple M4'та махсус Rust бәйләнеше бер чакыруга бер кәкре булганда 15 вакыт парының 0ендә, 20 булганда 2сендә һәм 50 булганда 14ендә JS'тан узды. [Барлык 150 пар](../website/content/three-rs-sweeps.json) |
+| [Maskito](real-world.md#maskito) | 16,256 / 16,256 | Тагын 964 читтә калдырылган кертү туры килде. Сан маскасы бер чакыруга **7.6×** тизрәк булды. Телефон үрнәге (0.52×) һәм `parseDate` (0.72×) JavaScript'тан әкренрәк булды. |
+
+Тел чиген узуның бәясен үлчәү өчен `bench` кулланыгыз. Кечкенә функцияләрдә чакыруларны төркемләү бер чакыруның тизлегеннән мөһимрәк булырга мөмкин. [Тулы эшләтүләр, боерыклар һәм чикләүләр](real-world.md)
+
+## Бу ничек эшли
+
+Бер берәмлек өчен `bridge` Rust crate'ын һәм аның бәйләнешләрен булдыра. Оригиналга каршы `record` эшләтегез, `src/port.rs` языгыз, аннары `build`, `diff` һәм `gate` эшләтегез. Чакыручылар чыннан да файда күрәме, тикшерү өчен `bench` кулланыгыз. [Боерыкларны тәртибе белән карагыз](how-it-works.md#the-loop).
+
+<details>
+<summary>Күчерү тикшерү исемлеге</summary>
+
+1. **Иң элек оригиналны языгыз.** Интеграция тестларыннан, golden файллардан яки чын сорауларның чистартылган мисалларыннан башлагыз. Ярдәм ителгән урыннарда `record --from-tests` кулланыгыз. Хаталарны һәм [күзәтелә торган ян йогынтыларны](how-it-works.md#what-a-call-is-compared-on) кертегез.
+2. **Бер тапкырга бер кисәкне күчерегез.** Аерым кире кайтара алырлык модульне һәм аның endpoint'ларын сайлагыз. Ике версияне дә эшләп торган хәлдә калдырыгыз. Ярдәм ителгән урыннарда `shadow` оригинал әле җавап биргәндә чакыруларны чагыштыра.
+3. **Интерфейсны ачык итегез.** Тел бәйләнешләрен, C ABI'ны яки уртак сорау һәм җавап схемасын кулланыгыз. Оригинал язманы тикшерү һәм шул ук очракларны төзелгән Rust бәйләнешләре аша кабат эшләтү өчен [`contract`](how-it-works.md#check-one-boundary-in-two-jobs) кулланыгыз.
+4. **Кабатлана торган төзәтүләрне автоматлаштырыгыз.** Символларның исемен үзгәртү кебек кабатлана торган үзгәрешләр өчен детерминистик скриптны бер тапкыр карап чыгыгыз, аны fixture'ларда сынагыз һәм чыгышын CI'да кабат эшләтегез. [Проект кагыйдәләре](how-it-works.md#port-rules) агентларга юл күрсәтә. Тестлар тотышны таләп итә.
+5. **AI'ны кайчан кулланырга икәнен сайлагыз.** Бәйләнешләрне генераторга тапшырыгыз. Файдалы булганда агенттан таныш булмаган кодның каралама вариантын язуны яки чик очракларны тәкъдим итүне сорагыз. Портны модельсез язып, һәр тикшерүне эшләтә аласыз.
+6. **Эшкә кертү алдыннан карап чыгыгыз.** Ясалган кодны, аңлатылмаган аермаларны һәм тәкъдим ителгән искәрмәләрне кеше карап чыксын. Хезмәт өчен [кире кайтаруны сынагыз](rollout.md#exercise-the-kill-switch-before-anything-moves), аннары прокси аша трафикның кечкенә өлешен Rust'ка җибәрегез һәм нәтиҗәләрне чагыштырыгыз.
+7. **Отставка датасын билгеләгез.** Җаваплы кешене билгеләгез һәм иске юлны бетерү өчен кирәкле дәлилләр турында килешегез. Күчү алдыннан чын трафикны тикшерегез, калган fallback'ларны хәл итегез һәм кире кайтару планын раслагыз.
+
+**Булган портны яңартасызмы?** Соңгы gate `known-diffs.jsonl` язмаларының санын гына саклаган булса, ул язмаларны бер тапкыр карап чыгыгыз. Аларны әле дә кабул итсәгез, `gate` боерыгын ул чыгарган `--accept-known-diffs N` белән кабат эшләтегез. Карап чыгылган искәрмәне алыштыру, сан шул ук калса да, хәзер яңа карап чыгуны таләп итә.
+
 </details>
 
+### Бөтен кушымталар
 
-<p align="center">Код базагызны Rust'ка күчерәсезме? Rust'ка күчү буенча консультация бирәм: <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-app-dark.svg">
+    <img src="assets/how-it-works-app-light.svg" width="880" alt="Чын сорауларны языгыз, берәмлекләрне Rust'ка күчерегез һәм оригиналны алып ташлаганчы калган fallback'ларны тикшерегез">
+  </picture>
+</p>
 
-<p align="center"><sub>Бу тәрҗемәне җәмәгатьчелек алып бара, шуңа күрә ул <a href="../README.md">инглизчә README</a> файлыннан калышырга мөмкин.</sub></p>
+**Оригинал сервер гына бармы?** Rust язганчы [җирле HTTP трафигын тотыгыз](whole-apps.md#capture-http-traffic-from-one-server). Бу вакытларны, статус кодларын һәм җавап зурлыкларын яза. Ачык текстлы сорауларны һәм җавапларны кабат эшләтү өчен саклау максатында `--save-cases` синтетик тест мәгълүматлары белән генә өстәгез.
 
-> [!IMPORTANT]
-> **Бернинди крипто токен юк.** Бу проектның бернинди монетасы яки токены юк һәм беркайчан да булмаячак. Бу проектның яки минем исемне кулланган теләсә нинди токен (мәсәлән, pump.fun'да) минеке түгел: мин аны ясамадым, хупламыйм һәм аннан акча алмыйм. Аны сатып алмагыз.
+```sh
+rust-anything app capture --upstream 127.0.0.1:3000 --listen 8080 --out trace-01
+# After stopping capture, inspect the trace offline.
+rust-anything app inspect trace-01 --status 404
+```
+
+CLI яки сервер өчен `app record` чын үзара тәэсирләрне тота. Сезгә мөһим булган ян йогынтыларны, мәсәлән [webhook'ларны, почтаны яки мәгълүмат базасы үзгәрешләрен](whole-apps.md#side-effects-email-webhooks-and-databases) кертегез. `app front-door` кайбер сорауларны Rust'ка эшкәртергә һәм калганнарын җибәрергә мөмкинлек бирә. Һәр route'ны күчергәндә туры килүләрне дә, fallback'ларны да күзәтү өчен `app replay` кулланыгыз.
+
+Бушлыкларны табу һәм тәкъдим ителгән азат итүләрне карап чыгу өчен `rust-anything obligations . --check` эшләтегез. Кабат эшләтү нуль fallback белән үткәч һәм һәр берәмлек үз gate'ын үткәч, `app lift` мөстәкыйль Rust кушымтасы ясый ала. [Бөтен кушымта кулланмасы](whole-apps.md) · [Эшкә кертү һәм кире кайтару](rollout.md) · [Тикшерүнең чикләре](how-it-works.md#what-it-cant-catch)
+
+## Мисаллар
+
+- **[Three-rs](case-studies.md#three-rs)**: утлары ике тапкыр тизрәк хәрәкәт иткән Three.js'ның Rust порты. Дүрт CPU йөкләнеше кабат эшләтелде һәм туры килде; махсус куелган кыска юл 504 яңа кертү аны тотканчы 4,308 тикшерүне үтте.
+- **[Anthropic моны ничек эшләде](case-studies.md#how-anthropic-did-it)**: модельне бер тапкыр эшләтегез, аның чыгышын ике версиягә дә кабат бирегез. Messages API Rust'ка күчерелгәннән соң бер сорауга якынча 70% азрак CPU.
+- **[Shopify моны ничек эшләде](case-studies.md#how-shopify-did-it)**: Storefront Renderer, сакланган мисаллар һәр үзгәрешне бәяләп, якынча 90 көндә Ruby'дан Rust'ка. CPU'ның яртысы һәм медиана җавап вакытының яртысы.
+
+## Телләр
+
+| Тел | Халәт | Нәрсәдә тикшерелде |
+| --- | --- | --- |
+| TypeScript/JavaScript | Расланган | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
+| Python | Расланган | CPython'ның `colorsys` модуле (2,400/2,400 очрак) |
+| Go | Расланган | Go'ның `path` пакеты (2,642/2,642) |
+| Ruby | Расланган | Ruby 3.3 тән `shellwords` (1,617/1,617) |
+| Java | Расланган | Фасад артындагы JDK 21 (4,492/4,492) |
+| C | Расланган | ffmpeg'ның libavutil'ы, glibc |
+| C# | Расланган | Google.Protobuf (2,941/2,941) |
+| PHP | Расланган | PEAR `XML_Util` (1,838/1,838) |
+| Kotlin | Сыналган | бу репозиторийның fixture'лары; бер телевизордагы Android, 291 очракның 279ы туры килде, 12се тикшерелмәде |
+| PowerShell | Сыналган | бу репозиторийның fixture'лары |
+| Swift | Сыналган | бу репозиторийның fixture'лары |
+
+**Расланган** башка кеше язган чын кодта башыннан ахырына кадәр портланган дигәнне аңлата; **Сыналган** бу репозиторийның fixture'лардагы тестлары белән колачланган дигәнне аңлата. Һәр эшләтү, даталары һәм ничек тикшерелүе белән: [STATUS.md](STATUS.md).
+
+## Боерыклар
+
+<details>
+<summary>Боерыклар белешмәсен күрсәтү</summary>
+
+| Боерык | Нәрсә эшли |
+| --- | --- |
+| `rust-anything go -- <workload>` | Йөкләнешнең профилен төзи һәм порт әзерли. Агентны тикшерү һәм benchmark аша үткәрү өчен `--agent` өстәгез. |
+| `rust-anything worth-it <repo> -- <workload>` | Портларга тора мы? Үлчәнгән түшәм, портлау өчен иң яхшы функция һәм якынча token бәясе (`--target 1.5`) |
+| `rust-anything analyze <repo>` | Тәртипкә салынган күчерү планы: берәмлекләр, әзерлек, куркынычлар, бәйлелекләр |
+| `rust-anything profile <repo> -- <workload>` | Чын йөкләнештә нәрсә иң кайнар, нәрсәне портларга яки төркемләргә кирәк |
+| `rust-anything bridge <repo> <unit>` | Бер берәмлек өчен бәйләнешләре булган Rust crate, stub'лар `src/port.rs` эчендә |
+| `rust-anything record <crate>` | Оригинал нәрсә кайтарганын, нәрсә ыргытканын һәм нәрсә чыгарганын яза (`--inputs`, `--from-tests`, `--pin-clock`) |
+| `rust-anything explore <crate>` | Класс ирешә торган һәр халәт, һәрберсе иң кыска чакыру эзлеклелеге белән (`--dot` графны сыза) |
+| `rust-anything diff <crate>` | Портны язма белән чагыштыра һәм аермаларны күрсәтә |
+| `rust-anything bench <crate> --batch-sweep <function>` | Ясалган JS/TS N-API төркеме өчен JS'тан тотрыклы отыш биргән иң кечкенә сыналган зурлыкны таба. [Ысул һәм чикләр](https://rustanything.ai/docs/concepts/bench#find-a-batch-size) |
+| `rust-anything bench <crate>` | Язылган очракларда оригинал һәм Rust вакытын үлчи, күперне кертеп; уртача йөкләнешне һәм Node версиясен күрсәтә, аларның берсе туры килмәсә кисәтә |
+| `rust-anything fuzz <crate>` | Ике якка да яңа кертү мәгълүматлары: язма колачламаган нәрсәләр |
+| `rust-anything gate <crate>` | Язманы, тотышны, төзелешне, тестларны һәм карап чыгу карарларын тикшерә |
+| `rust-anything selftest` | Вакытлы папкага дөрес булмаган портлар куя һәм `diff` белән `gate` һәрберсен кире каккан-какмаганын тикшерә |
+| `rust-anything enable` / `disable <crate>` | Чакыручыларны Rust'ка күчерә яки кире кайтара |
+| `rust-anything report <crate>` | `REPORT.md` һәм pull request өчен карта |
+| `rust-anything contract` | [Оригинал язманы һәм төзелгән күперне](how-it-works.md#check-one-boundary-in-two-jobs) бер-береннән бәйсез тикшерә |
+| `rust-anything app inspect` | [Офлайн HTTP эзләрен](whole-apps.md#inspect-a-capture-offline) статус, ысул һәм тоткарлык буенча фильтрлый |
+| `rust-anything app shadow-replay` | [Язылган бәйлелек чакыруларын](shadow-replay.md) тәртибе белән кабат эшләтә һәм беренче туры килмәүне таба. Чыганактан төзү кирәк. |
+| `rust-anything app client-check` | [Клиент тотышын](shadow-replay.md#check-a-client-port) җиде офлайн тест планына каршы тикшерә. Чыганактан төзү кирәк. |
+| `rust-anything app shadow` | Оригинал җавап биргәндә [бер route астындагы һәр N нче уку соравын](whole-apps.md#shadow-live-traffic) чагыштыра |
+| `rust-anything app capture` | Бер җирле серверны күзәтә һәм теләк буенча кабат эшләтү өчен HTTP очракларын саклый |
+| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Бөтен CLI'ны яки серверны портлый |
+| `rust-anything obligations <repo>` | Оригинал тәкъдим иткән нәрсәләр, `--check` белән `app lift` алдында әле нәрсә киртә булып торганы |
+| `rust-anything result <id>` | Тулысынча бирергә артык зур нәтиҗәнең бер өлешен укый (`--detail summary` яки `auto` аны саклый): JSON pointer, `--match` һәм битләр белән |
+| `rust-anything rules <repo> --add "<rule>"` | Сез төзәткән тотыш, киләсе һәр порт саклый |
+| `rust-anything map <repo>` | Һәр берәмлек, аның crate'ы, очраклары һәм соңгы diff |
+| `rust-anything cases <crate>` | Һәр функция буенча: очраклар, хата ыргытканнарның өлеше, иң еш хаталар; `--stats` һәр аргумент һәм нәтиҗә өчен кыйммәт төрләрен өсти; `--minimize` яңа бернәрсә дә өстәмәгән очракларны күрсәтә |
+| `rust-anything log <repo>` | Һәр кабызу яки сүндерү, һәр wire, lift һәм gate нәтиҗәсе, `rust/audit.jsonl` эченнән |
+| `rust-anything setup` / `doctor` / `mcp` | Агентлар өчен урнаштыру, эшләү мохитләрен тикшерү, MCP сервер |
+
+</details>
+
+## Иминлек һәм хосусыйлык
+
+Язу оригиналның чын кодын эшләтә. Күчермә белән эшләгез һәм серверны тест мәгълүмат базасына юнәлтегез. `record --sandbox` һәм `app record --sandbox` аны челтәрсез, репозиторийны укыр өчен генә хәлдә һәм CPU чикләве белән эшләтә (macOS'та sandbox-exec, Linux'та bubblewrap; `doctor` аның барлыгын тикшерә). macOS'та хәтер чикләве юк, ә Linux юлы әле эшләтелмәде (карагыз: [STATUS](STATUS.md)).
+
+rust-anything сезнең машинада эшли. CLI, аның җирле MCP серверы һәм кушып бирелгән skill сезнең кодны, язмаларны яки нәтиҗәләрне беркая да җибәрми, телеметрия җыймый һәм аккаунт таләп итми. Челтәргә сез яки агентыгыз эшләткән нәрсә генә чыга: Cargo, оригиналга кирәк пакет менеджерлары һәм `gate` `cargo deny` яки `cargo audit` эшләткәндә RustSec мәгълүмат базасы. Тулырак: [Хосусыйлык](privacy.md).
+
+## Консультация
+
+Код базагызны Rust'ка күчерәсезме? Rust'ка күчү буенча консультация бирәм: [hello@rustanything.ai](mailto:hello@rustanything.ai)
 
 ## Спонсорлар
 
-<p align="center">Türkiye 🇹🇷 илендә <a href="https://github.com/erkamyaman">erKam Yaman</a> ясаган<br>
-X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
-Rust Anything бушлай һәм ачык чыганаклы. Эшегезгә ярдәм итсә, спонсорлыгыгыз аны алга этәрә.</p>
+<p align="center">
+  Türkiye 🇹🇷 илендә <a href="https://github.com/erkamyaman">erKam Yaman</a> ясаган<br>
+  X: <a href="https://x.com/RustAnything">@RustAnything</a> · <a href="https://x.com/erkamyaman_ng">@erkamyaman_ng</a><br>
+  Rust Anything бушлай һәм ачык чыганаклы. Эшегезгә ярдәм итсә, спонсорлыгыгыз аны алга этәрә.
+</p>
 
-<p align="center"><sub><b>Rust Anything'ның бернинди coin яки token'ы юк.</b> Аны тәкъдим иткән яки саткан һәркемнең бу проект белән бәйләнеше юк, шуңа күрә бу исемне кулланган шикле бернәрсәгә дә ышанмагыз.</sub></p>
+<p align="center"><sub>Сезнең иминлек беренче урында: спонсорлар монда логотип һәм сылтама, социаль челтәрләрдә рәхмәт сүзе ала. Түләүле тәкъдимнәр юк һәм өченче як AI API сатучылары өчен көйләү кулланмалары юк, шуңа күрә монда бернәрсә дә сезнең кодны, ачкычларны яки мәгълүматларны сез сайламаган урынга юнәлтми.</sub></p>
+
+<p align="center"><sub><b>Rust Anything'ның бернинди coin яки token'ы юк.</b> Аны тәкъдим иткән яки саткан һәркемнең бу проект яки минем белән бәйләнеше юк, шуңа күрә бу исемнәрне кулланган шикле бернәрсәгә дә ышанмагыз.</sub></p>
 
 <p align="center">
   <a href="https://coderabbit.link/er-kam">
@@ -117,138 +350,31 @@ Rust Anything бушлай һәм ачык чыганаклы. Эшегезгә 
 
 <p align="center">Компания буларак спонсорлык яки башка берәр нәрсә? <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
 
-<p align="center">Код базагызны Rust'ка күчерәсезме? Rust'ка күчү буенча консультация бирәм: <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a></p>
-
-## Тиз башлау
-
-Моны код язучы агентыгызга куегыз:
-
-```text
-Install Rust Anything with npm i -g rust-anything, then run rust-anything setup. Run rust-anything go -- <slow command of this app> and finish the port until rust-anything gate passes.
-```
-
-Яки үзегез урнаштырыгыз:
-
-```sh
-cargo install rust-anything   # яки: npm install -g rust-anything
-rust-anything setup           # аны Claude Code, Codex, Cursor, Gemini CLI һәм OpenCode'ка өсти
-rust-anything doctor          # оригиналыгызга кирәк булган эшләү мохитләрен тикшерә, һәрберсе өчен төзәтү юлын күрсәтә
-```
-
-Яки пакет менеджеры белән (`.deb` һәр [релизга](https://github.com/erkamyaman/rust-anything/releases/latest) беркетелгән; тулырак: [урнаштыру](install.md#package-managers)):
-
-```sh
-brew install erkamyaman/tap/rust-anything                              # macOS, Linux
-scoop bucket add erkamyaman https://github.com/erkamyaman/scoop-bucket  # Windows
-scoop install erkamyaman/rust-anything
-sudo apt install ./rust-anything_*_amd64.deb                           # Debian, Ubuntu
-nix run github:erkamyaman/rust-anything                                # Nix
-```
-
-> [!WARNING]
-> Язу оригиналның чын кодын эшләтә. Күчермә белән эшләгез һәм серверны тест мәгълүмат базасына юнәлтегез.
-> `record --sandbox` һәм `app record --sandbox` аны челтәрсез, репозиторийны укыр өчен генә хәлдә һәм CPU чикләве белән эшләтә (macOS'та sandbox-exec, Linux'та bubblewrap; `doctor` аның барлыгын тикшерә). macOS'та хәтер чикләве юк, ә Linux юлы әле эшләтелмәде (карагыз: [STATUS.md](STATUS.md)).
-
-> [!TIP]
-> **Агентларга:** урнаштыру адымнары, барлык боерыклар һәм портлау тәртибе өчен [rustanything.ai/llms.txt](https://rustanything.ai/llms.txt) укыгыз.
-
-## Бу ничек эшли
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works/tt-dark.svg">
-    <img src="assets/how-it-works/tt-light.svg" width="880" alt="analyze нәрсәне портларга кирәклекне планлаштыра; rust-anything go күпер кора, яза, портны агентыгызга тапшыра һәм gate аша үткәрә, язылган һәр очрак туры килгәнче кабатлый; аннары enable чакыруларны Rust'ка күчерә">
-  </picture>
-</p>
-
-**Нәрсә әзер дип санала.** Тестларыгыз түгел, программаның үз-үзен тотышы. `record` оригиналны ясалган һәм бирелгән кертү мәгълүматлары белән эшләтә һәм һәр чакыру нәрсә кайтарганын, нәрсә ыргытканын һәм нәрсә чыгарганын саклый. Порт `gate` үткәч әзер: язылган һәр очрак туры килә (хата төрләре дә), шулай ук fmt, clippy, `cargo test`, `unsafe` тикшерүе, stub тикшерүе һәм портка куелган язылган җавапларны тикшерү дә үтә. Хата хәбәрләре гадәттә исәпкә алынмый. `record --messages` аларны алдагы һәр `diff` һәм `gate` вакытында чагыштыра. Go һәм Swift хәбәрләрне `--messages` белән дә, аннан башка да чагыштыра, Swift trap'лары моңа керми. Үз тестларыгыз да эшли.
-
-**Бу дәлил түгел.** Rust Anything port эшләткән очракларда оригиналь программа белән туры килүен тикшерә. [Anneal](https://github.com/google/anneal) исә Rust кодын спецификациягә каршы исбатлый, мәсәлән `unsafe` кодында билгеләнмәгән тәртип юклыгын. `unsafe` саклаган port икесен дә куллана ала: Anneal урнаштырылган булса, `gate` аны эшләтә һәм `anneal` юлын чыгара.
-
-**Python интерпретаторын сайлагыз.** `RUST_ANYTHING_PYTHON` үзгәрешлесен виртуаль мохитегездәге Python башкарыла торган файлына куегыз. Python өчен язу, чагыштыру, `gate`, build һәм кабызу шул интерпретаторны куллана. `doctor` сайланган башкарыла торган файлны күрсәтә. `record --from-tests` вакытында `--` соңыннан бирелгән тест боерыгы шул килеш эшли.
-
-**Тестларыгыз очракларга әйләнә.** `record --from-tests -- npx jest` (яки `pytest`) оригиналның үз тест җыелмасын эшләтә һәм аның берәмлеккә ясаган һәр чакыруын яза. `--pin-clock` ике якта да сәгатьне һәм очраклы саннарны беркетә, шуңа күрә датага бәйле код та туры килә ала.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/how-it-works-app-dark.svg">
-    <img src="assets/how-it-works-app-light.svg" width="880" alt="Бөтен кушымтаны портлау: analyze аны планлаштыра, карарны сез кабул итәсез, app record аның чын тотышын яза, front door оригинал алдында Rust'ны эшләтә, берәмлекләр бернәрсә дә оригиналга кайтмаганчы берәм-берәм күчә, аннары lift саф Rust кушымтасын калдыра">
-  </picture>
-</p>
-
-**Бөтен кушымталар: CLI һәм серверлар.** `app record` CLI'ны (чыгу коды, stdout, stderr, язылган файллар) яки `--http` белән серверның һәр сорауга биргән җавапларын яза. `app front-door` `rust/app` ясый: керү ноктасын үз өстенә алган һәм әле портланмаган бар нәрсәне оригиналга тапшыручы Rust бинар файлы. `app wire` берәмлекләрне берәм-берәм күчерә, fallback өлеше нульгә төшкәнче `app replay` 100%та торырга тиеш, ә `app lift` саф Rust кушымтасын калдыра.
-
-**Ян тәэсирләр дә исәпкә керә.** Webhook'ны яки хатны җибәрергә онытучы порт уңышсыз булырга тиеш. `app record --effects http,smtp` (яки `--effect-env WEBHOOK_URL=http-url`) кушымтаны һәр чыгучы чакыруны һәм хатны язучы җирле алмаштыручыларга юнәлтә, ә `--db-dump "sqlite3 app.db .dump"` һәр сораудан соң мәгълүмат базасын яза; replay портның да шулай эшләвен тикшерә.
-
-**`app lift` нәрсә көтә.** `rust-anything obligations <repo>` оригинал тәкъдим иткән нәрсәләрне санап чыга (экспортлар, командалар, флаглар, маршрутлар, мохит үзгәрүчәннәре, ул махсус хата белән тәмамланган урыннар), ә `--evidence` һәр пунктны аны тикшерүче язылган очракларга бәйли. `obligations --check` `app lift` алдында әле нәрсә киртә булып торганын әйтә: бер очрак та тикшермәгән пункт, беркем дә расламаган төркем, `...` юлы булган көтелгән файл, front door ясаган һәм бер очрак та аңлатмаган fallback. Экспортларны гына тулысынча санап чыгып була; калганы детекторлар таныган нәрсәләр, аны кеше раслый (`obligations attest`) яки пункттан сәбәбен күрсәтеп баш тарта (`obligations waive`); һәр карар бер ADR яза. MCP сервер `obligations`, `obligations_check` һәм `obligations_fallbacks` тәкъдим итә; беренче икесе укый гына, өченчесе `write` яки `inputs` бирелгәндә генә яза, һәм аларның берсе дә баш тартмый, расламый һәм очракны йөкләмәгә бәйләми: карарны сез кабул итәсез. Элеккерәк версия белән ясалган порт киләсе `app lift` вакытында `obligations <repo> --check` бернәрсә дә санап чыкмаганчы туктап тора.
-
-**Оригинал үзгәрүен дәвам итәме?** `app drift` оригиналны аның язмасына каршы кабат эшләтә һәм хәзер башкача җавап бирүләрне санап чыга, ә [GitHub Action](install.md#in-ci) һәр push саен `gate` эшләтә.
-
-**Карарны сез кабул итәсез.** Портның тотышын төзәткәндә, `rules --add "<rule>"` аны саклый, һәм киләсе һәр агент промпты аны үз эченә ала. rust-anything язган бар нәрсә `<repo>/rust/` эчендә.
-
-**Хисап яки күчерү, үзегез сайлыйсыз.** `analyze` һәм `profile` хисап кына бирә: нәрсәне портларга кирәклекнең тәртипкә салынган планы һәм чын йөкләнештә нәрсә иң күп вакыт алуы. Болар гади боерыклар, шуңа күрә хисап бер токен да тотмый. `go` бер берәмлекне күчерә: иң кайнар функциягә күпер кора, аны яза, портны агентыгызга тапшыра, аннары җыя, чагыштыра һәм `gate` аша үткәрә, барысы да туры килгәндә генә кабыза. `go` өчен `profile` кирәк, шуңа күрә ул TS/JS, Python, Go, Ruby һәм Java өчен эшли; TS/JS һәм Python'да берәмлекне урынында кабыза (`disable` кире сүндерә), калганнарында `gate` һәм `bench`'тан соң туктый. PowerShell берәмлекләре `bridge`, `record`, `diff`, `gate` һәм `enable` адымнарын кул белән уза: `profile` PowerShell'ны эшләтми.
-
-**Бер эшләтү күпме вакыт ала.** Бер `go` эшләтүе бер берәмлекне портлый, иң күбе `--rounds` агент әйләнеше белән (килешү буенча 3): берсе порт өчен, аннары һәр уңышсыз diff яки gate өчен берәр. Бөтен кушымта һәр берәмлеккә бер эшләтүдән тора, шуңа күрә теләсә кайсысыннан соң туктый аласыз.
-
-**План өчен арзан модель, порт өчен көчле модель.** Планга модель кирәкми. Порт өчен теләсә нинди агент боерыгын бирегез: `rust-anything go --agent "claude --model <model>" -- <workload>`.
-
-**Агентлар.** `rust-anything setup` аны Claude Code, Codex, Cursor, Gemini CLI һәм OpenCode'ка өсти. Теләсә кайсы башка MCP клиенты `rust-anything mcp` эшләтә ала, ә skill `npx skills add erkamyaman/rust-anything` ярдәмендә аерым да урнаштырыла ([урнаштыру](install.md) бүлеген карагыз).
-
-## Shopify моны ничек эшләде
-
-Shopify үзенең Storefront Renderer'ын якынча 90 көндә, Black Friday'га өлгереп, Ruby'дан Rust'ка яңадан язды. Rust'ны агентлар язды, ә Ruby тәртибенең сакланган мисаллары (алар аларны spec дип атый) һәр үзгәрешне бәяләде: [90 days to Black Friday](https://shopify.engineering/rust) (Logan Martel, 2026 елның декабре). Мәкаләдәге саннар:
-
-- беренче көнне 20 spec үтте, ахырда 34,000 нән артык;
-- Black Friday'га кадәр 20,000 гә якын PR merge ителде;
-- Ruby белән чагыштырганда CPU ның яртысы һәм медиана җавап вакытының яртысы, серверның медиана җавап вакыты 48% ка кимеде;
-- Black Friday һәм Cyber Monday'ның биш көнендә якынча 350 миллиард сорау, бер генә incident'сыз.
-
-Shopify Rust Anything кулланмады. Бу шул ук алым, сезнең кушымта өчен җыелган: язылган case'лар spec'лар булып тора, `diff`, `gate` һәм `app replay` һәр үзгәрешне җирле бәяли, `fuzz --keep`, `shadow` һәм `app shadow --keep` беркем дә язмаган case'ларны таба, ә front door kill switch белән бер тапкырда бер берәмлекне күчерә. Аларның мәкаләсе нәрсәгә өйрәтә һәм һәр өлешне кайсы боерык башкара: [porting кулланмасы](porting-guide.md) һәм [rollout](rollout.md).
-
-## Телләр
-
-| Тел | Халәт | Нәрсәдә тикшерелде |
-| --- | --- | --- |
-| TypeScript/JavaScript | Расланган | ESLint, Prettier, json-server, Fuse.js, vercel/ms, Maskito |
-| Python | Расланган | CPython'ның `colorsys` модуле (2,400/2,400 очрак) |
-| Go | Расланган | Go'ның `path` пакеты (2,642/2,642) |
-| Ruby | Расланган | Ruby 3.3 тән `shellwords` (1,617/1,617) |
-| Java | Расланган | Фасад артындагы JDK 21 (4,492/4,492) |
-| C | Расланган | ffmpeg'ның libavutil'ы, glibc |
-| C# | Расланган | Google.Protobuf (2,941/2,941) |
-| PHP | Расланган | PEAR `XML_Util` (1,838/1,838) |
-| Kotlin | Сыналган | бу репозиторийның fixture'лары; бер телевизордагы Android, 291 очракның 279ы туры килде, 12се әле тикшерелмәде |
-| PowerShell | Сыналган | бу репозиторийның fixture'лары |
-| Swift | Сыналган | бу репозиторийның fixture'лары |
-
-**Расланган** башка кеше язган чын кодта башыннан ахырына кадәр портланган дигәнне аңлата; **Сыналган** бу репозиторийның fixture'лардагы тестлары белән колачланган дигәнне аңлата. Һәр эшләтү, даталары һәм ничек тикшерелүе белән: [STATUS.md](STATUS.md).
-
-## Боерыклар
-
-| Боерык | Нәрсә эшли |
-| --- | --- |
-| `rust-anything go -- <workload>` | Профильли, иң кайнар функциягә күпер кора, аны яза, портны агентыгызга тапшыра, gate аша үткәрә, кабыза |
-| `rust-anything analyze <repo>` | Тәртипкә салынган күчерү планы: берәмлекләр, әзерлек, куркынычлар, бәйлелекләр |
-| `rust-anything profile <repo> -- <workload>` | Чын йөкләнештә нәрсә иң кайнар, нәрсәне портларга яки төркемләргә кирәк |
-| `rust-anything bridge <repo> <unit>` | Бер берәмлек өчен бәйләнешләре булган Rust crate, stub'лар `src/port.rs` эчендә |
-| `rust-anything record <crate>` | Оригинал нәрсә кайтарганын, нәрсә ыргытканын һәм нәрсә чыгарганын яза (`--inputs`, `--from-tests`, `--pin-clock`) |
-| `rust-anything explore <crate>` | Класс ирешә торган һәр халәт, һәрберсе иң кыска чакыру эзлеклелеге белән (`--dot` графны сыза) |
-| `rust-anything diff <crate>` | Язылган һәр очракны Rust модуленә каршы кабат эшләтә |
-| `rust-anything bench <crate>` | Язылган очракларда оригинал һәм Rust вакытын үлчи, күперне кертеп |
-| `rust-anything fuzz <crate>` | Ике якка да яңа кертү мәгълүматлары: язма колачламаган нәрсәләр |
-| `rust-anything gate <crate>` | Әзерлекнең билгеләмәсе |
-| `rust-anything selftest` | Вакытлы папкага дөрес булмаган портлар куя һәм `diff` белән `gate` һәрберсен кире каккан-какмаганын тикшерә |
-| `rust-anything enable` / `disable <crate>` | Чакыручыларны Rust'ка күчерә яки кире кайтара |
-| `rust-anything report <crate>` | `REPORT.md` һәм pull request өчен карта |
-| `rust-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Бөтен CLI'ны яки серверны портлый |
-| `rust-anything obligations <repo>` | Оригинал тәкъдим иткән нәрсәләр, `--check` белән `app lift` алдында әле нәрсә киртә булып торганы |
-| `rust-anything result <id>` | Тулысынча бирергә артык зур нәтиҗәнең бер өлешен укый (`--detail summary` яки `auto` аны саклый): JSON pointer, `--match` һәм битләр белән |
-| `rust-anything rules <repo> --add "<rule>"` | Сез төзәткән тотыш, киләсе һәр порт саклый |
-| `rust-anything map <repo>` | Һәр берәмлек, аның crate'ы, очраклары һәм соңгы diff |
-| `rust-anything cases <crate>` | Һәр функция буенча: очраклар, хата ыргытканнарның өлеше, иң еш хаталар; `--stats` һәр аргумент һәм нәтиҗә өчен кыйммәт төрләрен өсти; `--minimize` яңа бернәрсә дә өстәмәгән очракларны күрсәтә |
-| `rust-anything log <repo>` | Һәр кабызу яки сүндерү, һәр wire, lift һәм gate нәтиҗәсе, `rust/audit.jsonl` эченнән |
-| `rust-anything setup` / `doctor` / `mcp` | Агентлар өчен урнаштыру, эшләү мохитләрен тикшерү, MCP сервер |
-
 ## Лицензия
 
-[MIT](../LICENSE-MIT) © [Erkam Yaman](https://github.com/erkamyaman). Репозиторийыгыздагы портлар һәм ясалган код сезнеке.
+[MIT](../LICENSE-MIT) лицензиясе буенча. © [Erkam Yaman](https://github.com/erkamyaman). Репозиторийыгыздагы портлар һәм ясалган код сезнеке.
+
+Сез башкача ачык әйтмәсәгез, rust-anything'ка кертү өчен сез белә торып җибәргән һәр өлеш өстәмә шартларсыз MIT лицензиясе буенча бирелә.
+
+## Җәмгыять
+
+### Проект активлыгы
+
+![Сайлап алынган GitHub йолдызлары һәм npm пакетының көндәлек йөкләүләре](assets/activity.svg)
+
+Һәр нокта сайлап алу вакытында әле булган һәр меңенче GitHub йолдызының датасын билгели. График язулары сызылган иң югары кыйммәтләрне күрсәтә. Баганалар төп npm пакетының көндәлек йөкләүләрен саный. CI һәм кабат урнаштырулар да санала. [Даталы мәгълүматлар](assets/activity.csv) · `python3 scripts/readme-activity.py --refresh` белән [Python һәм GitHub CLI ярдәмендә яңартыгыз](../scripts/readme-activity.py).
+
+### Катнашыгыз
+
+<p>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/daily?language=Rust" alt="Trendshift'та көндәлек Rust рейтингы" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/363468" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/363468/weekly?language=Rust" alt="Trendshift'та атналык Rust рейтингы" width="250" height="55"/></a>
+</p>
+
+Сораулар һәм фикерләр [Discord](https://discord.gg/FXhUEA8eBR)'та. Хаталар һәм үтенечләр [issues](https://github.com/erkamyaman/rust-anything/issues)'та.
+
+Һәр өлеш кертүче үз телендә билге һәм бүлешү карточкалары ала: [үзегезнекен табыгыз](https://github.com/erkamyaman/rust-anything/discussions/1508).
+
+### Крипто token юк
+
+Rust Anything'ның бернинди coin яки token'ы юк һәм беркайчан да булмаячак. Аның яки минем исемне кулланган token безнеке түгел, бу проект өчен акча алмый һәм хупланмый. Зинһар, аны сатып алмагыз.

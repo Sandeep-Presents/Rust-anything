@@ -63,6 +63,7 @@ pub fn discover(root: &Path) -> Result<Workspace> {
     let mut packages: Vec<Package> = Vec::new();
     let mut files = Vec::new();
     let root_buf = root.to_path_buf();
+    use crate::walk::Entries;
     let walker = crate::walk::filtered(root, move |e| {
         if !e.file_type().is_some_and(|t| t.is_dir())
             || !SKIP_DIRS.contains(&e.file_name().to_string_lossy().as_ref())
@@ -79,7 +80,7 @@ pub fn discover(root: &Path) -> Result<Workspace> {
     })
     .hidden(true)
     .require_git(false)
-    .build();
+    .entries();
     for entry in walker.flatten() {
         if !entry.file_type().is_some_and(|t| t.is_file()) {
             continue;
@@ -121,7 +122,12 @@ pub fn discover(root: &Path) -> Result<Workspace> {
             ));
         }
     }
-    if packages.is_empty() {
+    let has_unowned_file = files.iter().any(|(path, _)| {
+        !packages
+            .iter()
+            .any(|p| p.dir.is_empty() || path.starts_with(&format!("{}/", p.dir)))
+    });
+    if packages.is_empty() || (!packages.iter().any(|p| p.dir.is_empty()) && has_unowned_file) {
         packages.push(Package {
             name: root
                 .file_name()
@@ -137,8 +143,16 @@ pub fn discover(root: &Path) -> Result<Workspace> {
     packages.dedup_by(|a, b| {
         let same = a.dir == b.dir;
         if same {
-            b.deps.append(&mut a.deps);
-            b.dev_deps.append(&mut a.dev_deps);
+            for dep in a.deps.drain(..) {
+                if !b.deps.contains(&dep) {
+                    b.deps.push(dep);
+                }
+            }
+            for dep in a.dev_deps.drain(..) {
+                if !b.dev_deps.contains(&dep) {
+                    b.dev_deps.push(dep);
+                }
+            }
         }
         same
     });
@@ -3898,5 +3912,67 @@ fun global(key: String): String = Env.getenv(key)
         assert_eq!(kind("Prod.kt"), Some(FileKind::Source));
         assert_eq!(kind("Helper.kt"), Some(FileKind::Test));
         assert_eq!(kind("Spec.kt"), Some(FileKind::Test));
+    }
+
+    #[test]
+    fn discover_synthesizes_root_package_and_deduplicates_merged_deps() {
+        let root = crate::app::temp_dir("kotlin-root-and-dedup").unwrap();
+        std::fs::create_dir_all(root.join("sub/src/main/kotlin")).unwrap();
+        std::fs::write(
+            root.join("sub/build.gradle.kts"),
+            "dependencies {\n    implementation(\"org.slf4j:slf4j-api:2.0.12\")\n    testImplementation(\"org.junit.jupiter:junit-jupiter:5.10.2\")\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("sub/build.gradle"),
+            "dependencies {\n    implementation 'org.slf4j:slf4j-api:2.0.12'\n    implementation 'com.google.guava:guava:33.0.0-jre'\n    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'\n}\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("sub/src/main/kotlin/Sub.kt"), "fun sub() = 1\n").unwrap();
+        std::fs::write(root.join("Main.kt"), "fun main() = 2\n").unwrap();
+
+        let ws = discover(&root).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+
+        assert_eq!(ws.packages.len(), 2);
+        let root_idx = ws.packages.iter().position(|p| p.dir.is_empty()).unwrap();
+        let sub_idx = ws.packages.iter().position(|p| p.dir == "sub").unwrap();
+        assert_eq!(
+            ws.files
+                .iter()
+                .find(|f| f.path == "Main.kt")
+                .unwrap()
+                .package,
+            root_idx
+        );
+        assert_eq!(
+            ws.files
+                .iter()
+                .find(|f| f.path == "sub/src/main/kotlin/Sub.kt")
+                .unwrap()
+                .package,
+            sub_idx
+        );
+        assert_eq!(
+            ws.packages[sub_idx]
+                .deps
+                .iter()
+                .filter(|d| d.as_str() == "org.slf4j:slf4j-api")
+                .count(),
+            1
+        );
+        assert!(
+            ws.packages[sub_idx]
+                .deps
+                .contains(&"com.google.guava:guava".to_string())
+        );
+        assert_eq!(
+            ws.packages[sub_idx]
+                .dev_deps
+                .iter()
+                .filter(|d| d.as_str() == "org.junit.jupiter:junit-jupiter")
+                .count(),
+            1
+        );
     }
 }

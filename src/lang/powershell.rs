@@ -179,8 +179,16 @@ fn manifest_values(source: &str, key: &str) -> Option<Vec<String>> {
             _ => stack.extend(named_children(n).into_iter().rev()),
         }
     }
-    names.dedup();
-    Some(names)
+    let mut unique = Vec::with_capacity(names.len());
+    for name in names {
+        if !unique
+            .iter()
+            .any(|seen: &String| seen.eq_ignore_ascii_case(&name))
+        {
+            unique.push(name);
+        }
+    }
+    Some(unique)
 }
 
 pub(super) fn filter_manifest(root: &Path, path: &str, functions: &mut Vec<ExportedFn>) {
@@ -230,13 +238,14 @@ fn is_test(rel: &str, name: &str) -> bool {
 pub fn discover(root: &Path) -> Result<Workspace> {
     let mut packages: Vec<Package> = Vec::new();
     let mut files = Vec::new();
+    use crate::walk::Entries;
     let walker = crate::walk::filtered(root, |e| {
         !(e.file_type().is_some_and(|t| t.is_dir())
             && SKIP_DIRS.contains(&e.file_name().to_string_lossy().as_ref()))
     })
     .hidden(true)
     .require_git(false)
-    .build();
+    .entries();
     for entry in walker.flatten() {
         if !entry.file_type().is_some_and(|t| t.is_file()) {
             continue;
@@ -262,7 +271,11 @@ pub fn discover(root: &Path) -> Result<Workspace> {
             let module = name[..name.len() - ".psd1".len()].to_string();
             match packages.iter_mut().find(|p| p.dir == dir) {
                 Some(p) => {
-                    p.deps.extend(deps);
+                    for dep in deps {
+                        if !p.deps.iter().any(|seen| seen.eq_ignore_ascii_case(&dep)) {
+                            p.deps.push(dep);
+                        }
+                    }
                     p.name = module;
                 }
                 None => packages.push(Package {
@@ -472,6 +485,13 @@ pub fn scan(source: &str) -> FileFacts {
             let Some(name) = command_name(node, source) else {
                 return;
             };
+            if name == "export-modulemember"
+                && node
+                    .child_by_field_name("command_elements")
+                    .is_some_and(|elements| function_list_details(text(elements, source)).1)
+            {
+                add(&mut facts, Risk::DynamicCode, node);
+            }
             match name.as_str() {
                 "import-module" | "ipmo" | "using" => {
                     let words = command_words(node, source);
@@ -688,6 +708,27 @@ pub fn lookup(module: &str) -> Option<CrateMatch> {
 
 // ---- exports ---------------------------------------------------------------------------------
 
+/// The `T` of `Nullable[T]`, `System.Nullable[T]` or `Nullable[[T]]`, if `t` is one.
+fn nullable_inner(t: &str) -> Option<&str> {
+    let t = t.trim();
+    let lower = t.to_ascii_lowercase();
+    let prefix = if lower.starts_with("system.nullable[") {
+        "system.nullable["
+    } else if lower.starts_with("nullable[") {
+        "nullable["
+    } else {
+        return None;
+    };
+    let inner = t.get(prefix.len()..)?.strip_suffix(']')?.trim();
+    Some(
+        inner
+            .strip_prefix('[')
+            .and_then(|inner| inner.strip_suffix(']'))
+            .unwrap_or(inner)
+            .trim(),
+    )
+}
+
 /// A PowerShell type as written inside `[...]` (`string`, `int[]`, `System.Int64`), in the
 /// dialect; `None` for a .NET object that does not cross as JSON.
 pub fn ps_to_ts(t: &str) -> Option<String> {
@@ -699,6 +740,17 @@ pub fn ps_to_ts(t: &str) -> Option<String> {
         } else {
             format!("{inner}[]")
         });
+    }
+    if let Some(inner) = nullable_inner(t) {
+        let lower = inner.to_ascii_lowercase();
+        let lower = lower.strip_prefix("system.").unwrap_or(&lower);
+        if matches!(lower, "switch" | "management.automation.switchparameter") {
+            return None;
+        }
+        return match ps_to_ts(inner).as_deref() {
+            Some(inner @ ("int" | "number" | "boolean")) => Some(format!("{inner} | undefined")),
+            _ => None,
+        };
     }
     let lower = t.to_ascii_lowercase();
     let lower = lower.strip_prefix("system.").unwrap_or(&lower);
@@ -778,10 +830,10 @@ fn param_block<'t>(function: Node<'t>) -> Option<Node<'t>> {
     None
 }
 
-/// The names `Export-ModuleMember -Function` lists at the top level of a module, or `None`
-/// when it has none (every function is exported).
+/// The statically listed names, or `None` when every function must remain a candidate.
 fn exported_names(root: Node, source: &str) -> Option<Vec<String>> {
     let mut names: Option<Vec<String>> = None;
+    let mut dynamic = false;
     for statement in named_children(root)
         .into_iter()
         .filter(|n| n.kind() == "statement_list")
@@ -802,10 +854,18 @@ fn exported_names(root: Node, source: &str) -> Option<Vec<String>> {
             let elements = command
                 .child_by_field_name("command_elements")
                 .map_or("", |e| text(e, source));
-            list.extend(function_list(elements));
+            let (listed, is_dynamic) = function_list_details(elements);
+            list.extend(listed);
+            dynamic |= is_dynamic;
         }
     }
-    names
+    if dynamic {
+        // A dynamic list cannot be narrowed statically. Keep every function as a
+        // conservative candidate; scan() reports the unresolved export expression.
+        None
+    } else {
+        names
+    }
 }
 
 /// `text` with up to `column` leading spaces taken off every line after the first, which starts
@@ -824,9 +884,15 @@ fn dedent(text: &str, column: usize) -> String {
 /// The names after `-Function` (or in the first position) of `Export-ModuleMember`'s arguments:
 /// a word that starts with `-` outside an array is the next parameter (supporting `-Function:Val`
 /// colon syntax), unless a comma comes before it.
+#[cfg(test)]
 fn function_list(arguments: &str) -> Vec<String> {
+    function_list_details(arguments).0
+}
+
+fn function_list_details(arguments: &str) -> (Vec<String>, bool) {
     let mut param = "-function".to_string();
     let mut list = Vec::new();
+    let mut dynamic = false;
     let (bytes, mut i, mut depth, mut after_comma) = (arguments.as_bytes(), 0, 0usize, false);
     // Look through the same trivia when deciding whether a comma extends this parameter.
     let skip_trivia = |mut k: usize| {
@@ -862,6 +928,9 @@ fn function_list(arguments: &str) -> Vec<String> {
                 i += 2;
             }
             b'(' => {
+                if param.starts_with("-f") && (i == 0 || bytes[i - 1] != b'@') {
+                    dynamic = true;
+                }
                 depth += 1;
                 after_comma = false;
                 i += 1;
@@ -910,6 +979,9 @@ fn function_list(arguments: &str) -> Vec<String> {
                 let word = if q == b'\'' {
                     raw.replace("''", "'")
                 } else {
+                    if raw.contains('$') {
+                        dynamic |= param.starts_with("-f");
+                    }
                     raw.replace("\"\"", "\"")
                 };
                 if param.starts_with("-f") && !word.is_empty() {
@@ -930,6 +1002,7 @@ fn function_list(arguments: &str) -> Vec<String> {
                 }
                 let word = arguments[start..i].trim();
                 if param.starts_with("-f") && !word.is_empty() {
+                    dynamic |= word.contains('$');
                     list.push(word.to_string());
                 }
                 after_comma = false;
@@ -939,7 +1012,7 @@ fn function_list(arguments: &str) -> Vec<String> {
             }
         }
     }
-    list
+    (list, dynamic)
 }
 
 fn wildcard(pattern: &str, name: &str) -> bool {
@@ -952,8 +1025,11 @@ fn wildcard(pattern: &str, name: &str) -> bool {
 
 /// What keeps a parameter of type `t` in PowerShell, if anything.
 fn parameter_blocker(name: &str, t: &str) -> String {
-    let lower = t.to_ascii_lowercase();
-    let element = lower.trim_end_matches("[]");
+    let without_array = t.trim().trim_end_matches("[]");
+    let lower = nullable_inner(without_array)
+        .unwrap_or(without_array)
+        .to_ascii_lowercase();
+    let element = lower.as_str();
     let element = element.strip_prefix("system.").unwrap_or(element);
     // The reasons C# gives for the same .NET types.
     if matches!(element, "uint64" | "ulong") {
@@ -1043,26 +1119,52 @@ fn function_fn(path: &str, node: Node, source: &str) -> Option<ExportedFn> {
         );
         let declared_type = attrs.iter().rev().find_map(|a| type_of(*a, source));
         let mut mandatory = false;
+        let mut allow_null = false;
         for a in &attrs {
             let Some(aname) = attribute_name(*a, source) else {
                 continue;
             };
-            let atext = text(*a, source)
-                .to_ascii_lowercase()
-                .replace(char::is_whitespace, "");
-            if aname == "parameter" {
-                if atext.contains("mandatory") && !atext.contains("mandatory=$false") {
-                    mandatory = true;
-                }
-                if atext.split(['(', ',', ')']).any(|arg| {
-                    let (flag, value) = arg.split_once('=').unwrap_or((arg, "$true"));
-                    matches!(
-                        flag,
+            if matches!(
+                aname.as_str(),
+                "parameter"
+                    | "system.management.automation.parameter"
+                    | "management.automation.parameter"
+            ) {
+                let args = named_children(*a)
+                    .into_iter()
+                    .find(|c| c.kind() == "attribute_arguments")
+                    .map(named_children)
+                    .unwrap_or_default();
+                for arg in args {
+                    let Some(flag) = named_children(arg)
+                        .into_iter()
+                        .find(|c| c.kind() == "simple_name")
+                        .map(|n| text(n, source).trim().to_ascii_lowercase())
+                    else {
+                        continue;
+                    };
+                    let value = text(arg, source)
+                        .split_once('=')
+                        .map(|(_, value)| value.trim())
+                        .unwrap_or("$true");
+                    if flag == "mandatory" && !value.eq_ignore_ascii_case("$false") {
+                        mandatory = true;
+                    }
+                    if matches!(
+                        flag.as_str(),
                         "valuefrompipeline" | "valuefrompipelinebypropertyname"
-                    ) && value != "$false"
-                }) {
-                    blocker.get_or_insert_with(|| format!("takes pipeline input `${pname}`"));
+                    ) && !value.eq_ignore_ascii_case("$false")
+                    {
+                        blocker.get_or_insert_with(|| format!("takes pipeline input `${pname}`"));
+                    }
                 }
+            } else if matches!(
+                aname.as_str(),
+                "allownull"
+                    | "system.management.automation.allownull"
+                    | "management.automation.allownull"
+            ) {
+                allow_null = true;
             }
         }
         let default = named_children(p)
@@ -1075,7 +1177,7 @@ fn function_fn(path: &str, node: Node, source: &str) -> Option<ExportedFn> {
                     .trim()
                     .to_string()
             });
-        let ts_type = match &declared_type {
+        let mut ts_type = match &declared_type {
             Some(t) => match ps_to_ts(t) {
                 Some(ts) => ts,
                 None => {
@@ -1085,15 +1187,22 @@ fn function_fn(path: &str, node: Node, source: &str) -> Option<ExportedFn> {
             },
             None => "unknown".into(),
         };
+        if mandatory
+            && !allow_null
+            && let Some(inner) = ts_type.strip_suffix(" | undefined")
+        {
+            ts_type = inner.to_string();
+        }
         let by_reference = matches!(ts_type.as_str(), "unknown" | "Record<string, unknown>")
             || ts_type.ends_with("[]");
+        let nullable = ts_type.ends_with(" | undefined");
         let null_default = default
             .as_deref()
             .is_none_or(|d| d.eq_ignore_ascii_case("$null"));
         params.push(Param {
             name: pname,
             ts_type,
-            optional: !mandatory && by_reference && null_default,
+            optional: !mandatory && (by_reference || nullable) && null_default,
             rest: false,
             default,
             keyword_only: false,
@@ -1111,11 +1220,23 @@ fn function_fn(path: &str, node: Node, source: &str) -> Option<ExportedFn> {
             }
         }
         "variable" => {
-            let v = text(n, source).to_ascii_lowercase();
+            let mut v = text(n, source).to_ascii_lowercase();
+            if v.starts_with("${") && v.ends_with('}') {
+                v.remove(1);
+                v.pop();
+            } else if v.starts_with('@') {
+                v.replace_range(..1, "$");
+            }
+            if let Some(rest) = v
+                .strip_prefix("$local:")
+                .or_else(|| v.strip_prefix("$private:"))
+            {
+                v = format!("${rest}");
+            }
             if v == "$input" {
                 pipeline_input = true;
             }
-            if v == "$pscmdlet" || v == "$args" {
+            if matches!(v.as_str(), "$pscmdlet" | "$args" | "$psboundparameters") {
                 dynamic = true;
             }
         }
@@ -1129,7 +1250,7 @@ fn function_fn(path: &str, node: Node, source: &str) -> Option<ExportedFn> {
         blocker.get_or_insert_with(|| "reads pipeline input (`$input`)".into());
     }
     if dynamic {
-        blocker.get_or_insert_with(|| "reads `$PSCmdlet` or `$args`".into());
+        blocker.get_or_insert_with(|| "reads `$PSCmdlet`, `$args` or `$PSBoundParameters`".into());
     }
     if blocker.is_none() {
         let names: Vec<&str> = params.iter().map(|p| p.name.as_str()).collect();
@@ -1356,6 +1477,35 @@ mod tests {
     }
 
     #[test]
+    fn dynamic_module_exports_keep_candidates_and_report_uncertainty() {
+        let source = "function Get-User { 'user' }\nfunction Get-Admin { 'admin' }\n$names = @('Get-User', 'Get-Admin')\nExport-ModuleMember -Function $names\n";
+        let names: Vec<String> = exports("Tools.psm1", source)
+            .into_iter()
+            .map(|f| f.name)
+            .collect();
+        assert_eq!(names, ["Get-User", "Get-Admin"]);
+        assert!(
+            scan(source).risks.contains_key(&Risk::DynamicCode),
+            "dynamic module exports must be visible in the risk report"
+        );
+
+        let computed = "function Get-User { 'user' }\nfunction Get-Admin { 'admin' }\nExport-ModuleMember -Function (Get-ExportNames)\n";
+        let computed_names: Vec<String> = exports("Tools.psm1", computed)
+            .into_iter()
+            .map(|f| f.name)
+            .collect();
+        assert_eq!(computed_names, ["Get-User", "Get-Admin"]);
+        assert!(scan(computed).risks.contains_key(&Risk::DynamicCode));
+
+        let literal = "function Get-User { 'user' }\nExport-ModuleMember -Function '$names'\n";
+        assert!(exports("Tools.psm1", literal).is_empty());
+        assert!(
+            !scan(literal).risks.contains_key(&Risk::DynamicCode),
+            "a single-quoted variable-looking name is literal"
+        );
+    }
+
+    #[test]
     fn inline_parameters_and_nested_functions() {
         let text = "function Add([int]$a, [int]$b = 2) {\n    function inner { 1 }\n    $a + $b\n}\nfilter Odd { if ($_ % 2) { $_ } }\nfunction Stream {\n    param([int[]]$xs)\n    begin { $n = 0 }\n    process { $n++ }\n    end { $n }\n}\n";
         let fns = exports("x.ps1", text);
@@ -1374,6 +1524,10 @@ mod tests {
     fn types_map_into_the_dialect() {
         assert_eq!(ps_to_ts("string").as_deref(), Some("string"));
         assert_eq!(ps_to_ts("System.Int64").as_deref(), Some("int"));
+        assert_eq!(
+            ps_to_ts("System.Nullable[int]").as_deref(),
+            Some("int | undefined")
+        );
         assert_eq!(ps_to_ts("double[]").as_deref(), Some("number[]"));
         assert_eq!(
             ps_to_ts("hashtable[]").as_deref(),
@@ -1389,6 +1543,208 @@ mod tests {
         assert_eq!(ps_to_ts("uint32").as_deref(), Some("int"));
         assert_eq!(ps_to_ts("double").as_deref(), Some("number"));
         assert_eq!(ps_to_ts("single").as_deref(), Some("number"));
+    }
+
+    #[test]
+    fn nullable_value_type_parameters_are_bridgeable() {
+        let fns = exports(
+            "Text.psm1",
+            "function No-Default { param([System.Nullable[int]]$Value) $Value }\n\
+             function Null-Default { param([Nullable[double]]$Value = $null) $Value }\n\
+             function Mandatory { param([Parameter(Mandatory)][Nullable[bool]]$Value) $Value }\n\
+             function Mandatory-AllowNull { param([Parameter(Mandatory)][AllowNull()][Nullable[bool]]$Value) $Value }\n\
+             function Qualified-System { param([System.Management.Automation.Parameter(Mandatory)][System.Management.Automation.AllowNull()][Nullable[int]]$Value) $Value }\n\
+             function Qualified-Short { param([Management.Automation.Parameter(Mandatory)][Management.Automation.AllowNull()][Nullable[int]]$Value) $Value }\n\
+             function Unrelated-AllowNull { param([Parameter(Mandatory)][Example.AllowNull()][Nullable[int]]$Value) $Value }\n\
+             function Unrelated-Parameter { param([Example.Parameter(Mandatory)][Nullable[int]]$Value) $Value }\n\
+             function Concrete-Default { param([Nullable[int]]$Value = 5) $Value }",
+        );
+        for name in ["No-Default", "Null-Default"] {
+            let export = find(&fns, name);
+            assert!(export.params[0].optional, "{name}");
+            assert_eq!(export.blocker, None, "{name}");
+        }
+        for name in ["Mandatory", "Mandatory-AllowNull", "Concrete-Default"] {
+            let export = find(&fns, name);
+            assert!(!export.params[0].optional, "{name}");
+            assert_eq!(export.blocker, None, "{name}");
+        }
+        assert_eq!(
+            find(&fns, "No-Default").params[0].ts_type,
+            "int | undefined"
+        );
+        assert_eq!(
+            find(&fns, "Null-Default").params[0].ts_type,
+            "number | undefined"
+        );
+        assert_eq!(find(&fns, "Mandatory").params[0].ts_type, "boolean");
+        assert_eq!(
+            find(&fns, "Mandatory-AllowNull").params[0].ts_type,
+            "boolean | undefined"
+        );
+        for name in ["Qualified-System", "Qualified-Short"] {
+            let param = &find(&fns, name).params[0];
+            assert!(!param.optional, "{name}");
+            assert_eq!(param.ts_type, "int | undefined", "{name}");
+        }
+        let param = &find(&fns, "Unrelated-Parameter").params[0];
+        assert!(param.optional);
+        assert_eq!(param.ts_type, "int | undefined");
+        let param = &find(&fns, "Unrelated-AllowNull").params[0];
+        assert!(!param.optional);
+        assert_eq!(param.ts_type, "int");
+    }
+
+    #[test]
+    fn parameter_help_message_does_not_make_nullable_parameter_mandatory() {
+        let fns = exports(
+            "Text.psm1",
+            "function Unqualified { param([Parameter(HelpMessage='Choose a mode, mandatory, or ask for help')][Nullable[double]]$Value) $Value }\n\
+             function Qualified { param([System.Management.Automation.Parameter(HelpMessage=\"Choose a mode, mandatory, or ask for help\")][Nullable[double]]$Value) $Value }\n\
+             function Pipeline-In-Help { param([Parameter(HelpMessage='Choose a mode, ValueFromPipeline')][Nullable[double]]$Value) $Value }\n\
+             function Mandatory-Bare { param([Parameter(Mandatory)][Nullable[double]]$Value) $Value }\n\
+             function Mandatory-True { param([Parameter(Mandatory=$true)][Nullable[double]]$Value) $Value }\n\
+             function Mandatory-False { param([Parameter(Mandatory=$false)][Nullable[double]]$Value) $Value }",
+        );
+        for name in ["Unqualified", "Qualified", "Pipeline-In-Help"] {
+            let param = &find(&fns, name).params[0];
+            assert!(param.optional, "{name}");
+            assert_eq!(param.ts_type, "number | undefined", "{name}");
+            assert_eq!(find(&fns, name).blocker, None, "{name}");
+        }
+        for name in ["Mandatory-Bare", "Mandatory-True"] {
+            let param = &find(&fns, name).params[0];
+            assert!(!param.optional, "{name}");
+            assert_eq!(param.ts_type, "number", "{name}");
+        }
+        let param = &find(&fns, "Mandatory-False").params[0];
+        assert!(param.optional);
+        assert_eq!(param.ts_type, "number | undefined");
+    }
+
+    #[test]
+    fn nullable_output_type_maps_to_the_optional_inner_type() {
+        let fns = exports(
+            "Values.psm1",
+            "function Get-Maybe { [OutputType([Nullable[double]])] param() $null }",
+        );
+        assert_eq!(find(&fns, "Get-Maybe").returns, "number | undefined");
+    }
+
+    #[test]
+    fn nullable_mapping_accepts_only_supported_value_types() {
+        for (ty, expected) in [
+            ("Nullable[int]", Some("int | undefined")),
+            ("System.Nullable[Int32]", Some("int | undefined")),
+            ("Nullable[long]", Some("int | undefined")),
+            ("Nullable[uint32]", Some("int | undefined")),
+            ("Nullable[double]", Some("number | undefined")),
+            ("System.Nullable[single]", Some("number | undefined")),
+            ("Nullable[bool]", Some("boolean | undefined")),
+            ("Nullable[System.Boolean]", Some("boolean | undefined")),
+            ("System.Nullable[[int]]", Some("int | undefined")),
+            ("Nullable[ int ]", Some("int | undefined")),
+            ("Nullable[string]", None),
+            ("Nullable[hashtable]", None),
+            ("Nullable[object]", None),
+            ("Nullable[int[]]", None),
+            ("Nullable[Nullable[int]]", None),
+            ("Nullable[decimal]", None),
+            ("Nullable[uint64]", None),
+            ("Nullable[char]", None),
+            ("Nullable[switch]", None),
+            ("Nullable[ switch ]", None),
+            (
+                "Nullable[System.Management.Automation.SwitchParameter]",
+                None,
+            ),
+            (
+                "Nullable[ System.Management.Automation.SwitchParameter ]",
+                None,
+            ),
+        ] {
+            assert_eq!(ps_to_ts(ty).as_deref(), expected, "{ty}");
+        }
+    }
+
+    #[test]
+    fn functions_reading_psboundparameters_stay_in_powershell() {
+        let fns = exports(
+            "Values.psm1",
+            "function Test-Unbraced { param([Nullable[int]]$Value) $PSBoundParameters.ContainsKey('Value') }\n\
+             function Test-Braced { param([Nullable[int]]$Value) ${PSBoundParameters}.ContainsKey('Value') }\n\
+             function Test-Copy { param([Nullable[int]]$Value) $PSBoundParametersCopy.ContainsKey('Value') }\n\
+             function Test-Braced-Copy { param([Nullable[int]]$Value) ${PSBoundParametersX}.ContainsKey('Value') }\n\
+             function Test-Args { ${args} }\n\
+             function Test-Local { $local:PSBoundParameters.ContainsKey('Value') }\n\
+             function Test-Local-Braced-Args { ${LOCAL:args} }\n\
+             function Test-Private { $PrIvAtE:PSCmdlet }\n\
+             function Test-Global-Args { $global:args }\n\
+             function Test-Script-Args { $script:args }\n\
+             function Test-Splat { param([Nullable[int]]$Value) Forward @PSBoundParameters }\n\
+             function Test-Args-Splat { Forward @args }",
+        );
+        for name in [
+            "Test-Unbraced",
+            "Test-Braced",
+            "Test-Local",
+            "Test-Local-Braced-Args",
+            "Test-Private",
+            "Test-Splat",
+            "Test-Args-Splat",
+        ] {
+            assert_eq!(
+                find(&fns, name).blocker.as_deref(),
+                Some("reads `$PSCmdlet`, `$args` or `$PSBoundParameters`"),
+                "{name}"
+            );
+        }
+        for name in ["Test-Copy", "Test-Braced-Copy"] {
+            assert_eq!(find(&fns, name).blocker, None, "{name}");
+        }
+        for (name, reason) in [
+            (
+                "Test-Global-Args",
+                "uses state outside its arguments (`$global:`): a port would own a second copy",
+            ),
+            (
+                "Test-Script-Args",
+                "uses state outside its arguments (`$script:`): a port would own a second copy",
+            ),
+        ] {
+            assert_eq!(find(&fns, name).blocker.as_deref(), Some(reason), "{name}");
+        }
+        assert_eq!(
+            find(&fns, "Test-Args").blocker.as_deref(),
+            Some("reads `$PSCmdlet`, `$args` or `$PSBoundParameters`")
+        );
+    }
+
+    #[test]
+    fn nullable_blocked_value_types_keep_the_specific_reason() {
+        let fns = exports(
+            "Values.psm1",
+            "function Get-Price { param([Nullable[decimal]]$Value) $Value }\n\
+             function Get-Code { param([System.Nullable[[char]]]$Value) $Value }",
+        );
+        assert_eq!(
+            find(&fns, "Get-Price").blocker.as_deref(),
+            Some(
+                "takes `$Value` (`[Nullable[decimal]]`), a 128-bit decimal no JSON number keeps exactly"
+            )
+        );
+        assert_eq!(
+            find(&fns, "Get-Code").blocker.as_deref(),
+            Some("takes `$Value` (`[System.Nullable[[char]]]`), a UTF-16 code unit")
+        );
+        assert_eq!(
+            parameter_blocker("Value", "Nullable[decimal][]"),
+            "takes `$Value` (`[Nullable[decimal][]]`), a 128-bit decimal no JSON number keeps exactly"
+        );
+        assert_eq!(
+            parameter_blocker("Value", "decimal[][]"),
+            "takes `$Value` (`[decimal[][]]`), a 128-bit decimal no JSON number keeps exactly"
+        );
     }
 
     #[test]
@@ -1732,5 +2088,44 @@ A "quote" and # inside.
             assert_eq!(ws.packages[0].name, "MyTools");
             assert_eq!(ws.packages[0].deps, vec!["Pester", "PSReadLine"]);
         }
+    }
+
+    #[test]
+    fn discover_deduplicates_non_adjacent_and_merged_manifest_deps() {
+        let root = crate::app::temp_dir("ps-dedup-deps").unwrap();
+        std::fs::write(
+            root.join("First.psd1"),
+            "@{\n    ModuleVersion = '1.0.0'\n    RequiredModules = @('Az.Accounts', 'Pester', 'az.accounts')\n}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("Second.psd1"),
+            "@{\n    ModuleVersion = '1.0.0'\n    RequiredModules = @('pester', 'PSReadLine')\n}\n",
+        )
+        .unwrap();
+
+        let ws = discover(&root).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+
+        assert_eq!(ws.packages.len(), 1);
+        assert_eq!(ws.packages[0].deps.len(), 3);
+        assert!(
+            ws.packages[0]
+                .deps
+                .iter()
+                .any(|d| d.eq_ignore_ascii_case("Az.Accounts"))
+        );
+        assert!(
+            ws.packages[0]
+                .deps
+                .iter()
+                .any(|d| d.eq_ignore_ascii_case("Pester"))
+        );
+        assert!(
+            ws.packages[0]
+                .deps
+                .iter()
+                .any(|d| d.eq_ignore_ascii_case("PSReadLine"))
+        );
     }
 }

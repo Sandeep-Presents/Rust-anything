@@ -29,7 +29,7 @@ use crate::walk::Canonical;
 mod closure;
 pub mod evidence;
 mod facts;
-pub(crate) use facts::stack_for;
+pub(crate) use facts::{STACK_MARGIN, stack_for, with_stack_budget};
 mod gaps;
 mod py_file;
 mod python;
@@ -381,13 +381,18 @@ fn build(root: &Path, lang: Option<Lang>, injected: Option<Detector>) -> Result<
         .filter_map(|e| std::fs::metadata(root.join(e)).ok())
         .map(|m| usize::try_from(m.len()).unwrap_or(usize::MAX))
         .fold(gaps::largest_file(&root, lang), usize::max);
-    let (report, app) = facts::on_stack_of(biggest, &|| {
-        let report = match lang {
-            Some(lang) => crate::analyze::analyze_lang(&root, lang),
-            None => crate::analyze::analyze(&root),
-        }?;
-        let app = crate::whole_app::whole_app(&root, &report);
-        Ok::<_, anyhow::Error>((report, app))
+    let (report, app, analyzed) = facts::on_stack_of(biggest, &|| {
+        let analyzed_root = match lang {
+            Some(_) => root.clone(),
+            None => crate::rules::repo_of(&root),
+        };
+        let (report, workspace) = crate::analyze::analyze_workspace(&analyzed_root, lang)?;
+        if analyzed_root != root {
+            let app = crate::whole_app::whole_app(&root, &report);
+            return Ok::<_, anyhow::Error>((report, app, None));
+        }
+        let app = crate::whole_app::whole_app_in(&root, &report, &workspace);
+        Ok((report, app, Some(workspace)))
     })?;
     let lang = report.language;
     let no_source = report.no_source_warning().is_some();
@@ -398,7 +403,10 @@ fn build(root: &Path, lang: Option<Lang>, injected: Option<Detector>) -> Result<
         .collect();
 
     crate::profile::use_project_types(&root, lang);
-    let workspace = discover(&root, lang)?;
+    let workspace = match analyzed {
+        Some(workspace) => workspace,
+        None => discover(&root, lang)?,
+    };
     let mut sources: Vec<String> = workspace
         .files
         .iter()

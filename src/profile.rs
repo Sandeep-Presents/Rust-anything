@@ -67,6 +67,20 @@ pub struct Hot {
     /// Keep this decision separate from the measured waiting time.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub profile_separately: bool,
+    /// The most the whole run could speed up if this function took no time at all
+    /// (Amdahl's law), with time spent waiting on child processes left in place. Capped at 100.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ceiling: Option<f64>,
+}
+
+/// `1 / (1 - p)` for the movable share `p` of the run, rounded to 2 decimals and capped at 100.
+pub fn ceiling(total_pct: f64, child_pct: Option<f64>) -> Option<f64> {
+    let p = (total_pct / 100.0) * (1.0 - child_pct.unwrap_or(0.0) / 100.0);
+    if !p.is_finite() || p <= 0.0 {
+        return None;
+    }
+    let x = 1.0 / (1.0 - p.min(0.99));
+    Some(((x * 100.0).round() / 100.0).min(100.0))
 }
 
 impl Hot {
@@ -302,6 +316,10 @@ fn compiled_in(root: &Path, lang: Lang) -> Vec<Compiled> {
     let Ok(ws) = crate::lang::python::discover(root) else {
         return Vec::new();
     };
+    compiled_in_workspace(root, &ws)
+}
+
+fn compiled_in_workspace(root: &Path, ws: &crate::ts::discover::Workspace) -> Vec<Compiled> {
     ws.files
         .iter()
         .filter(|f| f.kind == crate::ts::discover::FileKind::Source)
@@ -476,6 +494,15 @@ pub fn profile_for(
     command: &[String],
     lang: Option<Lang>,
 ) -> Result<Report> {
+    profile_analyzed(caller, root, command, lang).map(|(report, _)| report)
+}
+
+pub(crate) fn profile_analyzed(
+    caller: &str,
+    root: &Path,
+    command: &[String],
+    lang: Option<Lang>,
+) -> Result<(Report, Option<crate::analyze::Report>)> {
     // The command to suggest, with the repository as the person gave it: copied as printed, it
     // runs the same subcommand on the same folder.
     let rerun = format!("rust-anything {caller} {}", crate::app::cli_path(root));
@@ -527,9 +554,9 @@ pub fn profile_for(
         ),
     };
     drop(work);
-    let mut r = report(&root, lang, command, functions, unowned_ms, total_ms);
+    let (mut r, analysis) = report_analyzed(&root, lang, command, functions, unowned_ms, total_ms);
     r.source_maps = source_maps;
-    Ok(r)
+    Ok((r, analysis))
 }
 
 /// An empty scratch folder of this call's own: two calls in one process (the MCP server runs
@@ -2248,8 +2275,22 @@ fn report(
     unowned_ms: f64,
     total_ms: f64,
 ) -> Report {
+    report_analyzed(root, lang, command, functions, unowned_ms, total_ms).0
+}
+
+fn report_analyzed(
+    root: &Path,
+    lang: Lang,
+    command: &[String],
+    functions: HashMap<Key, Acc>,
+    unowned_ms: f64,
+    total_ms: f64,
+) -> (Report, Option<crate::analyze::Report>) {
     let total_ms = if total_ms > 0.0 { total_ms } else { 0.0 };
-    let analysis = crate::analyze::analyze_lang(root, lang).ok();
+    let (analysis, workspace) = match crate::analyze::analyze_workspace(root, Some(lang)) {
+        Ok((analysis, workspace)) => (Some(analysis), Some(workspace)),
+        Err(_) => (None, None),
+    };
     // One table over every unit's files, built the first time a hot row asks: a row's file
     // answers with its unit instead of scanning every unit's file list. With no hot row nothing
     // is scanned; with a single hot row one scan (which may stop at the first file) answers it,
@@ -2277,7 +2318,11 @@ fn report(
     let mut judged: HashMap<String, Vec<(crate::ts::exports::ExportedFn, Option<String>)>> =
         HashMap::new();
     // One cache for the run: hot files importing the same types file share its parse.
-    let mut types_cache = crate::bridge::TypeCache::default();
+    let mut types_cache = workspace
+        .as_ref()
+        .map_or_else(Default::default, |workspace| {
+            crate::bridge::TypeCache::for_workspace(lang, workspace)
+        });
     for ((file, _, _), a) in &functions {
         if in_repo(root, file)
             && total_ms > 0.0
@@ -2492,6 +2537,7 @@ fn report(
                 line,
                 self_ms: a.self_ms,
                 total_ms: a.total_ms,
+                ceiling: ceiling(total_pct, child_pct),
                 total_pct,
                 calls: a.calls,
                 ns_per_call,
@@ -2506,7 +2552,10 @@ fn report(
             .then_with(|| b.self_ms.total_cmp(&a.self_ms))
             .then_with(|| (&a.file, a.line, &a.name).cmp(&(&b.file, b.line, &b.name)))
     });
-    let compiled = compiled_in(root, lang);
+    let compiled = match &workspace {
+        Some(workspace) if lang == Lang::Python => compiled_in_workspace(root, workspace),
+        _ => compiled_in(root, lang),
+    };
     for h in &mut hot {
         if !h.profile_separately
             && let Some(advice) = compiled_advice(root, h, &compiled)
@@ -2514,7 +2563,7 @@ fn report(
             h.advice = advice;
         }
     }
-    Report {
+    let report = Report {
         schema: SCHEMA,
         pprof: None,
         language: lang,
@@ -2530,7 +2579,8 @@ fn report(
         child_pct,
         child_processes,
         source_maps: Vec::new(),
-    }
+    };
+    (report, analysis)
 }
 
 /// A file's top level: Python's `<module>`, Node's module function on line 1.
@@ -2902,13 +2952,13 @@ pub fn markdown(r: &Report) -> String {
         );
     } else {
         out.push_str(
-            "| Function | File | Total | Self | Calls | Unit |\n\
-             | --- | --- | ---: | ---: | ---: | --- |\n",
+            "| Function | File | Total | Self | Calls | Unit | Ceiling |\n\
+             | --- | --- | ---: | ---: | ---: | --- | ---: |\n",
         );
         for h in r.hot.iter().take(SHOWN) {
             let _ = writeln!(
                 out,
-                "| `{}` | `{}:{}` | {:.0}% ({:.0} ms) | {:.0} ms | {} | {} |",
+                "| `{}` | `{}:{}` | {:.0}% ({:.0} ms) | {:.0} ms | {} | {} | {} |",
                 h.name,
                 h.file,
                 h.line,
@@ -2918,9 +2968,21 @@ pub fn markdown(r: &Report) -> String {
                 h.calls.map_or_else(|| "-".into(), |c| c.to_string()),
                 h.unit
                     .as_deref()
-                    .map_or_else(|| "-".into(), |u| format!("`{u}`"))
+                    .map_or_else(|| "-".into(), |u| format!("`{u}`")),
+                h.ceiling.map_or_else(
+                    || "-".into(),
+                    |c| if c >= 100.0 {
+                        "100x+".into()
+                    } else {
+                        format!("{c:.2}x")
+                    }
+                )
             );
         }
+        out.push_str(
+            "\nCeiling: how much faster the whole run could get if that function took no time at all \
+             (Amdahl's law, child-process waits excluded). A port lands below it, never above.\n",
+        );
     }
     let notes = r.notes();
     if !notes.is_empty() {
@@ -3048,6 +3110,7 @@ mod tests {
             ("step", 4, "numba")
         );
         let hot = |name: &str, line: u32| Hot {
+            ceiling: None,
             name: name.into(),
             file: "sim/physics.py".into(),
             line,
@@ -5038,6 +5101,15 @@ assert not in_stdlib(r"D:\Python\Lib\subprocess.py")
     }
 
     #[test]
+    fn ceiling_follows_amdahl_and_ignores_child_waits() {
+        assert_eq!(ceiling(44.0, None), Some(1.79));
+        assert_eq!(ceiling(50.0, Some(100.0)), None);
+        assert_eq!(ceiling(50.0, Some(50.0)), Some(1.33));
+        assert_eq!(ceiling(0.0, None), None);
+        assert_eq!(ceiling(100.0, None), Some(100.0));
+    }
+
+    #[test]
     fn repo_pct_is_never_negative_zero() {
         let root = Path::new("/nonexistent-rust-anything-repo-pct");
         let cmd = vec!["node".into(), "-e".into(), "1".into()];
@@ -5107,6 +5179,7 @@ assert not in_stdlib(r"D:\Python\Lib\subprocess.py")
     #[test]
     fn markdown_what_to_port_deduplicates_by_function_identity() {
         let hot = |file: &str, name: &str, line, advice: &str| Hot {
+            ceiling: None,
             name: name.into(),
             file: file.into(),
             line,

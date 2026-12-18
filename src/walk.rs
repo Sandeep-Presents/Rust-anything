@@ -5,10 +5,10 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use ignore::gitignore::Gitignore;
-use ignore::{DirEntry, WalkBuilder};
+use ignore::{DirEntry, WalkBuilder, WalkState};
 
 /// `.gitignore` files in the folders between the repository root and the scanned folder.
 struct Outer {
@@ -296,6 +296,74 @@ where
     walk
 }
 
+const SERIAL_DIRS: usize = 64;
+
+const PARALLEL_THREADS: usize = 4;
+
+pub trait Entries {
+    fn entries(&self) -> std::vec::IntoIter<Result<DirEntry, ignore::Error>>;
+}
+
+impl Entries for WalkBuilder {
+    fn entries(&self) -> std::vec::IntoIter<Result<DirEntry, ignore::Error>> {
+        let mut found = Vec::new();
+        let mut dirs = 0;
+        for entry in self.build() {
+            if entry
+                .as_ref()
+                .is_ok_and(|e| e.file_type().is_some_and(|t| t.is_dir()))
+            {
+                dirs += 1;
+                if dirs == SERIAL_DIRS + 1 {
+                    let threads = std::thread::available_parallelism()
+                        .map_or(1, |n| n.get())
+                        .min(PARALLEL_THREADS);
+                    if threads > 1 {
+                        return parallel(self, threads).into_iter();
+                    }
+                }
+            }
+            found.push(entry);
+        }
+        found.into_iter()
+    }
+}
+
+fn parallel(walk: &WalkBuilder, threads: usize) -> Vec<Result<DirEntry, ignore::Error>> {
+    struct Batch<'a> {
+        all: &'a Mutex<Vec<Result<DirEntry, ignore::Error>>>,
+        mine: Vec<Result<DirEntry, ignore::Error>>,
+    }
+    impl Drop for Batch<'_> {
+        fn drop(&mut self) {
+            self.all
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .append(&mut self.mine);
+        }
+    }
+    let all = Mutex::new(Vec::new());
+    let mut walk = walk.clone();
+    walk.threads(threads).build_parallel().run(|| {
+        let mut batch = Batch {
+            all: &all,
+            mine: Vec::new(),
+        };
+        Box::new(move |entry| {
+            batch.mine.push(entry);
+            WalkState::Continue
+        })
+    });
+    let mut all = all.into_inner().unwrap_or_else(PoisonError::into_inner);
+    all.sort_by(|a, b| match (a, b) {
+        (Ok(a), Ok(b)) => a.path().cmp(b.path()),
+        (Ok(_), Err(_)) => std::cmp::Ordering::Less,
+        (Err(_), Ok(_)) => std::cmp::Ordering::Greater,
+        (Err(_), Err(_)) => std::cmp::Ordering::Equal,
+    });
+    all
+}
+
 /// A walk of `root` that skips only what git would ignore.
 pub fn builder(root: &Path) -> WalkBuilder {
     filtered(root, |_| true)
@@ -578,5 +646,170 @@ mod tests {
         // below it reads: the walk prunes the folder at the root, so `keep.ts` is never reached.
         assert_eq!(files(&repo), ["src/a.ts", "src/keep.log"]);
         std::fs::remove_dir_all(&tmp).unwrap();
+    }
+
+    fn listed(
+        entries: impl Iterator<Item = Result<DirEntry, ignore::Error>>,
+        root: &Path,
+    ) -> Vec<String> {
+        entries
+            .flatten()
+            .map(|e| {
+                let kind = match e.file_type() {
+                    Some(t) if t.is_symlink() => "link",
+                    Some(t) if t.is_dir() => "dir",
+                    _ => "file",
+                };
+                let rel = e.path().strip_prefix(root).unwrap().to_string_lossy();
+                format!("{kind} {}", rel.replace('\\', "/"))
+            })
+            .collect()
+    }
+
+    fn tree(root: &Path) {
+        let _ = std::fs::remove_dir_all(root);
+        let write = |path: &str, text: &str| {
+            let path = root.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write(".gitignore", "*.log\n!keep.log\n/ignored/\nnode_modules/\n");
+        write("ignored/a.py", "");
+        write("node_modules/dep/index.js", "");
+        write("keep.log", "");
+        write("drop.log", "");
+        write(".env", "");
+        write(".cache/x.py", "");
+        write("rust/x-rs/rust-anything.json", "{}");
+        write("rust/x-rs/src/lib.py", "");
+        write("a/inner.py", "");
+        write("a-b/inner.py", "");
+        write("a.b", "");
+        write("A/upper.py", "");
+        for i in 0..90 {
+            write(&format!("pkg{i}/src/m{}.py", 90 - i), "");
+        }
+        write("pkg3/.gitignore", "!*.log\n");
+        write("pkg3/src/re.log", "");
+        write("pkg5/.ignore", "secret.txt\n");
+        write("pkg5/secret.txt", "");
+        write("pkg5/open.txt", "");
+        #[cfg(unix)]
+        {
+            let outside = root.with_extension("outside");
+            std::fs::write(&outside, "").unwrap();
+            std::os::unix::fs::symlink(root, root.join("loop")).unwrap();
+            std::os::unix::fs::symlink(&outside, root.join("hosts")).unwrap();
+            std::os::unix::fs::symlink(root.join("missing"), root.join("dangling")).unwrap();
+            write("locked/hidden.py", "");
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(root.join("locked"), std::fs::Permissions::from_mode(0o000))
+                .unwrap();
+        }
+    }
+
+    fn untree(root: &Path) {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(
+                root.join("locked"),
+                std::fs::Permissions::from_mode(0o755),
+            );
+            let _ = std::fs::remove_file(root.with_extension("outside"));
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_parallel_walk_lists_what_the_serial_walk_lists_in_the_same_order() {
+        let root = std::env::temp_dir().join(format!("ra-walk-parallel-{}", std::process::id()));
+        tree(&root);
+        let discovery = || {
+            let mut walk = filtered(&root, |_| true);
+            walk.hidden(true).require_git(false);
+            walk
+        };
+        let walks = [discovery(), builder(&root), {
+            let mut walk = filtered(&root, |e| e.file_name() != ".git");
+            walk.standard_filters(false).max_depth(Some(4));
+            walk
+        }];
+        let mut serial_lists = Vec::new();
+        for walk in &walks {
+            let serial = listed(walk.build(), &root);
+            assert!(
+                serial.iter().filter(|e| e.starts_with("dir ")).count() > SERIAL_DIRS,
+                "the tree is big enough for the parallel walk"
+            );
+            assert_eq!(listed(parallel(walk, 4).into_iter(), &root), serial);
+            for _ in 0..5 {
+                assert_eq!(listed(walk.entries(), &root), serial);
+            }
+            serial_lists.push(serial);
+        }
+        let locked = std::fs::read_dir(root.join("locked")).is_err();
+        untree(&root);
+
+        let discovered = &serial_lists[0];
+        let has = |entry: &str| discovered.iter().any(|e| e == entry);
+        for kept in [
+            "file keep.log",
+            "file pkg3/src/re.log",
+            "file pkg5/open.txt",
+            "file a.b",
+            "file pkg0/src/m90.py",
+        ] {
+            assert!(has(kept), "{kept} is listed");
+        }
+        for dropped in [
+            "file drop.log",
+            "file ignored/a.py",
+            "file node_modules/dep/index.js",
+            "file pkg5/secret.txt",
+            "file .env",
+            "file .cache/x.py",
+            "dir rust/x-rs",
+            "file rust/x-rs/src/lib.py",
+        ] {
+            assert!(!has(dropped), "{dropped} is not listed");
+        }
+        let position = |entry: &str| discovered.iter().position(|e| e == entry).unwrap();
+        assert!(position("file a/inner.py") < position("dir a-b"));
+        assert!(position("file a-b/inner.py") < position("file a.b"));
+        if cfg!(unix) {
+            assert!(has("link loop") && has("link hosts") && has("link dangling"));
+            assert!(!discovered.iter().any(|e| e.contains("loop/")));
+            assert!(has("dir locked") && has("file locked/hidden.py") != locked);
+        }
+    }
+
+    #[test]
+    fn a_small_tree_is_walked_on_the_calling_thread_with_its_errors_in_place() {
+        let root = std::env::temp_dir().join(format!("ra-walk-small-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("src/b")).unwrap();
+        std::fs::write(root.join("src/a.py"), "").unwrap();
+        std::fs::write(root.join("src/b/c.py"), "").unwrap();
+        let walk = builder(&root);
+        let serial: Vec<String> = walk
+            .build()
+            .map(|e| match e {
+                Ok(e) => e.path().display().to_string(),
+                Err(e) => e.to_string(),
+            })
+            .collect();
+        let entries: Vec<String> = walk
+            .entries()
+            .map(|e| match e {
+                Ok(e) => e.path().display().to_string(),
+                Err(e) => e.to_string(),
+            })
+            .collect();
+        let missing = builder(&root.join("missing")).entries().collect::<Vec<_>>();
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(entries, serial);
+        assert_eq!(missing.len(), 1);
+        assert!(missing[0].as_ref().is_err_and(|e| e.depth() == Some(0)));
     }
 }

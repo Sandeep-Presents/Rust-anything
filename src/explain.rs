@@ -6,7 +6,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use clap::{Subcommand, ValueEnum};
 use rust_anything::bridge::Manifest;
 use rust_anything::lang::Lang;
@@ -330,7 +330,12 @@ fn brief(crate_dir: &Path) -> Result<String> {
         None => out.push_str("files: the original's unit cannot be read from the root above\n"),
     }
 
-    let port = std::fs::read_to_string(crate_dir.join("src/port.rs")).unwrap_or_default();
+    let port_path = crate_dir.join("src/port.rs");
+    let port = match std::fs::read_to_string(&port_path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", port_path.display())),
+    };
     let _ = writeln!(out, "\nexports ({}):", m.exports.len() + m.classes.len());
     for f in &m.exports {
         let params: Vec<String> = f
@@ -817,6 +822,24 @@ mod tests {
             text.contains("exports (1):\n  class Counter (1 method: bump)"),
             "{text}"
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_port_file_is_an_error_not_no_port_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let (dir, crate_dir) = bridged("unreadable-port");
+        let port = crate_dir.join("src/port.rs");
+        std::fs::set_permissions(&port, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let hidden = std::fs::read_to_string(&port);
+        let result = brief(&crate_dir);
+        std::fs::set_permissions(&port, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        if hidden.is_ok() {
+            return; // Running as root: the mode does not hide the file.
+        }
+        let err = result.expect_err("an unreadable src/port.rs was reported as no src/port.rs");
+        assert!(format!("{err:#}").contains("src/port.rs"), "{err:#}");
     }
 
     #[test]

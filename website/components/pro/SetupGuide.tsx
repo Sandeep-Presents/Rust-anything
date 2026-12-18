@@ -169,6 +169,24 @@ export default function SetupGuide() {
           with synthetic data first.
         </p>
       </section>
+      <section id="rustify" className="scroll-mt-24">
+        <h2 className="text-xl font-semibold text-fg">Use Pro in Rustify</h2>
+        <p className="mt-2">
+          In <a className="underline underline-offset-4 hover:text-fg" href="/docs/guides/rustify">Rustify</a>, open <b>Assess</b> (⌘5), paste your key into the{' '}
+          <b>Pro key</b> field and click <b>Save key</b>. Measure a workload, then click <b>Score with Pro</b> for the
+          verdict, the realistic speedup range and the token cost of each plan.
+        </p>
+        <p className="mt-3">
+          Rustify keeps the key in your settings folder (<code>~/Library/Application Support/rustify/pro-key</code> on
+          a Mac), readable only by you. <b>Forget key</b> deletes it. Measuring and porting stay local and free. The key
+          is only sent when you click <b>Score with Pro</b>, together with refs (u1, d1...), numbers and public package
+          names. <b>Show what is sent</b> prints that request first.
+        </p>
+        <p className="mt-3">
+          If you added the Pro server to Claude Code or Codex for your user with step 2, the coding tool Rustify starts
+          for a port can use it too.
+        </p>
+      </section>
     </div>
   )
 }

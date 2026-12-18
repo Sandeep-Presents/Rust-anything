@@ -219,11 +219,12 @@ fn forward(
         .checked_add(timeout)
         .context("timeout is too large")?;
     client.set_write_timeout(Some(timeout))?;
-    let Ok(mut incoming) = http::read_request(&mut Limited::new(&mut *client, deadline)) else {
-        let _ = client.write_all(
-            b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-        );
-        return Ok(None);
+    let mut incoming = match http::read_request(&mut Limited::new(&mut *client, deadline)) {
+        Ok(incoming) => incoming,
+        Err(error) => {
+            let _ = client.write_all(http::request_error_response(&error));
+            return Ok(None);
+        }
     };
     let req = &incoming.req;
     let body = req.body_bytes()?.unwrap_or_default();

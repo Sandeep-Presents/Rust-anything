@@ -66,7 +66,7 @@ fn path_refs(path: &str) -> Result<Vec<(std::ops::Range<usize>, &str)>> {
         ensure!(
             start < query
                 && path.as_bytes().get(start.wrapping_sub(1)) == Some(&b'/')
-                && (end == path.len() || matches!(path.as_bytes()[end], b'/' | b'?')),
+                && (end == path.len() || matches!(path.as_bytes()[end], b'/' | b'?' | b'#')),
             "a path binding must occupy one complete path segment"
         );
         refs.push((start..end, name));
@@ -287,6 +287,9 @@ mod replay_tests {
         let refs = path_refs("/search?filter={\"a\":{\"b\":1}}").unwrap();
         assert!(refs.is_empty());
         let refs = path_refs("/users/{{id}}/posts?q=}}").unwrap();
+        assert_eq!(refs.len(), 1);
+        assert_eq!(refs[0].1, "id");
+        let refs = path_refs("/users/{{id}}#section").unwrap();
         assert_eq!(refs.len(), 1);
         assert_eq!(refs[0].1, "id");
         // A binding-looking sequence in the query is still refused, and the path itself is checked.

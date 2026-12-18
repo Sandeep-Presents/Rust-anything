@@ -16,6 +16,20 @@ const FAQ = [
     ),
   },
   {
+    q: 'Does Pro work with Rustify?',
+    a: (
+      <>
+        Yes. Save your key on Rustify's <b>Assess</b> page and click <b>Score with Pro</b> to see whether Rust is worth
+        it for a project: a verdict, a realistic speedup range and the token cost of each plan. Function and file names
+        stay on your computer.{' '}
+        <a className={link} href="/pro/setup#rustify">
+          Set it up
+        </a>
+        .
+      </>
+    ),
+  },
+  {
     q: 'Does a passing report mean the migration is complete?',
     a: (
       <>
@@ -44,7 +58,8 @@ const FAQ = [
       <>
         Your client sends the license key for authentication and tool arguments such as package names and search terms.
         The gap detector and report generator run locally. Keep recordings, database snapshots and license keys out
-        of prompts and search terms. Your agent provider has its own data policies.
+        of prompts and search terms. Your agent provider has its own data policies. Downloaded skills carry a short
+        license reference in SKILL.md, never your name or email. The free CLI needs no account and sends nothing.
       </>
     ),
   },

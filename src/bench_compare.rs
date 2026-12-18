@@ -115,8 +115,8 @@ impl Comparison<'_> {
             |time: Option<f64>| time.map_or_else(|| "n/a".to_owned(), |t| format!("{t:.2} ns"));
         let side = |row: Option<&SavedRow>| match row {
             Some(r) => format!(
-                "{} cases, Rust {}, original {}",
-                r.cases,
+                "{}, Rust {}, original {}",
+                crate::counted(r.cases, "case"),
                 ns(r.rust_ns),
                 ns(r.original_ns)
             ),

@@ -1974,11 +1974,13 @@ fn known_differences(n: usize) -> &'static str {
 /// What gate says about the cases a recording accepts through `known-diffs.jsonl`. The numbers
 /// are cases the port answers differently from the original; each is a judgement a person made.
 fn behavior_detail(passed: usize, total: usize, accepted: usize) -> String {
+    let cases = crate::report::count(total, "recorded case");
+    let verb = if total == 1 { "matches" } else { "match" };
     if accepted == 0 {
-        format!("{passed}/{total} recorded cases match")
+        format!("{passed}/{cases} {verb}")
     } else {
         format!(
-            "{}/{total} recorded cases match exactly, {accepted} more accepted as {} ({})",
+            "{}/{cases} {verb} exactly, {accepted} more accepted as {} ({})",
             passed - accepted.min(passed),
             known_differences(accepted),
             crate::recording::KNOWN_DIFFS
@@ -2400,6 +2402,7 @@ pub fn gate_with(
     node_args: &[String],
     opts: &GateOptions,
 ) -> Result<GateOutcome> {
+    let _python = crate::harness_py::pyo3_scope();
     // A seed replays held-out inputs that `--held-out-cases 0` turns off: refuse the pair before
     // any check runs, so a seed left in a script never passes for a replay that did not happen.
     anyhow::ensure!(
@@ -4254,6 +4257,7 @@ fn cargo_findings(crate_dir: &Path) -> (Vec<String>, Vec<String>) {
         let norm = |t: &str| t.split_whitespace().collect::<String>();
         let generated = [
             crate::bridge::DYNAMIC_LOOKUP_BUILD_RS,
+            crate::bridge::OLD_DYNAMIC_LOOKUP_BUILD_RS,
             "fn main() {\n    napi_build::setup();\n}\n",
         ];
         if !generated.iter().any(|g| norm(g) == norm(&build)) {
@@ -5517,6 +5521,12 @@ mod tests {
         assert_eq!(
             behavior_detail(10, 10, 1),
             "9/10 recorded cases match exactly, 1 more accepted as a known difference \
+             (known-diffs.jsonl)"
+        );
+        assert_eq!(behavior_detail(1, 1, 0), "1/1 recorded case matches");
+        assert_eq!(
+            behavior_detail(1, 1, 1),
+            "0/1 recorded case matches exactly, 1 more accepted as a known difference \
              (known-diffs.jsonl)"
         );
     }
@@ -7702,6 +7712,13 @@ mod guard_tests {
         )
         .unwrap();
         assert!(runtime_check(&dir, &m).passed);
+        for generated in [
+            crate::bridge::DYNAMIC_LOOKUP_BUILD_RS,
+            crate::bridge::OLD_DYNAMIC_LOOKUP_BUILD_RS,
+        ] {
+            std::fs::write(dir.join("build.rs"), generated).unwrap();
+            assert!(runtime_check(&dir, &m).passed, "{generated}");
+        }
         std::fs::write(
             dir.join("build.rs"),
             "fn main() {\n    napi_build::setup();\n    std::fs::write(\"src/t.rs\", \"x\").ok();\n}\n",

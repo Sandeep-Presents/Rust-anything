@@ -1554,6 +1554,22 @@ pub struct TypeCache {
 }
 
 impl TypeCache {
+    pub(crate) fn for_workspace(
+        lang: crate::lang::Lang,
+        workspace: &crate::ts::discover::Workspace,
+    ) -> Self {
+        Self {
+            packages: (lang == crate::lang::Lang::Ts).then(|| {
+                workspace
+                    .packages
+                    .iter()
+                    .map(|p| (p.name.clone(), p.dir.clone()))
+                    .collect()
+            }),
+            ..Self::default()
+        }
+    }
+
     /// Decoder hints from the same parse that supplied this file's types.
     pub(crate) fn decoded(&self, file: &str) -> &[crate::ts::scan::Decoded] {
         self.files
@@ -2745,7 +2761,11 @@ fn refresh_crate(crate_dir: &Path) -> Result<Refreshed> {
     }
     let extension = manifest.kind == Kind::Pyo3
         || (manifest.kind == Kind::Ffi && manifest.language == crate::lang::Lang::Ruby);
-    if extension && !crate_dir.join("build.rs").exists() {
+    let build_rs = crate_dir.join("build.rs");
+    if extension
+        && (!build_rs.exists()
+            || std::fs::read_to_string(&build_rs).is_ok_and(|t| t == OLD_DYNAMIC_LOOKUP_BUILD_RS))
+    {
         files.push(("build.rs".into(), DYNAMIC_LOOKUP_BUILD_RS.into()));
     }
     if manifest.kind == Kind::Pyo3 && fns.needs_json() {
@@ -2777,6 +2797,14 @@ fn refresh_crate(crate_dir: &Path) -> Result<Refreshed> {
 /// `build.rs` for Python and Ruby extensions: on macOS the library (and its test binary) links
 /// against symbols the interpreter provides only at load time.
 pub(crate) const DYNAMIC_LOOKUP_BUILD_RS: &str = r#"fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rustc-link-arg=-Wl,-undefined,dynamic_lookup");
+    }
+}
+"#;
+
+pub(crate) const OLD_DYNAMIC_LOOKUP_BUILD_RS: &str = r#"fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rustc-link-arg=-Wl,-undefined,dynamic_lookup");
     }
@@ -2865,22 +2893,34 @@ pub fn bridge(opts: &Options) -> Result<Outcome> {
 /// `bridge`, naming `batch` as the caller spells it: `--batch` on the command line, `batch` for
 /// the MCP tool.
 pub fn bridge_as(opts: &Options, batch_flag: &str) -> Result<Outcome> {
-    bridge_selected(opts, batch_flag, None)
+    bridge_selected(opts, batch_flag, None, None)
 }
 
 /// `go` profiles one function. For Go packages, retain all sibling declarations
 /// and effects for analysis, then apply the selection to the eligible exports.
-pub(crate) fn bridge_profiled(opts: &Options, function: &str) -> Result<Outcome> {
-    bridge_selected(opts, "--batch", Some(function))
+pub(crate) fn bridge_profiled(
+    opts: &Options,
+    function: &str,
+    analysis: Option<analyze::Report>,
+) -> Result<Outcome> {
+    bridge_selected(opts, "--batch", Some(function), analysis)
 }
 
-fn bridge_selected(opts: &Options, batch_flag: &str, function: Option<&str>) -> Result<Outcome> {
+fn bridge_selected(
+    opts: &Options,
+    batch_flag: &str,
+    function: Option<&str>,
+    analysis: Option<analyze::Report>,
+) -> Result<Outcome> {
     let explicit_name = opts.name.as_deref().map(validate_crate_name).transpose()?;
     let root = crate::walk::resolve_root(opts.root)?;
     let lang = opts
         .lang
         .unwrap_or_else(|| crate::lang::Lang::detect(&root));
-    let report = analyze::analyze_lang(&root, lang)?;
+    let report = match analysis {
+        Some(report) if report.language == lang => report,
+        _ => analyze::analyze_lang(&root, lang)?,
+    };
     let wanted = opts.unit.trim_start_matches("./");
     let whole = report.units.iter().find(|u| {
         std::iter::once(&u.id)
@@ -3474,12 +3514,46 @@ fn write_files(crate_dir: &Path, files: &[(String, String)]) -> Result<()> {
         }
         let text = if path == "Cargo.toml" {
             own_workspace(crate_dir, text)
+        } else if path.ends_with(".rs") {
+            target
+                .parent()
+                .and_then(|dir| rustfmt_text(dir, text))
+                .unwrap_or_else(|| text.clone())
         } else {
             text.clone()
         };
-        write_atomic(&target, &text).with_context(|| format!("writing {}", target.display()))?;
+        write_if_changed(&target, &text)
+            .with_context(|| format!("writing {}", target.display()))?;
     }
     Ok(())
+}
+
+fn rustfmt_text(dir: &Path, text: &str) -> Option<String> {
+    use std::io::Write;
+    let mut child = std::process::Command::new("rustfmt")
+        .args(["--edition", "2024", "--emit", "stdout"])
+        .current_dir(dir)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    let written = child
+        .stdin
+        .take()
+        .is_some_and(|mut stdin| stdin.write_all(text.as_bytes()).is_ok());
+    let out = child.wait_with_output().ok()?;
+    if !written || !out.status.success() {
+        return None;
+    }
+    String::from_utf8(out.stdout).ok()
+}
+
+pub(crate) fn write_if_changed(path: &Path, text: &str) -> std::io::Result<()> {
+    if std::fs::read(path).is_ok_and(|on_disk| on_disk == text.as_bytes()) {
+        return Ok(());
+    }
+    write_atomic(path, text)
 }
 
 /// A generated crate's `Cargo.toml` with an empty `[workspace]` table, so the crate is a
@@ -4484,6 +4558,81 @@ mod tests {
                 "{file}"
             );
         }
+    }
+
+    #[test]
+    fn writing_identical_bytes_leaves_the_file_and_its_mtime_alone() {
+        let dir = crate::app::temp_dir("bridge-write-if-changed").unwrap();
+        let path = dir.join("lib.rs");
+        std::fs::write(&path, "pub fn f() {}\n").unwrap();
+        let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+        let mtime = |p: &Path| std::fs::metadata(p).unwrap().modified().unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        write_if_changed(&path, "pub fn f() {}\n").unwrap();
+        assert_eq!(mtime(&path), old);
+        write_if_changed(&path, "pub fn g() {}\n").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "pub fn g() {}\n");
+        assert_ne!(mtime(&path), old);
+        write_if_changed(&dir.join("new.rs"), "x").unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("new.rs")).unwrap(), "x");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_extension_build_script_reruns_only_when_it_changes() {
+        assert!(DYNAMIC_LOOKUP_BUILD_RS.contains("println!(\"cargo:rerun-if-changed=build.rs\");"));
+        assert!(!OLD_DYNAMIC_LOOKUP_BUILD_RS.contains("rerun-if"));
+        let dir = crate::app::temp_dir("bridge-python-build-script").unwrap();
+        std::fs::write(
+            dir.join("app.py"),
+            "def double(n: int) -> int:\n    return n * 2\n",
+        )
+        .unwrap();
+        let out = dir.join("out");
+        bridge(&Options {
+            root: &dir,
+            unit: "app.py",
+            kind: None,
+            out: Some(out.clone()),
+            name: Some("build-script-rs".into()),
+            force: false,
+            lang: None,
+            keep: vec![],
+            batch: vec![],
+            allocator: Allocator::default(),
+            as_json: vec![],
+        })
+        .unwrap();
+        let build_rs = out.join("build.rs");
+        let read = |p: &Path| std::fs::read_to_string(p).unwrap();
+        assert_eq!(read(&build_rs), DYNAMIC_LOOKUP_BUILD_RS);
+        std::fs::write(&build_rs, OLD_DYNAMIC_LOOKUP_BUILD_RS).unwrap();
+        refresh(&out).unwrap();
+        assert_eq!(read(&build_rs), DYNAMIC_LOOKUP_BUILD_RS);
+        let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+        let mtime = |p: &Path| std::fs::metadata(p).unwrap().modified().unwrap();
+        let generated = ["build.rs", "Cargo.toml", "src/lib.rs"].map(|f| out.join(f));
+        for path in &generated {
+            std::fs::File::options()
+                .write(true)
+                .open(path)
+                .unwrap()
+                .set_modified(old)
+                .unwrap();
+        }
+        refresh(&out).unwrap();
+        for path in &generated {
+            assert_eq!(mtime(path), old, "{}", path.display());
+        }
+        std::fs::write(&build_rs, "fn main() {}\n").unwrap();
+        refresh(&out).unwrap();
+        assert_eq!(read(&build_rs), "fn main() {}\n");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

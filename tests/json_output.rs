@@ -653,3 +653,27 @@ fn bench_compare_joins_saved_reports_without_a_crate() {
         );
     }
 }
+
+#[test]
+fn bench_compare_names_a_one_case_function_in_the_singular() {
+    let dir = common::Scratch::unique("bench-compare-one-case");
+    let row = r#"[{"fn":"parse","cases":1,"original_ns":10,"rust_ns":5,"speedup":2}]"#;
+    std::fs::write(dir.join("old.json"), row).unwrap();
+    std::fs::write(dir.join("new.json"), row).unwrap();
+    let out = common::cli()
+        .current_dir(&dir)
+        .args(["bench", "--compare", "old.json", "new.json"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        text.contains("1 case, Rust 5.00 ns, original 10.00 ns"),
+        "{text}"
+    );
+    assert!(!text.contains("1 cases"), "{text}");
+}

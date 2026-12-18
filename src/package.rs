@@ -608,14 +608,20 @@ fn python_files(
     }
     files.push(("Cargo.toml".into(), Content::Text(doc.to_string())));
     for extra in ["Cargo.lock", "build.rs"] {
-        if crate_dir.join(extra).exists() {
-            files.push((extra.into(), Content::Copy(crate_dir.join(extra))));
+        let source = crate_dir.join(extra);
+        if source.exists() {
+            files.push((
+                extra.into(),
+                Content::Copy(source_within(crate_dir, &source)?),
+            ));
         }
     }
-    for file in tree(&crate_dir.join("src"))? {
+    let src_dir = crate_dir.join("src");
+    for file in tree(&src_dir)? {
+        let source = src_dir.join(&file);
         files.push((
             format!("src/{}", slash(&file)),
-            Content::Copy(crate_dir.join("src").join(&file)),
+            Content::Copy(source_within(&src_dir, &source)?),
         ));
     }
     let module_dir = format!("python/{}", module.replace('.', "/"));
@@ -626,9 +632,10 @@ fn python_files(
         {
             continue;
         }
+        let source = wrapper.join(&file);
         files.push((
             format!("{module_dir}/{}", slash(&file)),
-            Content::Copy(wrapper.join(&file)),
+            Content::Copy(source_within(&wrapper, &source)?),
         ));
     }
     files.push((
@@ -1058,9 +1065,10 @@ fn wasm_files(
         if file_name == ".gitignore" || file_name == "package.json" {
             continue;
         }
+        let source = pkg.join(&file);
         files.push((
             format!("pkg/{}", slash(&file)),
-            Content::Copy(pkg.join(&file)),
+            Content::Copy(source_within(&pkg, &source)?),
         ));
     }
     let mut wasm_shipped = vec!["index.cjs", "pkg/"];
@@ -1307,6 +1315,23 @@ fn relative(from: &Path, to: &Path) -> Option<String> {
     })
 }
 
+/// Resolve a package source and refuse symlinks that escape their input directory.
+fn source_within(root: &Path, source: &Path) -> Result<PathBuf> {
+    let root = root
+        .canonicalize()
+        .with_context(|| format!("resolving package input directory {}", root.display()))?;
+    let source = source
+        .canonicalize()
+        .with_context(|| format!("resolving package source {}", source.display()))?;
+    if !source.starts_with(&root) {
+        bail!(
+            "refusing to package source outside input directory: {}",
+            source.display()
+        );
+    }
+    Ok(source)
+}
+
 /// Every file under `dir`, relative to it, sorted.
 fn tree(dir: &Path) -> Result<Vec<PathBuf>> {
     let mut out = Vec::new();
@@ -1372,6 +1397,44 @@ mod tests {
         write(&out, Layout::Napi, "x", "1.0.0", files("lib.rs")).unwrap();
         assert!(out.join("mine.txt").is_file());
         std::fs::remove_dir_all(out.parent().unwrap()).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn package_rejects_file_symlinks_that_escape_the_input_directory() {
+        use std::os::unix::fs::symlink;
+
+        let dir = crate::app::temp_dir("package-external-source-symlink").unwrap();
+        let input = dir.join("src");
+        let outside = dir.join("private.rs");
+        std::fs::create_dir_all(&input).unwrap();
+        std::fs::write(&outside, "private data\\n").unwrap();
+        symlink(&outside, input.join("leak.rs")).unwrap();
+
+        let error = source_within(&input, &input.join("leak.rs")).unwrap_err();
+        assert!(
+            format!("{error:#}").contains("outside input directory"),
+            "{error:#}"
+        );
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn package_allows_file_symlinks_that_resolve_inside_the_input_directory() {
+        use std::os::unix::fs::symlink;
+
+        let dir = crate::app::temp_dir("package-internal-source-symlink").unwrap();
+        let input = dir.join("src");
+        std::fs::create_dir_all(&input).unwrap();
+        std::fs::write(input.join("real.rs"), "pub fn inside() {}\\n").unwrap();
+        symlink(input.join("real.rs"), input.join("alias.rs")).unwrap();
+
+        let resolved = source_within(&input, &input.join("alias.rs")).unwrap();
+        assert_eq!(resolved, input.join("real.rs").canonicalize().unwrap());
+
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

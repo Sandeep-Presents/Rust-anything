@@ -122,7 +122,13 @@ pub(crate) fn split_numbers(line: &str) -> (Vec<&str>, Vec<&str>) {
                 || (bytes.get(i + 1) == Some(&b'.')
                     && bytes.get(i + 2).is_some_and(u8::is_ascii_digit)));
         let starts = starts_digit || starts_leading_dot || starts_signed;
-        if !starts || (i > 0 && (bytes[i - 1].is_ascii_alphabetic() || bytes[i - 1] == b'_')) {
+        if !starts
+            || (i > 0
+                && (bytes[i - 1].is_ascii_alphanumeric()
+                    || bytes[i - 1] == b'_'
+                    // A `.` belongs to a number only after a digit (`1.2.5`); `0..5` is punctuation.
+                    || (bytes[i - 1] == b'.' && i >= 2 && bytes[i - 2].is_ascii_digit())))
+        {
             i += 1;
             continue;
         }
@@ -356,6 +362,34 @@ mod tests {
             "step-2 at 0.10000000000000002",
             t
         ));
+    }
+
+    #[test]
+    fn a_number_inside_an_identifier_is_not_compared_from_its_tail() {
+        let t = 1e-9;
+        // The digits belong to the identifier's text: only the tail after its first
+        // digit was parsed, so `2.5` and `2.5000000001` matched within tolerance.
+        assert!(
+            !line_close("tool v1.2.5", "tool v1.2.5000000001", t),
+            "different version text matched"
+        );
+        assert!(
+            !line_close("item_12.5", "item_12.5000000001", t),
+            "different identifier text matched"
+        );
+        assert!(
+            !line_close("v1.2", "v1.2000000000000002", t),
+            "different version text matched"
+        );
+        // A number next to the identifier is still compared within the tolerance.
+        assert!(line_close(
+            "tool v1.2.5 uses 0.3",
+            "tool v1.2.5 uses 0.30000000000000004",
+            t
+        ));
+        // A bare `.` (range punctuation, `0..5`) does not hide the number after it.
+        assert!(line_close("range 0..5", "range 0..5.0000000001", t));
+        assert!(!line_close("range 0..5", "range 0..6", t));
     }
 
     #[test]

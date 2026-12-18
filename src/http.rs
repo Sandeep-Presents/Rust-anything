@@ -25,6 +25,7 @@ use crate::app::{
 
 pub const HTTP_DIR: &str = "http";
 const READY: Duration = Duration::from_secs(60);
+const MAX_RESPONSE_HEADER_SIZE: usize = 1 << 20;
 const SKIP_HEADERS: [&str; 12] = [
     "date",
     "host",
@@ -526,12 +527,26 @@ fn chunk_line_end(
     }
 }
 
+fn add_response_header(headers: &mut BTreeMap<String, String>, line: &str) {
+    if let Some((name, value)) = line.split_once(':') {
+        let value = value.trim().to_string();
+        headers
+            .entry(name.trim().to_ascii_lowercase())
+            .and_modify(|existing| {
+                existing.push_str(", ");
+                existing.push_str(&value);
+            })
+            .or_insert(value);
+    }
+}
+
 fn read_chunked(
     stream: &mut impl TimedRead,
     mut buf: Vec<u8>,
     deadline: Option<Instant>,
-) -> Result<Vec<u8>> {
+) -> Result<(Vec<u8>, BTreeMap<String, String>)> {
     let mut body = Vec::new();
+    let mut trailers = BTreeMap::new();
     loop {
         let line_end = chunk_line_end(stream, &mut buf, deadline)?;
         let size_text = String::from_utf8_lossy(&buf[..line_end]).into_owned();
@@ -542,8 +557,10 @@ fn read_chunked(
             loop {
                 let line_end = chunk_line_end(stream, &mut buf, deadline)?;
                 if line_end == 0 {
-                    return Ok(body);
+                    return Ok((body, trailers));
                 }
+                let line = String::from_utf8_lossy(&buf[..line_end]);
+                add_response_header(&mut trailers, &line);
                 buf.drain(..line_end + 2);
             }
         }
@@ -565,9 +582,18 @@ fn read_response(
     let (status, head, mut rest) = loop {
         let header_end = loop {
             if let Some(i) = find(&buf, b"\r\n\r\n") {
+                ensure!(
+                    i <= MAX_RESPONSE_HEADER_SIZE,
+                    "the response head is too large"
+                );
                 break i;
             }
-            let n = read_more(stream, &mut chunk, deadline)?;
+            ensure!(
+                buf.len() < MAX_RESPONSE_HEADER_SIZE + 4,
+                "the response head is too large"
+            );
+            let remaining = (MAX_RESPONSE_HEADER_SIZE + 4 - buf.len()).min(chunk.len());
+            let n = read_more(stream, &mut chunk[..remaining], deadline)?;
             ensure!(n > 0, "the connection closed before a full response");
             buf.extend_from_slice(&chunk[..n]);
         };
@@ -587,24 +613,18 @@ fn read_response(
     let lines = head.split("\r\n").skip(1);
     let mut headers: BTreeMap<String, String> = BTreeMap::new();
     for line in lines {
-        if let Some((k, v)) = line.split_once(':') {
-            let v = v.trim().to_string();
-            headers
-                .entry(k.trim().to_ascii_lowercase())
-                .and_modify(|e| {
-                    e.push_str(", ");
-                    e.push_str(&v);
-                })
-                .or_insert(v);
-        }
+        add_response_header(&mut headers, line);
     }
     let chunked = headers
         .get("transfer-encoding")
         .is_some_and(|t| t.to_ascii_lowercase().contains("chunked"));
+    let mut trailers = BTreeMap::new();
     let body = if head_only || status == 204 || status == 304 || (100..200).contains(&status) {
         Vec::new()
     } else if chunked {
-        read_chunked(stream, rest, deadline)?
+        let (body, parsed_trailers) = read_chunked(stream, rest, deadline)?;
+        trailers = parsed_trailers;
+        body
     } else if let Some(lengths) = headers.get("content-length") {
         let parse = |value: &str| -> Result<usize> {
             let value = value.trim();
@@ -645,6 +665,15 @@ fn read_response(
         status != 205 || body.is_empty(),
         "205 Reset Content responses must not contain content"
     );
+    for (name, value) in trailers {
+        headers
+            .entry(name)
+            .and_modify(|existing| {
+                existing.push_str(", ");
+                existing.push_str(&value);
+            })
+            .or_insert(value);
+    }
     Ok(Resp {
         status,
         headers,
@@ -808,6 +837,163 @@ pub(crate) struct IncomingRequest {
 }
 
 /// Reads one request from a client: the head, then a body framed by `Content-Length` or chunked.
+#[derive(Debug)]
+struct UnsupportedTransferCoding;
+
+impl std::fmt::Display for UnsupportedTransferCoding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("unsupported HTTP transfer coding")
+    }
+}
+
+impl std::error::Error for UnsupportedTransferCoding {}
+
+pub(crate) fn request_error_status(error: &anyhow::Error) -> u16 {
+    if error.downcast_ref::<UnsupportedTransferCoding>().is_some() {
+        501
+    } else {
+        400
+    }
+}
+
+pub(crate) fn request_error_response(error: &anyhow::Error) -> &'static [u8] {
+    if request_error_status(error) == 501 {
+        b"HTTP/1.1 501 Not Implemented\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    } else {
+        b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+}
+
+fn transfer_token_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric()
+        || matches!(byte, 33 | 35..=39 | 42..=43 | 45..=46 | 94..=96 | 124 | 126)
+}
+
+fn transfer_codings(values: &[String]) -> Result<Vec<String>> {
+    let mut codings = Vec::new();
+    for value in values {
+        let bytes = value.as_bytes();
+        let mut i = 0;
+        loop {
+            while bytes
+                .get(i)
+                .is_some_and(|byte| matches!(*byte, b' ' | b'\t'))
+            {
+                i += 1;
+            }
+            let start = i;
+            while bytes.get(i).is_some_and(|byte| transfer_token_byte(*byte)) {
+                i += 1;
+            }
+            ensure!(i > start, "invalid Transfer-Encoding");
+            let coding = std::str::from_utf8(&bytes[start..i])?.to_ascii_lowercase();
+            let mut has_parameters = false;
+            loop {
+                while bytes
+                    .get(i)
+                    .is_some_and(|byte| matches!(*byte, b' ' | b'\t'))
+                {
+                    i += 1;
+                }
+                if bytes.get(i) != Some(&b';') {
+                    break;
+                }
+                has_parameters = true;
+                i += 1;
+                while bytes
+                    .get(i)
+                    .is_some_and(|byte| matches!(*byte, b' ' | b'\t'))
+                {
+                    i += 1;
+                }
+                let parameter = i;
+                while bytes.get(i).is_some_and(|byte| transfer_token_byte(*byte)) {
+                    i += 1;
+                }
+                ensure!(i > parameter, "invalid Transfer-Encoding parameter");
+                while bytes
+                    .get(i)
+                    .is_some_and(|byte| matches!(*byte, b' ' | b'\t'))
+                {
+                    i += 1;
+                }
+                ensure!(
+                    bytes.get(i) == Some(&b'='),
+                    "invalid Transfer-Encoding parameter"
+                );
+                i += 1;
+                while bytes
+                    .get(i)
+                    .is_some_and(|byte| matches!(*byte, b' ' | b'\t'))
+                {
+                    i += 1;
+                }
+                if bytes.get(i) == Some(&b'"') {
+                    i += 1;
+                    let mut closed = false;
+                    while let Some(&byte) = bytes.get(i) {
+                        match byte {
+                            b'"' => {
+                                i += 1;
+                                closed = true;
+                                break;
+                            }
+                            b'\\' => {
+                                i += 1;
+                                ensure!(
+                                    bytes.get(i).is_some_and(|byte| {
+                                        matches!(*byte, b'\t' | b' '..=b'~' | 0x80..=0xff)
+                                    }),
+                                    "invalid Transfer-Encoding quoted parameter"
+                                );
+                                i += 1;
+                            }
+                            b'\t' | b' ' | b'!' | 0x23..=0x5b | 0x5d..=0x7e | 0x80..=0xff => {
+                                i += 1;
+                            }
+                            _ => bail!("invalid Transfer-Encoding quoted parameter"),
+                        }
+                    }
+                    ensure!(closed, "unterminated Transfer-Encoding quoted parameter");
+                } else {
+                    let parameter_value = i;
+                    while bytes.get(i).is_some_and(|byte| transfer_token_byte(*byte)) {
+                        i += 1;
+                    }
+                    ensure!(
+                        i > parameter_value,
+                        "invalid Transfer-Encoding parameter value"
+                    );
+                }
+            }
+            ensure!(
+                coding != "chunked" || !has_parameters,
+                "chunked transfer coding cannot have parameters"
+            );
+            codings.push(coding);
+            while bytes
+                .get(i)
+                .is_some_and(|byte| matches!(*byte, b' ' | b'\t'))
+            {
+                i += 1;
+            }
+            if i == bytes.len() {
+                break;
+            }
+            ensure!(bytes[i] == b',', "invalid Transfer-Encoding list");
+            i += 1;
+            while bytes
+                .get(i)
+                .is_some_and(|byte| matches!(*byte, b' ' | b'\t'))
+            {
+                i += 1;
+            }
+            ensure!(i < bytes.len(), "empty Transfer-Encoding value");
+        }
+    }
+    Ok(codings)
+}
+
 /// A client waiting on `Expect: 100-continue` is told to go on.
 pub(crate) fn read_request<S: TimedRead + Write>(stream: &mut S) -> Result<IncomingRequest> {
     let mut buf = Vec::new();
@@ -826,7 +1012,8 @@ pub(crate) fn read_request<S: TimedRead + Write>(stream: &mut S) -> Result<Incom
     let mut lines = head.split("\r\n");
     let line = lines.next().unwrap_or_default();
     let mut parts = line.split_whitespace();
-    let (Some(method), Some(target), Some(_)) = (parts.next(), parts.next(), parts.next()) else {
+    let (Some(method), Some(target), Some(version)) = (parts.next(), parts.next(), parts.next())
+    else {
         bail!("not an HTTP request: `{line}`");
     };
     let path = match target.split_once("://") {
@@ -839,6 +1026,7 @@ pub(crate) fn read_request<S: TimedRead + Write>(stream: &mut S) -> Result<Incom
     );
     let mut fields = BTreeMap::<String, (&str, String)>::new();
     let mut framing = BTreeMap::new();
+    let mut transfer_encoding = Vec::new();
     let mut content_lengths = Vec::new();
     let mut nominated = BTreeSet::new();
     for line in lines {
@@ -853,7 +1041,8 @@ pub(crate) fn read_request<S: TimedRead + Write>(stream: &mut S) -> Result<Incom
             }
             "keep-alive" => continue,
             "content-length" => content_lengths.push(v.to_string()),
-            "transfer-encoding" | "expect" => {
+            "transfer-encoding" => transfer_encoding.push(v.to_string()),
+            "expect" => {
                 framing.insert(lower, v);
             }
             _ => {
@@ -884,17 +1073,42 @@ pub(crate) fn read_request<S: TimedRead + Write>(stream: &mut S) -> Result<Incom
             headers.insert(name.to_string(), value);
         }
     }
+    let transfer_codings = transfer_codings(&transfer_encoding)?;
+    ensure!(
+        transfer_codings.is_empty() || version != "HTTP/1.0",
+        "Transfer-Encoding is not valid for HTTP/1.0"
+    );
+    ensure!(
+        transfer_codings.is_empty() || content_lengths.is_empty(),
+        "Transfer-Encoding with Content-Length"
+    );
+    if let Some(last) = transfer_codings.last() {
+        ensure!(
+            last == "chunked",
+            "request Transfer-Encoding must end in chunked"
+        );
+        ensure!(
+            transfer_codings
+                .iter()
+                .filter(|coding| *coding == "chunked")
+                .count()
+                == 1,
+            "chunked transfer coding must appear exactly once"
+        );
+        if transfer_codings.len() > 1 {
+            return Err(UnsupportedTransferCoding.into());
+        }
+    }
     if framing
         .get("expect")
         .is_some_and(|e| e.eq_ignore_ascii_case("100-continue"))
     {
         stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")?;
     }
-    let chunked = framing
-        .get("transfer-encoding")
-        .is_some_and(|t| t.to_ascii_lowercase().contains("chunked"));
+    let chunked = !transfer_codings.is_empty();
     let body = if chunked {
-        Some(read_chunked(stream, rest, None)?)
+        let (body, _) = read_chunked(stream, rest, None)?;
+        Some(body)
     } else if !content_lengths.is_empty() {
         let parse = |value: &str| -> Result<usize> {
             let value = value.trim();
@@ -3897,6 +4111,16 @@ binary = true
                 .unwrap()
                 .body
                 .is_empty()
+    fn chunked_response_trailers_are_preserved_and_merged_with_headers() {
+        let raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nX-Trace: initial\r\n\r\n5\r\nhello\r\n0\r\nContent-Digest: sha-256=:example:\r\nX-Trace: trailer-one\r\nX-Trace: trailer-two\r\nX-Extra: value\r\n\r\n";
+        let response = read_response(&mut &raw[..], false, None).unwrap();
+
+        assert_eq!(response.body, b"hello");
+        assert_eq!(response.headers["content-digest"], "sha-256=:example:");
+        assert_eq!(response.headers["x-extra"], "value");
+        assert_eq!(
+            response.headers["x-trace"],
+            "initial, trailer-one, trailer-two"
         );
     }
 
@@ -3914,6 +4138,25 @@ binary = true
         assert_eq!(
             read_response(&mut &close[..], false, None).unwrap().body,
             b"bye"
+        );
+    }
+
+    #[test]
+    fn response_headers_are_bounded_at_one_mibibyte() {
+        let mut exact = b"HTTP/1.1 200 OK\r\nX: ".to_vec();
+        exact.resize(MAX_RESPONSE_HEADER_SIZE, b'a');
+        exact.extend_from_slice(b"\r\n\r\n");
+        assert!(read_response(&mut &exact[..], false, None).is_ok());
+
+        let mut oversized = b"HTTP/1.1 200 OK\r\nX: ".to_vec();
+        oversized.resize(MAX_RESPONSE_HEADER_SIZE + 1, b'a');
+        oversized.extend_from_slice(b"\r\n\r\n");
+        let error = read_response(&mut &oversized[..], false, None)
+            .err()
+            .unwrap();
+        assert!(
+            error.to_string().contains("response head is too large"),
+            "{error:#}"
         );
     }
 
@@ -3985,6 +4228,66 @@ binary = true
     }
 
     #[test]
+    fn transfer_encoding_is_validated_without_overwriting_repeated_fields() {
+        let request = |headers: &str| {
+            let message = format!("POST /upload HTTP/1.1\r\n{headers}\r\n\r\n");
+            read_request(&mut client(message.as_bytes())).map(|request| request.req)
+        };
+
+        let mut valid = client(
+            b"POST /upload HTTP/1.1\r\nTransfer-Encoding: ChUnKeD\r\n\r\n3\r\nabc\r\n0\r\n\r\n",
+        );
+        let parsed = read_request(&mut valid).unwrap().req;
+        assert_eq!(parsed.body.as_deref(), Some("abc"));
+
+        for header in [
+            "Transfer-Encoding: gzip",
+            "Transfer-Encoding: notchunked",
+            "Transfer-Encoding: chunked, gzip",
+            "Transfer-Encoding: chunked, chunked",
+            "Transfer-Encoding: chunked,",
+            "Transfer-Encoding: chunked\r\nTransfer-Encoding: chunked",
+            "Transfer-Encoding:",
+            "Transfer-Encoding: chunked; parameter=value",
+            "Transfer-Encoding: chunked\r\nTransfer-Encoding: gzip",
+            "Transfer-Encoding: chunked\r\nContent-Length: 0",
+        ] {
+            let error = request(header).unwrap_err();
+            assert_eq!(
+                request_error_status(&error),
+                400,
+                "wrong status for {header:?}"
+            );
+        }
+        let error = request("Transfer-Encoding: gzip, chunked").unwrap_err();
+        assert_eq!(request_error_status(&error), 501);
+        let error = request("Transfer-Encoding: gzip\r\nTransfer-Encoding: chunked").unwrap_err();
+        assert_eq!(request_error_status(&error), 501);
+        let error = request("Transfer-Encoding: gzip; level=1, chunked").unwrap_err();
+        assert_eq!(request_error_status(&error), 501);
+        let error = request("Transfer-Encoding: gzip; level=\"fast, best\", chunked").unwrap_err();
+        assert_eq!(request_error_status(&error), 501);
+        let mut legacy =
+            client(b"POST /upload HTTP/1.0\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n");
+        let error = read_request(&mut legacy)
+            .err()
+            .expect("HTTP/1.0 transfer coding must fail");
+        assert_eq!(request_error_status(&error), 400);
+
+        let mut expect = client(
+            b"POST /upload HTTP/1.1\r\nExpect: 100-continue\r\nTransfer-Encoding: gzip, chunked\r\n\r\n",
+        );
+        let error = read_request(&mut expect)
+            .err()
+            .expect("unsupported coding must fail");
+        assert_eq!(request_error_status(&error), 501);
+        assert!(
+            expect.heard.is_empty(),
+            "sent 100 Continue for a rejected request"
+        );
+    }
+
+    #[test]
     fn absolute_targets_keep_queries_and_repeated_cookies_use_a_cookie_separator() {
         let mut c =
             client(b"GET http://example.test?x=1 HTTP/1.1\r\nCookie: a=1\r\ncookie: b=2\r\n\r\n");
@@ -4039,7 +4342,9 @@ binary = true
         let mut truncated = &b"1\r\na\r\n0\r\n"[..];
         assert!(read_chunked(&mut truncated, Vec::new(), None).is_err());
         let mut trailers = &b"1\r\na\r\n0\r\nX-Trailer: present\r\n\r\n"[..];
-        assert_eq!(read_chunked(&mut trailers, Vec::new(), None).unwrap(), b"a");
+        let (body, parsed_trailers) = read_chunked(&mut trailers, Vec::new(), None).unwrap();
+        assert_eq!(body, b"a");
+        assert_eq!(parsed_trailers["x-trailer"], "present");
     }
 
     #[test]
@@ -4245,8 +4550,9 @@ binary = true
             tightens: 0,
         };
         let deadline = Instant::now() + Duration::from_secs(60);
-        let body = read_chunked(&mut chunks, Vec::new(), Some(deadline)).unwrap();
+        let (body, trailers) = read_chunked(&mut chunks, Vec::new(), Some(deadline)).unwrap();
         assert_eq!(body, b"aaaaa");
+        assert!(trailers.is_empty());
         assert!(
             chunks.reads > 1,
             "several nonterminal chunks, several reads"

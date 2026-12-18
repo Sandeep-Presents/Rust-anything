@@ -272,6 +272,7 @@ fn ui_files(workspace: &Workspace, gaps: &mut Vec<Gap>) {
 
 /// The size, in bytes, of the biggest file of the repository: what sizes the computation's stack.
 pub(super) fn largest_file(root: &Path, lang: Option<Lang>) -> usize {
+    use crate::walk::Entries;
     let top = root.to_path_buf();
     let walker = crate::walk::filtered(root, move |entry| {
         !(entry.file_type().is_some_and(|t| t.is_dir())
@@ -284,7 +285,7 @@ pub(super) fn largest_file(root: &Path, lang: Option<Lang>) -> usize {
     })
     .hidden(true)
     .require_git(false)
-    .build();
+    .entries();
     walker
         .flatten()
         .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
@@ -307,6 +308,7 @@ pub(super) struct RepoFiles {
 
 /// All the files of the repository, outside folders that nothing reads, and the symlinks.
 pub(super) fn repo_files(root: &Path, lang: Lang) -> RepoFiles {
+    use crate::walk::Entries;
     let top = root.to_path_buf();
     let walker = crate::walk::filtered(root, move |entry| {
         !(entry.file_type().is_some_and(|t| t.is_dir())
@@ -319,7 +321,7 @@ pub(super) fn repo_files(root: &Path, lang: Lang) -> RepoFiles {
     })
     .hidden(true)
     .require_git(false)
-    .build();
+    .entries();
     let mut out = RepoFiles::default();
     // An unreadable entry (permissions, a race with a deletion) is nothing the registry can read
     // either; discovery, which makes the inventory, stops on it.

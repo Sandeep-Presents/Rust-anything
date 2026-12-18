@@ -369,9 +369,7 @@ fn check_recorded_original(
     notes: &mut Vec<String>,
 ) -> Result<()> {
     let now = format!("{}@{}", original.name, original.version);
-    let recorded = crate::app::CaseMeta::load(&crate::app::cases_dir(repo))
-        .ok()
-        .flatten()
+    let recorded = crate::app::CaseMeta::load(&crate::app::cases_dir(repo))?
         .and_then(|m| m.original.get("package").cloned());
     match recorded {
         Some(recorded) if recorded == now => {}
@@ -880,6 +878,27 @@ mod tests {
         assert!(err.contains("Node CLIs"), "{err}");
         assert!(err.contains("this one runs `python3 tool.py`"), "{err}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn corrupt_recording_metadata_is_an_error_not_a_recording_without_a_version() {
+        let repo = crate::app::temp_dir("pkg-cli-meta").unwrap();
+        let cases = crate::app::cases_dir(&repo);
+        std::fs::create_dir_all(&cases).unwrap();
+        std::fs::write(cases.join(crate::app::META_FILE), "{not json").unwrap();
+        let original = Original {
+            name: "tool".into(),
+            version: "1.2.3".into(),
+            bin: "bin/tool.js".into(),
+            license: None,
+        };
+        let mut notes = Vec::new();
+        let checked = check_recorded_original(&repo, &original, &mut notes);
+        let _ = std::fs::remove_dir_all(&repo);
+        assert!(
+            checked.is_err(),
+            "a recording whose metadata cannot be read was treated as a legacy recording without a version: {notes:?}"
+        );
     }
 
     #[test]

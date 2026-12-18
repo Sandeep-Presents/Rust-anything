@@ -1,5 +1,7 @@
 //! What reading a source file gives the registry, whatever the language.
 
+use std::cell::Cell;
+
 /// A name exported by a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Named {
@@ -61,9 +63,10 @@ const STACK_PER_SOURCE_BYTE: usize = 16384;
 const MIN_STACK: usize = 8 * 1024 * 1024;
 const MAX_STACK: usize = 512 * 1024 * 1024;
 
-/// Runs `work` on a thread whose stack is proportional to `source`: a chain of tens of thousands
-/// of links must not overflow the calling thread's stack. A panic of the thread propagates as it
-/// is; if the thread cannot be created, `work` runs on the current thread.
+/// Runs `work` on a thread whose stack is proportional to `source` (the current thread when it
+/// already has that much): a chain of tens of thousands of links must not overflow the calling
+/// thread's stack. A panic of the thread propagates as it is; if the thread cannot be created,
+/// `work` runs on the current thread.
 pub(super) fn on_stack_for<T: Send>(source: &str, work: &(dyn Fn() -> T + Sync)) -> T {
     on_stack_of(source.len(), work)
 }
@@ -75,13 +78,31 @@ pub(crate) fn stack_for(bytes: usize) -> usize {
         .clamp(MIN_STACK, MAX_STACK)
 }
 
+thread_local! {
+    static STACK_BUDGET: Cell<usize> = const { Cell::new(0) };
+}
+
+pub(crate) const STACK_MARGIN: usize = 1024 * 1024;
+
+pub(crate) fn with_stack_budget<T>(bytes: usize, work: impl FnOnce() -> T) -> T {
+    STACK_BUDGET.with(|b| b.set(bytes));
+    work()
+}
+
 /// Like `on_stack_for`, for work that reads files of which the biggest is `bytes` long.
 pub(super) fn on_stack_of<T: Send>(bytes: usize, work: &(dyn Fn() -> T + Sync)) -> T {
     let stack = stack_for(bytes);
+    let budget = STACK_BUDGET.with(Cell::get);
+    if budget >= stack {
+        STACK_BUDGET.with(|b| b.set(0));
+        let out = work();
+        STACK_BUDGET.with(|b| b.set(budget));
+        return out;
+    }
     std::thread::scope(|scope| {
         match std::thread::Builder::new()
-            .stack_size(stack)
-            .spawn_scoped(scope, work)
+            .stack_size(stack + STACK_MARGIN)
+            .spawn_scoped(scope, || with_stack_budget(stack, work))
         {
             Ok(handle) => handle
                 .join()
@@ -158,6 +179,78 @@ mod tests {
         ]);
         let seen: Vec<(&str, u32)> = out.iter().map(|n| (n.name.as_str(), n.line)).collect();
         assert_eq!(seen, [("f", 9), ("g", 2)]);
+    }
+
+    fn on_this_thread(bytes: usize) -> bool {
+        let here = std::thread::current().id();
+        on_stack_of(bytes, &|| std::thread::current().id()) == here
+    }
+
+    #[test]
+    fn a_thread_without_a_stack_budget_spawns_one_with_the_stack() {
+        assert!(!on_this_thread(0));
+        assert!(!on_this_thread(1_000_000));
+    }
+
+    #[test]
+    fn par_map_workers_read_files_their_stack_covers_on_their_own_thread() {
+        let sizes = [0, 10, 512, 4_000, 40_000];
+        let inline =
+            crate::analyze::par_map(&sizes, stack_for(40_000), |&bytes| on_this_thread(bytes));
+        assert_eq!(inline, [true; 5]);
+    }
+
+    #[test]
+    fn a_file_bigger_than_the_worker_stack_still_gets_its_own_thread() {
+        let inline =
+            crate::analyze::par_map(&[0, 40_000], stack_for(0), |&bytes| on_this_thread(bytes));
+        assert_eq!(inline, [true, false]);
+    }
+
+    #[test]
+    fn work_run_inline_does_not_lend_its_stack_again() {
+        let nested = crate::analyze::par_map(&[0], stack_for(1_000), |_| {
+            let worker = std::thread::current().id();
+            let inner = on_stack_of(10, &|| {
+                (
+                    std::thread::current().id(),
+                    on_stack_of(10, &|| std::thread::current().id()),
+                )
+            });
+            (worker, inner, on_this_thread(10))
+        });
+        let (worker, (outer, nested), after) = nested[0];
+        assert_eq!(outer, worker);
+        assert_ne!(nested, worker);
+        assert!(after);
+    }
+
+    #[test]
+    fn a_spawned_thread_reads_smaller_files_on_its_own_stack() {
+        let (outer, inner) = on_stack_of(40_000, &|| {
+            (
+                std::thread::current().id(),
+                on_stack_of(4_000, &|| std::thread::current().id()),
+            )
+        });
+        assert_ne!(outer, std::thread::current().id());
+        assert_eq!(inner, outer);
+    }
+
+    #[test]
+    fn a_long_chain_read_inline_by_a_worker_does_not_overflow() {
+        let chain = format!(
+            "const x = a{};\nexport const y = process.env.A;\n",
+            ".b".repeat(20_000)
+        );
+        let flat = "export const z = 1;\n".repeat(5_000);
+        let files = [chain.as_str(), flat.as_str()];
+        let biggest = files.iter().map(|f| f.len()).max().unwrap_or(0);
+        let read = crate::analyze::par_map(&files, stack_for(biggest), |source| {
+            let facts = super::super::ts_file::read("deep.ts", source);
+            (facts.parse_errors, on_this_thread(source.len()))
+        });
+        assert_eq!(read, [(0, true), (0, true)]);
     }
 
     #[test]
