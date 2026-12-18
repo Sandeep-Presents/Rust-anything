@@ -3808,7 +3808,7 @@ binary = true
         std::fs::create_dir_all(&repo).unwrap();
         std::fs::write(
             repo.join("README.md"),
-            "```sh\ncurl -X POST http://localhost:8080/users \\n  -H 'Content-Type: application/json' \\n  -d '{\"name\":\"ada\"}'\n```\n",
+            "```sh\ncurl -X POST http://localhost:8080/users \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"name\":\"ada\"}'\n```\n",
         )
         .unwrap();
         let reqs = app::scan_examples(&repo, |line, doc_dir| parse_curl(line, &repo, doc_dir));
