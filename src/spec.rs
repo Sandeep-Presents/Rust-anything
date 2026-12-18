@@ -212,7 +212,7 @@ fn is_directory_symlink(path: &Path) -> bool {
     }
     match std::fs::metadata(path) {
         Ok(target) => target.is_dir(),
-        Err(error) => error.kind() == std::io::ErrorKind::FilesystemLoop,
+        Err(_) => true,
     }
 }
 
