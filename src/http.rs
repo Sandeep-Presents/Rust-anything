@@ -3808,7 +3808,7 @@ binary = true
         std::fs::create_dir_all(&repo).unwrap();
         std::fs::write(
             repo.join("README.md"),
-            "```sh\ncurl -X POST http://localhost:8080/users \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"name\":\"ada\"}'\n```\n",
+            "```sh\ncurl -X POST http://localhost:8080/users \\n  -H 'Content-Type: application/json' \\n  -d '{\"name\":\"ada\"}'\n```\n",
         )
         .unwrap();
         let reqs = app::scan_examples(&repo, |line, doc_dir| parse_curl(line, &repo, doc_dir));
@@ -3863,32 +3863,32 @@ binary = true
     #[test]
     fn reset_content_responses_reject_nonempty_bodies() {
         let fixed =
-            b"HTTP/1.1 205 Reset Content\\r\\nContent-Length: 4\\r\\n\\r\\ntest";
+            b"HTTP/1.1 205 Reset Content\r\nContent-Length: 4\r\n\r\ntest";
         assert!(read_response(&mut &fixed[..], false, None).is_err());
 
         let chunked =
-            b"HTTP/1.1 205 Reset Content\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n4\\r\\ntest\\r\\n0\\r\\n\\r\\n";
+            b"HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\n\r\n4\r\ntest\r\n0\r\n\r\n";
         assert!(read_response(&mut &chunked[..], false, None).is_err());
 
-        let close = b"HTTP/1.0 205 Reset Content\\r\\n\\r\\ntest";
+        let close = b"HTTP/1.0 205 Reset Content\r\n\r\ntest";
         assert!(read_response(&mut &close[..], false, None).is_err());
     }
 
     #[test]
     fn reset_content_responses_accept_empty_bodies() {
-        let fixed = b"HTTP/1.1 205 Reset Content\\r\\nContent-Length: 0\\r\\n\\r\\n";
+        let fixed = b"HTTP/1.1 205 Reset Content\r\nContent-Length: 0\r\n\r\n";
         assert!(read_response(&mut &fixed[..], false, None)
             .unwrap()
             .body
             .is_empty());
 
-        let chunked = b"HTTP/1.1 205 Reset Content\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n0\\r\\n\\r\\n";
+        let chunked = b"HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n";
         assert!(read_response(&mut &chunked[..], false, None)
             .unwrap()
             .body
             .is_empty());
 
-        let close = b"HTTP/1.0 205 Reset Content\\r\\n\\r\\n";
+        let close = b"HTTP/1.0 205 Reset Content\r\n\r\n";
         assert!(read_response(&mut &close[..], false, None)
             .unwrap()
             .body
