@@ -641,6 +641,10 @@ fn read_response(
         }
         rest
     };
+    ensure!(
+        status != 205 || body.is_empty(),
+        "205 Reset Content responses must not contain content"
+    );
     Ok(Resp {
         status,
         headers,
@@ -3854,6 +3858,41 @@ binary = true
                 .status,
             101
         );
+    }
+
+    #[test]
+    fn reset_content_responses_reject_nonempty_bodies() {
+        let fixed =
+            b"HTTP/1.1 205 Reset Content\\r\\nContent-Length: 4\\r\\n\\r\\ntest";
+        assert!(read_response(&mut &fixed[..], false, None).is_err());
+
+        let chunked =
+            b"HTTP/1.1 205 Reset Content\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n4\\r\\ntest\\r\\n0\\r\\n\\r\\n";
+        assert!(read_response(&mut &chunked[..], false, None).is_err());
+
+        let close = b"HTTP/1.0 205 Reset Content\\r\\n\\r\\ntest";
+        assert!(read_response(&mut &close[..], false, None).is_err());
+    }
+
+    #[test]
+    fn reset_content_responses_accept_empty_bodies() {
+        let fixed = b"HTTP/1.1 205 Reset Content\\r\\nContent-Length: 0\\r\\n\\r\\n";
+        assert!(read_response(&mut &fixed[..], false, None)
+            .unwrap()
+            .body
+            .is_empty());
+
+        let chunked = b"HTTP/1.1 205 Reset Content\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n0\\r\\n\\r\\n";
+        assert!(read_response(&mut &chunked[..], false, None)
+            .unwrap()
+            .body
+            .is_empty());
+
+        let close = b"HTTP/1.0 205 Reset Content\\r\\n\\r\\n";
+        assert!(read_response(&mut &close[..], false, None)
+            .unwrap()
+            .body
+            .is_empty());
     }
 
     #[test]
