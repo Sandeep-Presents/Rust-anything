@@ -3879,7 +3879,8 @@ binary = true
 
     #[test]
     fn responses_reject_transfer_encoding_with_content_length() {
-        let raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\nContent-Length: 3\r\n\r\nabcEXTRA";
+        let raw =
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\nContent-Length: 3\r\n\r\nabcEXTRA";
         assert!(read_response(&mut &raw[..], false, None).is_err());
     }
 
