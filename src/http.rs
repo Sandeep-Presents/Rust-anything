@@ -598,6 +598,10 @@ fn read_response(
                 .or_insert(v);
         }
     }
+    ensure!(
+        !(headers.contains_key("transfer-encoding") && headers.contains_key("content-length")),
+        "response contains both Transfer-Encoding and Content-Length"
+    );
     let chunked = headers
         .get("transfer-encoding")
         .is_some_and(|t| t.to_ascii_lowercase().contains("chunked"));
@@ -3870,6 +3874,16 @@ binary = true
         assert_eq!(
             read_response(&mut &close[..], false, None).unwrap().body,
             b"bye"
+        );
+    }
+
+    #[test]
+    fn responses_reject_transfer_encoding_with_content_length() {
+        let raw = b"HTTP/1.1 200 OK\\r\\nTransfer-Encoding: gzip\\r\\nContent-Length: 3\\r\\n\\r\\nabcEXTRA";
+        let err = read_response(&mut &raw[..], false, None).unwrap_err();
+        assert!(
+            format!("{err:#}").contains("both Transfer-Encoding and Content-Length"),
+            "{err:#}"
         );
     }
 
