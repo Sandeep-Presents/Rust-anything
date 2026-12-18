@@ -4111,6 +4111,10 @@ binary = true
                 .unwrap()
                 .body
                 .is_empty()
+        );
+    }
+
+    #[test]
     fn chunked_response_trailers_are_preserved_and_merged_with_headers() {
         let raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nX-Trace: initial\r\n\r\n5\r\nhello\r\n0\r\nContent-Digest: sha-256=:example:\r\nX-Trace: trailer-one\r\nX-Trace: trailer-two\r\nX-Extra: value\r\n\r\n";
         let response = read_response(&mut &raw[..], false, None).unwrap();
