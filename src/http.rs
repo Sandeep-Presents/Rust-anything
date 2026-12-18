@@ -880,18 +880,20 @@ pub(crate) fn read_request<S: TimedRead + Write>(stream: &mut S) -> Result<Incom
             headers.insert(name.to_string(), value);
         }
     }
-    if framing
-        .get("expect")
-        .is_some_and(|e| e.eq_ignore_ascii_case("100-continue"))
-    {
-        stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")?;
-    }
-    let chunked = framing
-        .get("transfer-encoding")
-        .is_some_and(|t| t.to_ascii_lowercase().contains("chunked"));
-    let body = if chunked {
-        Some(read_chunked(stream, rest, None)?)
-    } else if !content_lengths.is_empty() {
+    let transfer_encoding = framing.get("transfer-encoding").copied();
+    let chunked = match transfer_encoding {
+        Some(te) => {
+            let has_chunked = te.to_ascii_lowercase().contains("chunked");
+            ensure!(has_chunked, "unsupported Transfer-Encoding: {te}");
+            true
+        }
+        None => false,
+    };
+    ensure!(
+        !(chunked && !content_lengths.is_empty()),
+        "conflicting Transfer-Encoding and Content-Length headers"
+    );
+    let content_length = if !content_lengths.is_empty() {
         let parse = |value: &str| -> Result<usize> {
             let value = value.trim();
             ensure!(
@@ -905,6 +907,19 @@ pub(crate) fn read_request<S: TimedRead + Write>(stream: &mut S) -> Result<Incom
         for other in values {
             ensure!(parse(other)? == len, "conflicting Content-Length headers");
         }
+        Some(len)
+    } else {
+        None
+    };
+    if framing
+        .get("expect")
+        .is_some_and(|e| e.eq_ignore_ascii_case("100-continue"))
+    {
+        stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")?;
+    }
+    let body = if chunked {
+        Some(read_chunked(stream, rest, None)?)
+    } else if let Some(len) = content_length {
         let mut rest = rest;
         fill(stream, &mut rest, len, None)?;
         rest.truncate(len);
@@ -3938,6 +3953,27 @@ binary = true
             ))
             .is_err()
         );
+    }
+
+    #[test]
+    fn expect_100_continue_validates_framing_before_sending_interim_response() {
+        for raw in [
+            b"POST /upload HTTP/1.1\r\nHost: example.test\r\nExpect: 100-continue\r\nContent-Length: invalid\r\n\r\n".as_slice(),
+            b"POST /upload HTTP/1.1\r\nHost: example.test\r\nExpect: 100-continue\r\nContent-Length: 4\r\nContent-Length: 5\r\n\r\n".as_slice(),
+            b"POST /upload HTTP/1.1\r\nHost: example.test\r\nExpect: 100-continue\r\nTransfer-Encoding: gzip\r\n\r\n".as_slice(),
+            b"POST /upload HTTP/1.1\r\nHost: example.test\r\nExpect: 100-continue\r\nTransfer-Encoding: chunked\r\nContent-Length: 5\r\n\r\n".as_slice(),
+        ] {
+            let mut c = client(raw);
+            assert!(read_request(&mut c).is_err());
+            assert!(c.heard.is_empty(), "sent 100 Continue on invalid framing");
+        }
+
+        let mut c = client(
+            b"POST /upload HTTP/1.1\r\nHost: example.test\r\nExpect: 100-continue\r\nContent-Length: 5\r\n\r\nhello",
+        );
+        let req = read_request(&mut c).unwrap().req;
+        assert_eq!(req.body.as_deref(), Some("hello"));
+        assert_eq!(c.heard, b"HTTP/1.1 100 Continue\r\n\r\n");
     }
 
     #[test]
