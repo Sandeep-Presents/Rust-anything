@@ -4110,6 +4110,9 @@ binary = true
         let raw =
             b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\nContent-Length: 3\r\n\r\nabcEXTRA";
         assert!(read_response(&mut &raw[..], false, None).is_err());
+    }
+
+    #[test]
     fn response_headers_are_bounded_at_one_mibibyte() {
         let mut exact = b"HTTP/1.1 200 OK\r\nX: ".to_vec();
         exact.resize(MAX_RESPONSE_HEADER_SIZE, b'a');
