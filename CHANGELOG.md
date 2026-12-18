@@ -33,6 +33,9 @@
   `struct`, even if nothing has loaded it yet. It used to be a `ValueError`, so `diff` failed every
   case where the original raised it. The bindings import only modules the original itself imports.
 
+- Java typed JNI bridges report an `int`, `short` or `byte` result that does not fit the Java
+  type instead of truncating it, so a port that skips Java's integer wrap now fails diff.
+
 ## 6.2.0 (2026-12-16)
 
 - Preserve duplicate JSON members during app replay and reject ambiguous response bindings.

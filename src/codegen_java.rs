@@ -1514,9 +1514,18 @@ fn jni(java: &str) -> Option<Jni> {
         default: "0",
     };
     Some(match java.trim() {
-        "int" => int("jni::sys::jint", "out as jni::sys::jint"),
-        "short" => int("jni::sys::jshort", "out as jni::sys::jshort"),
-        "byte" => int("jni::sys::jbyte", "out as jni::sys::jbyte"),
+        "int" => int(
+            "jni::sys::jint",
+            "match jni::sys::jint::try_from(out) { Ok(v) => v, Err(_) => { report(&mut env, &slot, &format!(\"the port returned {out}, outside the range of a Java int\")); 0 } }",
+        ),
+        "short" => int(
+            "jni::sys::jshort",
+            "match jni::sys::jshort::try_from(out) { Ok(v) => v, Err(_) => { report(&mut env, &slot, &format!(\"the port returned {out}, outside the range of a Java short\")); 0 } }",
+        ),
+        "byte" => int(
+            "jni::sys::jbyte",
+            "match jni::sys::jbyte::try_from(out) { Ok(v) => v, Err(_) => { report(&mut env, &slot, &format!(\"the port returned {out}, outside the range of a Java byte\")); 0 } }",
+        ),
         "long" => Jni {
             jni: "jni::sys::jlong",
             port: "i64",
