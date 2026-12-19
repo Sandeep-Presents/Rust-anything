@@ -202,7 +202,7 @@ fn load_approvals(dir: &Path) -> Result<Approvals> {
 }
 
 /// Whether `path` is a symlink whose target is a directory. An unresolved target is not
-/// classified as a directory; checked case hashing will report it when it reads the path.
+/// classified as a directory, leaving it as a file candidate in the best-effort walk.
 fn is_directory_symlink(path: &Path) -> bool {
     let Ok(link) = std::fs::symlink_metadata(path) else {
         return false;
