@@ -201,12 +201,16 @@ fn load_approvals(dir: &Path) -> Result<Approvals> {
     serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))
 }
 
-/// Whether `path` is a symlink whose target is a directory. Symlinks to files remain
-/// ordinary inputs; directory symlinks are skipped so recursive scans cannot loop.
+/// Whether `path` is a symlink whose target is a directory. An unresolved target is not
+/// classified as a directory, leaving it as a file candidate in the best-effort walk.
 fn is_directory_symlink(path: &Path) -> bool {
-    std::fs::symlink_metadata(path).is_ok_and(|link| {
-        link.file_type().is_symlink() && std::fs::metadata(path).is_ok_and(|target| target.is_dir())
-    })
+    let Ok(link) = std::fs::symlink_metadata(path) else {
+        return false;
+    };
+    if !link.file_type().is_symlink() {
+        return false;
+    }
+    std::fs::metadata(path).is_ok_and(|target| target.is_dir())
 }
 
 fn files_in(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -218,8 +222,9 @@ fn files_in(dir: &Path, out: &mut Vec<PathBuf>) {
     let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
     entries.sort();
     for path in entries {
-        // Directory symlinks can point to this folder or one of its ancestors. Do not
-        // follow them: case hashing must terminate even when inputs contain a symlink cycle.
+        // Do not recurse into resolved directory symlinks. If a symlink target cannot be
+        // resolved (including a loop), retain it as a file candidate; this best-effort walk
+        // never follows that unresolved path as a directory.
         if is_directory_symlink(&path) {
             continue;
         }
@@ -232,17 +237,17 @@ fn files_in(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// The files under `dir`, in order; a folder that is not there holds none, and one that is there
-/// but cannot be listed is an error naming it. The case hash reads every file a folder holds, so
-/// an unreadable folder must not read as an empty one: the hash it made left the inputs out, and
-/// the case then read as changed once the folder's mode was restored.
+/// but cannot be listed is an error naming it. Directory symlinks are followed so their contents
+/// remain part of the approval hash. A canonical-path stack rejects only cycles on the active walk,
+/// while allowing separate, non-cyclic links to the same directory.
 fn files_in_checked(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
-    files_in_checked_below(dir, &mut Vec::new(), out)
+    files_in_checked_inner(dir, out, &mut std::collections::HashSet::new())
 }
 
-fn files_in_checked_below(
+fn files_in_checked_inner(
     dir: &Path,
-    parents: &mut Vec<PathBuf>,
     out: &mut Vec<PathBuf>,
+    ancestors: &mut std::collections::HashSet<PathBuf>,
 ) -> Result<()> {
     let entries = match std::fs::read_dir(dir) {
         Ok(rd) => rd,
@@ -259,21 +264,25 @@ fn files_in_checked_below(
         .map(|e| e.path())
         .collect();
     entries.sort();
-    let real =
-        std::fs::canonicalize(dir).with_context(|| format!("resolving {}", dir.display()))?;
-    if parents.contains(&real) {
-        return Ok(());
+
+    let canonical = std::fs::canonicalize(dir)
+        .with_context(|| format!("resolving directory {}", dir.display()))?;
+    if !ancestors.insert(canonical.clone()) {
+        bail!("directory symlink cycle while reading {}", dir.display());
     }
-    parents.push(real);
-    for path in entries {
-        if path.is_dir() {
-            files_in_checked_below(&path, parents, out)?;
-        } else {
-            out.push(path);
+
+    let result = (|| {
+        for path in entries {
+            if path.is_dir() {
+                files_in_checked_inner(&path, out, ancestors)?;
+            } else {
+                out.push(path);
+            }
         }
-    }
-    parents.pop();
-    Ok(())
+        Ok(())
+    })();
+    ancestors.remove(&canonical);
+    result
 }
 
 /// The hash `spec approve` records and `spec check` compares: whole, or an error.
@@ -1493,11 +1502,11 @@ fn real() {
         assert!(err.contains("input.txt"), "{err}");
         assert_eq!(after, before, "approve wrote over the approval it had");
     }
-    /// Case input hashing must not recurse forever through self-referential or ancestor
-    /// directory symlinks. Symlinks to regular files remain part of the input set.
+    /// Directory symlinks are part of the input tree, but a link back to an active ancestor
+    /// must fail rather than recurse forever or silently approve an incomplete hash.
     #[cfg(unix)]
     #[test]
-    fn case_hash_skips_directory_symlink_cycles() {
+    fn case_hash_rejects_directory_symlink_cycles() {
         use std::os::unix::fs::symlink;
 
         let root = crate::app::temp_dir("spec-symlink-cycle").unwrap();
@@ -1509,10 +1518,58 @@ fn real() {
         symlink(".", input.join("self")).unwrap();
         symlink("..", nested.join("ancestor")).unwrap();
 
-        let hash = case_hash(&cases, "hello");
+        let result = case_hash(&cases, "hello");
         let _ = std::fs::remove_dir_all(&root);
 
-        assert!(hash.is_ok(), "case hashing failed: {hash:?}");
+        let error = result.expect_err("case hash must reject directory symlink cycles");
+        let error = format!("{error:#}");
+        assert!(error.contains("directory symlink cycle"), "{error}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn case_hash_includes_non_cyclic_directory_symlink_targets() {
+        use std::os::unix::fs::symlink;
+
+        let root = crate::app::temp_dir("spec-symlink-target").unwrap();
+        let cases = root.join(CASES);
+        let input = cases.join("hello.in");
+        let shared = root.join("shared");
+        std::fs::create_dir_all(&input).unwrap();
+        std::fs::create_dir_all(&shared).unwrap();
+        let linked_file = shared.join("value.txt");
+        std::fs::write(&linked_file, "before").unwrap();
+        symlink(&shared, input.join("linked")).unwrap();
+
+        let before = case_hash(&cases, "hello").unwrap();
+        std::fs::write(&linked_file, "after").unwrap();
+        let after = case_hash(&cases, "hello").unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+
+        assert_ne!(
+            before, after,
+            "changes behind a directory symlink must change the case hash"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn case_hash_does_not_silently_skip_dangling_file_symlinks() {
+        use std::os::unix::fs::symlink;
+
+        let root = crate::app::temp_dir("spec-dangling-symlink").unwrap();
+        let cases = root.join(CASES);
+        let input = cases.join("hello.in");
+        std::fs::create_dir_all(&input).unwrap();
+        symlink("missing.txt", input.join("missing")).unwrap();
+
+        let result = case_hash(&cases, "hello");
+        let _ = std::fs::remove_dir_all(&root);
+
+        assert!(
+            result.is_err(),
+            "a dangling input symlink must not be omitted from the hash"
+        );
     }
 
     #[cfg(unix)]
