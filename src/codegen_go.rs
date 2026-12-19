@@ -305,6 +305,70 @@ func rustAnythingFloatType(t reflect.Type) bool {
 	return t.Kind() == reflect.Float32 || t.Kind() == reflect.Float64
 }
 
+// Report whether a value can contain a string-keyed map. Go structs that cross this bridge have
+// named exported JSON fields; the signature check rejects hidden, embedded and custom-coded
+// fields before this helper is generated.
+func rustAnythingMapType(t reflect.Type) bool {
+	seen := map[reflect.Type]bool{}
+	var contains func(reflect.Type) bool
+	contains = func(t reflect.Type) bool {
+		if seen[t] {
+			return false
+		}
+		seen[t] = true
+		switch t.Kind() {
+		case reflect.Slice, reflect.Array:
+			return contains(t.Elem())
+		case reflect.Map:
+			return t.Key().Kind() == reflect.String
+		case reflect.Struct:
+			for i := 0; i < t.NumField(); i++ {
+				field := t.Field(i)
+				if field.IsExported() && field.Tag.Get("json") != "-" && contains(field.Type) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return contains(t)
+}
+
+func rustAnythingJSONField(field reflect.StructField) (string, bool) {
+	tag := field.Tag.Get("json")
+	name, options, _ := strings.Cut(tag, ",")
+	omit := false
+	for _, option := range strings.Split(options, ",") {
+		if option == "omitempty" {
+			omit = true
+		}
+	}
+	if name == "" {
+		name = field.Name
+	}
+	return name, omit
+}
+
+// rustAnythingJSONEmpty is encoding/json's omitempty rule. In particular, a zero struct is not
+// empty, while an empty non-nil map or slice is.
+func rustAnythingJSONEmpty(v reflect.Value) bool {
+	switch v.Kind() {
+	case reflect.Array, reflect.Map, reflect.Slice, reflect.String:
+		return v.Len() == 0
+	case reflect.Bool:
+		return !v.Bool()
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return v.Int() == 0
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return v.Uint() == 0
+	case reflect.Float32, reflect.Float64:
+		return v.Float() == 0
+	case reflect.Interface, reflect.Pointer:
+		return v.IsNil()
+	}
+	return false
+}
+
 // rustAnythingDecode decodes JSON into target; floats may be {"$num": "NaN" | "Infinity" | ...}.
 func rustAnythingDecode(raw json.RawMessage, target any) error {
 	rv := reflect.ValueOf(target).Elem()
@@ -394,29 +458,61 @@ func rustAnythingDecode(raw json.RawMessage, target any) error {
 	return json.Unmarshal(raw, target)
 }
 
-// rustAnythingEncode marks the floats JSON cannot carry.
+// rustAnythingEncode marks the floats JSON cannot carry and turns nil string-keyed maps into
+// empty maps, as the binary wire does for Rust's non-optional maps.
 func rustAnythingEncode(v any) any {
+	return rustAnythingEncodeWithNilMaps(v, true)
+}
+
+// rustAnythingEncodeWithNilMaps keeps nil maps as null for recordings, but turns them into empty
+// objects on the Rust-bound path, where a Go map has a non-nullable object type.
+func rustAnythingEncodeWithNilMaps(v any, emptyNilMaps bool) any {
 	rv := reflect.ValueOf(v)
-	if !rv.IsValid() || (rv.Kind() != reflect.Array && !rustAnythingFloatType(rv.Type())) {
+	if !rv.IsValid() || (rv.Kind() != reflect.Array && !rustAnythingFloatType(rv.Type()) &&
+		!rustAnythingMapType(rv.Type())) {
 		return v
 	}
-	switch rv.Kind() {
+	kind := rv.Kind()
+	switch kind {
 	case reflect.Array, reflect.Slice:
-		if rv.Kind() == reflect.Slice && rv.IsNil() {
+		if kind == reflect.Slice && rv.IsNil() {
 			return v
 		}
 		items := make([]any, rv.Len())
 		for i := range items {
-			items[i] = rustAnythingEncode(rv.Index(i).Interface())
+			items[i] = rustAnythingEncodeWithNilMaps(rv.Index(i).Interface(), emptyNilMaps)
 		}
 		return items
 	case reflect.Map:
 		if rv.IsNil() {
+			if emptyNilMaps {
+				return map[string]any{}
+			}
 			return v
 		}
 		items := make(map[string]any, rv.Len())
 		for iter := rv.MapRange(); iter.Next(); {
-			items[iter.Key().String()] = rustAnythingEncode(iter.Value().Interface())
+			items[iter.Key().String()] = rustAnythingEncodeWithNilMaps(iter.Value().Interface(), emptyNilMaps)
+		}
+		return items
+	case reflect.Struct:
+		if !emptyNilMaps {
+			return v
+		}
+		items := map[string]any{}
+		t := rv.Type()
+		for i := 0; i < t.NumField(); i++ {
+			field := t.Field(i)
+			tag := field.Tag.Get("json")
+			if !field.IsExported() || tag == "-" {
+				continue
+			}
+			name, omit := rustAnythingJSONField(field)
+			value := rv.Field(i)
+			if omit && rustAnythingJSONEmpty(value) {
+				continue
+			}
+			items[name] = rustAnythingEncodeWithNilMaps(value.Interface(), emptyNilMaps)
 		}
 		return items
 	}
@@ -449,9 +545,9 @@ pub fn wrapper(m: &Manifest, api: &crate::codegen::PortApi) -> String {
         .iter()
         .any(crate::codegen::PortFn::has_effects);
     let extra_imports = match (sentinels.is_empty(), any_effects) {
-        (true, false) => "",
+        (true, false) => "\t\"strings\"\n",
         (false, false) => "\t\"fmt\"\n\t\"strings\"\n",
-        (true, true) => "\t\"os\"\n",
+        (true, true) => "\t\"os\"\n\t\"strings\"\n",
         (false, true) => "\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n",
     };
     let mut out = format!(
@@ -1614,7 +1710,7 @@ var _ = errors.New
 // {"$bytes": [...]}. Values json.Marshal already carries are returned untouched, so their key
 // order and shape stay as before.
 func driverEncode(v any) any {
-	v = rustAnythingEncode(v)
+	v = rustAnythingEncodeWithNilMaps(v, false)
 	text, err := json.Marshal(v)
 	// An invalid byte is written as the six characters \ufffd by encoding/json, and as a literal
 	// U+FFFD by newer Go versions: look for both, or the string is carried as U+FFFD without a

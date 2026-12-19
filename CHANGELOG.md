@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Go bridge accepts maps keyed by exported defined string types (for example,
+  `type UserID string`), including nil maps at any nesting depth; unexported key types stay in Go
+  (#2680).
+
 ## 6.3.0 (2026-12-18)
 
 6.2.0 was tagged but never published, so this release also ships everything listed under 6.2.0.

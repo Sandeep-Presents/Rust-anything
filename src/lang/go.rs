@@ -1206,7 +1206,15 @@ fn nested_go_to_ts(t: &str, structs: &Structs) -> Result<String, String> {
         });
         if let Some(close) = close {
             let (key, value) = (&rest[..close], &rest[close + 1..]);
-            if key.trim() != "string" {
+            let key = key.trim();
+            let named_string_key = structs
+                .get(key)
+                .is_some_and(|mapped| mapped.as_deref() == Ok("string"));
+            if named_string_key && !key.starts_with(char::is_uppercase) {
+                return Err(format!("uses the unexported type `{key}`"));
+            }
+            let string_key = key == "string" || named_string_key;
+            if !string_key {
                 return Err(format!("`{t}`: JSON object keys are strings"));
             }
             return nested_go_to_ts(value, structs).map(|v| format!("Record<string, {v}>"));
@@ -4757,6 +4765,72 @@ func Local(xs Rows) int { n := 0; for _, row := range xs { n += row[0] }; row :=
         assert!(bad.contains("map[int]string"), "{bad}");
         assert!(bad.contains("a defined type of"), "{bad}");
         assert!(!bad.contains("not a struct of plain fields"), "{bad}");
+    }
+
+    #[test]
+    fn a_map_with_a_defined_string_key_crosses_as_an_object() {
+        let source = "package rows\n\n\
+                      type UserID string\n\n\
+                      func Scores(values map[UserID]int) map[UserID]int { return values }\n";
+        let out = exports("rows.go", source);
+        let scores = out.iter().find(|f| f.name == "Scores").unwrap();
+        assert_eq!(scores.blocker, None, "{scores:?}");
+        assert_eq!(scores.params[0].ts_type, "Record<string, int>");
+        assert_eq!(scores.returns, "Record<string, int>");
+    }
+
+    #[test]
+    fn a_map_with_an_unexported_defined_string_key_stays_in_go() {
+        let source = "package rows\n\n\
+                      type userID string\n\n\
+                      func Scores(values map[userID]int) map[userID]int { return values }\n";
+        let out = exports("rows.go", source);
+        let scores = out.iter().find(|f| f.name == "Scores").unwrap();
+        assert_eq!(
+            scores.blocker.as_deref(),
+            Some("uses the unexported type `userID`")
+        );
+    }
+
+    #[test]
+    fn a_map_with_a_custom_text_codec_key_stays_in_go() {
+        let source = "package rows\n\n\
+                      type EncodedID string\n\n\
+                      func (*EncodedID) UnmarshalText(text []byte) error { return nil }\n\n\
+                      func Scores(values map[EncodedID]int) map[EncodedID]int { return values }\n";
+        let out = exports("rows.go", source);
+        let scores = out.iter().find(|f| f.name == "Scores").unwrap();
+        assert_eq!(
+            scores.blocker.as_deref(),
+            Some("`map[EncodedID]int`: JSON object keys are strings")
+        );
+    }
+
+    #[test]
+    fn defined_string_map_keys_do_not_widen_other_map_keys() {
+        let structs = HashMap::from([
+            ("UserID".into(), Ok("string".into())),
+            ("Count".into(), Ok("int".into())),
+            ("Point".into(), Ok("{ x: int }".into())),
+            ("Encoded".into(), Err("uses a custom text codec".into())),
+        ]);
+        for (ty, expected) in [
+            ("map[string]int", Some("Record<string, int>")),
+            ("map[UserID]int", Some("Record<string, int>")),
+            ("[]map[UserID]int", Some("(Record<string, int>)[]")),
+            ("map[UserID][]string", Some("Record<string, string[]>")),
+            (
+                "map[UserID]map[string]int",
+                Some("Record<string, Record<string, int>>"),
+            ),
+            ("map[Count]int", None),
+            ("map[Point]int", None),
+            ("map[Encoded]int", None),
+            ("map[int]string", None),
+            ("map[UserID][2]int", None),
+        ] {
+            assert_eq!(go_to_ts(ty, &structs).ok().as_deref(), expected, "{ty}");
+        }
     }
 
     #[test]
