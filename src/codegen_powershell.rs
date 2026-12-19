@@ -358,8 +358,7 @@ $utf8 = [System.Text.UTF8Encoding]::new($false)
 $targets = & $codec.Parse ([System.IO.File]::ReadAllText($TargetsPath))
 $commands = @{}
 foreach ($name in $targets.Keys) {
-    $null = Get-Command -Name $name -CommandType Function -ErrorAction Stop
-    $commands[$name] = $name
+    $commands[$name] = Get-Command -Name $name -CommandType Function -ErrorAction Stop | Select-Object -First 1
 }
 
 function RustAnythingSplat($Target, $Arguments) {
