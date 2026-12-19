@@ -615,8 +615,12 @@ fn read_response(
     for line in lines {
         add_response_header(&mut headers, line);
     }
+    let body_is_forbidden =
+        head_only || status == 204 || status == 304 || (100..200).contains(&status);
     ensure!(
-        !(headers.contains_key("transfer-encoding") && headers.contains_key("content-length")),
+        body_is_forbidden
+            || !(headers.contains_key("transfer-encoding")
+                && headers.contains_key("content-length")),
         "response contains both Transfer-Encoding and Content-Length"
     );
     let chunked = headers
