@@ -648,13 +648,10 @@ fn read_response(
             );
             Vec::new()
         } else {
-            // A 205 has no content. Do not wait for EOF when the peer leaves a
-            // close-delimited connection open; any bytes already read are invalid.
-            ensure!(
-                rest.is_empty(),
-                "205 Reset Content responses must not contain content"
-            );
-            Vec::new()
+            // Without explicit zero-length framing, a 205 is invalid. Treating it as
+            // empty would accept content that arrives after the response head; waiting
+            // for EOF would let a peer keep the response open indefinitely.
+            bail!("205 Reset Content responses require explicit zero-length framing");
         }
     } else if chunked {
         let (body, parsed_trailers) = read_chunked(stream, rest, deadline)?;
@@ -4119,7 +4116,7 @@ binary = true
     }
 
     #[test]
-    fn bare_reset_content_does_not_wait_for_connection_close() {
+    fn bare_reset_content_is_rejected_without_waiting_for_connection_close() {
         struct HeaderOnly(&'static [u8]);
 
         impl Read for HeaderOnly {
@@ -4127,7 +4124,7 @@ binary = true
                 if self.0.is_empty() {
                     return Err(std::io::Error::new(
                         std::io::ErrorKind::WouldBlock,
-                        "read past a bare 205 response",
+                        "read past an unframed 205 response",
                     ));
                 }
                 let len = self.0.len().min(buf.len());
@@ -4138,9 +4135,7 @@ binary = true
         }
 
         let mut reader = HeaderOnly(b"HTTP/1.1 205 Reset Content\r\n\r\n");
-        let response = read_response(&mut reader, false, None).unwrap();
-        assert_eq!(response.status, 205);
-        assert!(response.body.is_empty());
+        assert!(read_response(&mut reader, false, None).is_err());
     }
 
     #[test]
@@ -4169,13 +4164,6 @@ binary = true
                 .is_empty()
         );
 
-        let bare = b"HTTP/1.1 205 Reset Content\r\n\r\n";
-        assert!(
-            read_response(&mut &bare[..], false, None)
-                .unwrap()
-                .body
-                .is_empty()
-        );
     }
 
     #[test]
