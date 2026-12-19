@@ -642,10 +642,6 @@ fn read_response(
                     "205 Reset Content responses must not contain content"
                 );
             }
-            ensure!(
-                rest.is_empty(),
-                "205 Reset Content responses must not contain content"
-            );
             Vec::new()
         } else {
             let connection = headers.get("connection").map(String::as_str).unwrap_or("");
@@ -4170,6 +4166,15 @@ binary = true
         let fixed = b"HTTP/1.1 205 Reset Content\r\nContent-Length: 0\r\n\r\n";
         assert!(
             read_response(&mut &fixed[..], false, None)
+                .unwrap()
+                .body
+                .is_empty()
+        );
+
+        let fixed_with_following_bytes =
+            b"HTTP/1.1 205 Reset Content\r\nContent-Length: 0\r\n\r\nnext";
+        assert!(
+            read_response(&mut &fixed_with_following_bytes[..], false, None)
                 .unwrap()
                 .body
                 .is_empty()
