@@ -13,6 +13,7 @@
 <a href="https://www.npmjs.com/package/rust-anything"><img src="https://img.shields.io/npm/v/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=npm" alt="npm version"></a>
 <a href="#project-activity"><img src="https://img.shields.io/github/stars/erkamyaman/rust-anything?style=flat&colorA=111111&colorB=b34a1a&label=stars" alt="GitHub stars"></a>
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=b34a1a" alt="MIT license"></a>
+  <a href="https://rustyard.store/apps/rust-anything/"><img src="https://rustyard.store/badge.svg" alt="Listed on Rustyard"></a>
 </p>
 
 Rust Anything records what a program does, replays the same inputs against Rust and shows you where the two differ. Run it locally with or without a coding agent. No account or telemetry.
