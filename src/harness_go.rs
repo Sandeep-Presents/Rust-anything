@@ -71,8 +71,20 @@ pub fn import_path(m: &Manifest) -> Result<String> {
     })
 }
 
+/// The `go` directive of the driver module: the original's, but never older than 1.21, the
+/// version the wrapper module declares and the tool writes when there is no directive. A module
+/// with an older directive (say `go 1.16`) still builds with a newer toolchain, but the generated
+/// driver is compiled at the declared language version and uses `any` (Go 1.18), so it fails.
 fn go_version(go_mod: &str) -> &str {
-    crate::lang::go::mod_directive(go_mod, "go").unwrap_or("1.21")
+    let declared = crate::lang::go::mod_directive(go_mod, "go").unwrap_or("1.21");
+    let minor = declared
+        .strip_prefix("1.")
+        .and_then(|rest| rest.split(|c: char| !c.is_ascii_digit()).next())
+        .and_then(|minor| minor.parse::<u32>().ok());
+    match minor {
+        Some(minor) if minor < 21 => "1.21",
+        _ => declared,
+    }
 }
 
 /// The wrapper module's path.
@@ -290,6 +302,80 @@ pub fn bench(crate_dir: &Path, m: &Manifest, min_ms: u64) -> Result<Vec<BenchRow
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_driver_for_a_module_before_go_1_18_still_builds() {
+        assert_eq!(
+            go_version("module example.com/old\n\ngo 1.16\n"),
+            "1.21",
+            "an older directive would compile the generated `any` at Go 1.16"
+        );
+        assert_eq!(
+            go_version("module example.com/new\n\ngo 1.22\n"),
+            "1.22",
+            "a newer directive is kept"
+        );
+        assert_eq!(
+            go_version("module example.com/none\n"),
+            "1.21",
+            "no directive keeps the fallback"
+        );
+        assert_eq!(
+            go_version("module example.com/patch\n\ngo 1.20.14\n"),
+            "1.21",
+            "a patch-qualified directive below the floor is raised"
+        );
+        match Command::new("go").arg("version").output() {
+            Ok(output) if output.status.success() => {}
+            Ok(output) => panic!(
+                "go version failed: {}\n{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            ),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
+            Err(error) => panic!("running go version: {error}"),
+        }
+        let dir = crate::app::temp_dir("go-old-language-version").unwrap();
+        std::fs::write(dir.join("go.mod"), "module example.com/old\n\ngo 1.16\n").unwrap();
+        std::fs::write(
+            dir.join("old.go"),
+            "package old\n\nfunc Hello() string { return \"hi\" }\n",
+        )
+        .unwrap();
+        let crate_dir = dir.join("rust");
+        std::fs::create_dir_all(&crate_dir).unwrap();
+        let m = Manifest {
+            schema: String::new(),
+            root: dir.clone(),
+            root_written: None,
+            unit: ".".into(),
+            language: crate::lang::Lang::Go,
+            kind: crate::bridge::Kind::Ffi,
+            crate_name: "old-rs".into(),
+            exports: vec![crate::ts::exports::ExportedFn {
+                name: "Hello".into(),
+                file: "old.go".into(),
+                returns: "string".into(),
+                ..Default::default()
+            }],
+            classes: Vec::new(),
+            js_only: Vec::new(),
+            batches: Vec::new(),
+            allocator: Default::default(),
+            float_tolerance: None,
+            ignore_key_order: false,
+            messages: false,
+            no_messages: false,
+            end_state: None,
+            domain: Default::default(),
+        };
+        let built = build_driver(&crate_dir, &m, false);
+        let driver =
+            std::fs::read_to_string(crate_dir.join(WORK_DIR).join("go-original").join("go.mod"))
+                .unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(built.is_ok(), "{driver}\n{:#}", built.err().unwrap());
+    }
 
     #[test]
     fn local_module_version_follows_the_major_version_in_the_path() {
