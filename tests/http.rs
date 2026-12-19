@@ -2506,7 +2506,8 @@ fn shadow_answers_with_the_original_and_logs_the_build_mismatch_as_a_shape() {
                 listen: Some(port),
                 upstream: None,
                 requests: Some(3),
-                timeout_secs: None,
+                // Three live comparisons run while the other HTTP integration tests are active.
+                timeout_secs: Some(30),
                 keep: true,
                 progress: None,
             })

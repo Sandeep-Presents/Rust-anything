@@ -2303,8 +2303,9 @@ fn build_unit(crate_dir: &Path) -> Result<PathBuf> {
             ]
             .iter()
             .map(|name| release.join(name))
-            .find(|p| p.exists())
+            .find(|p| p.is_file())
             .with_context(|| format!("no native library for `{lib}` in {}", release.display()))?;
+            crate::cache::publish(&target, crate_dir, &lib, &release, started)?;
             let artifact = crate_dir.join(format!("{lib}.node"));
             install_dated(&built, &artifact, crate_dir, started)?;
             Ok(artifact)
