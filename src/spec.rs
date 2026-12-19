@@ -1548,7 +1548,10 @@ fn real() {
         let after = case_hash(&cases, "hello").unwrap();
         let _ = std::fs::remove_dir_all(&root);
 
-        assert_ne!(before, after, "changes behind a directory symlink must change the case hash");
+        assert_ne!(
+            before, after,
+            "changes behind a directory symlink must change the case hash"
+        );
     }
 
     #[cfg(unix)]
@@ -1565,7 +1568,10 @@ fn real() {
         let result = case_hash(&cases, "hello");
         let _ = std::fs::remove_dir_all(&root);
 
-        assert!(result.is_err(), "a dangling input symlink must not be omitted from the hash");
+        assert!(
+            result.is_err(),
+            "a dangling input symlink must not be omitted from the hash"
+        );
     }
 
     #[cfg(unix)]
