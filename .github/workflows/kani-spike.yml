@@ -1,0 +1,33 @@
+name: Kani spike
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [spike/kani-equivalence]
+
+concurrency:
+  group: kani-spike
+  cancel-in-progress: true
+
+jobs:
+  spike:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Samples agree under cargo test
+        working-directory: evals/kani-spike
+        run: cargo test
+      - name: Install the pinned Kani
+        run: |
+          cargo install --locked kani-verifier --version 0.68.0
+          cargo kani setup
+          cargo kani --version
+      - name: Each harness gives the answer it must
+        working-directory: evals/kani-spike
+        run: python3 run.py
