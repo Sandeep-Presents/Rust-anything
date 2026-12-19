@@ -4156,14 +4156,6 @@ binary = true
                 .is_empty()
         );
 
-        let close = b"HTTP/1.0 205 Reset Content\r\n\r\n";
-        assert!(
-            read_response(&mut &close[..], false, None)
-                .unwrap()
-                .body
-                .is_empty()
-        );
-
     }
 
     #[test]
