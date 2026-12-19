@@ -99,6 +99,11 @@ fn version_json_lists_the_schema_of_every_output() {
     for command in state::SCHEMAS {
         assert_eq!(schemas[command], state::schema(command), "{command}");
     }
+    assert_eq!(
+        schemas.get("worth-it").and_then(|v| v.as_str()),
+        Some("rust-anything/worth-it@1"),
+        "`worth-it --json` prints a schema and `--version --json` must advertise it"
+    );
 
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mini");
     let analysis = run(&["analyze", "--json"], Some(&fixture));
