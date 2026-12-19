@@ -1018,7 +1018,7 @@ struct Baseline {
 impl Baseline {
     fn read(crate_dir: &Path) -> Option<Self> {
         let text = std::fs::read_to_string(crate_dir.join(crate::gate::TESTS_BASELINE)).ok()?;
-        let counts = serde_json::from_str(&text).ok()?;
+        let counts = serde_json::from_str(crate::lang::without_bom(&text)).ok()?;
         Some(Self { text, counts })
     }
 
@@ -2606,5 +2606,20 @@ mod tests {
             failed_check(&check),
             "gate check `fmt` fails: src/port.rs is not formatted"
         );
+    }
+
+    #[test]
+    fn baseline_read_strips_utf8_bom() {
+        let scratch = crate::harness::Scratch(crate::app::temp_dir("go-baseline-bom").unwrap());
+        let path = scratch.path().join(crate::gate::TESTS_BASELINE);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let mut counts = crate::gate::TestCounts::default();
+        counts.tests = 2;
+        counts.asserts = 3;
+        let json = serde_json::to_string(&counts).unwrap();
+        std::fs::write(&path, format!("\u{feff}{json}")).unwrap();
+        let baseline = Baseline::read(scratch.path()).unwrap();
+        assert_eq!(baseline.counts.tests, 2);
+        assert_eq!(baseline.counts.asserts, 3);
     }
 }
