@@ -648,10 +648,37 @@ fn read_response(
             );
             Vec::new()
         } else {
-            // Without explicit zero-length framing, a 205 is invalid. Treating it as
-            // empty would accept content that arrives after the response head; waiting
-            // for EOF would let a peer keep the response open indefinitely.
-            bail!("205 Reset Content responses require explicit zero-length framing");
+            let connection = headers.get("connection").map(String::as_str).unwrap_or("");
+            let closes_connection = connection
+                .split(',')
+                .any(|token| token.trim().eq_ignore_ascii_case("close"))
+                || (head.starts_with("HTTP/1.0")
+                    && !connection
+                        .split(',')
+                        .any(|token| token.trim().eq_ignore_ascii_case("keep-alive")));
+            ensure!(
+                closes_connection,
+                "205 Reset Content responses require zero-length framing or connection close"
+            );
+            if deadline.is_some() {
+                let mut chunk = [0u8; 8192];
+                loop {
+                    let n = read_more(stream, &mut chunk, deadline)?;
+                    if n == 0 {
+                        break;
+                    }
+                    rest.extend_from_slice(&chunk[..n]);
+                }
+            } else {
+                stream
+                    .read_to_end(&mut rest)
+                    .context("reading close-delimited 205 response")?;
+            }
+            ensure!(
+                rest.is_empty(),
+                "205 Reset Content responses must not contain content"
+            );
+            Vec::new()
         }
     } else if chunked {
         let (body, parsed_trailers) = read_chunked(stream, rest, deadline)?;
@@ -4151,6 +4178,22 @@ binary = true
         let chunked = b"HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n";
         assert!(
             read_response(&mut &chunked[..], false, None)
+                .unwrap()
+                .body
+                .is_empty()
+        );
+
+        let close = b"HTTP/1.0 205 Reset Content\r\n\r\n";
+        assert!(
+            read_response(&mut &close[..], false, None)
+                .unwrap()
+                .body
+                .is_empty()
+        );
+
+        let explicit_close = b"HTTP/1.1 205 Reset Content\r\nConnection: close\r\n\r\n";
+        assert!(
+            read_response(&mut &explicit_close[..], false, None)
                 .unwrap()
                 .body
                 .is_empty()
