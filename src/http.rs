@@ -644,34 +644,17 @@ fn read_response(
             }
             Vec::new()
         } else {
-            let connection = headers.get("connection").map(String::as_str).unwrap_or("");
-            let closes_connection = connection
-                .split(',')
-                .any(|token| token.trim().eq_ignore_ascii_case("close"))
-                || (head.starts_with("HTTP/1.0")
-                    && !connection
-                        .split(',')
-                        .any(|token| token.trim().eq_ignore_ascii_case("keep-alive")));
-            ensure!(
-                closes_connection,
-                "205 Reset Content responses require zero-length framing or connection close"
-            );
-            if deadline.is_some() {
-                let mut chunk = [0u8; 8192];
-                loop {
-                    let n = read_more(stream, &mut chunk, deadline)?;
-                    if n == 0 {
-                        break;
-                    }
-                    rest.extend_from_slice(&chunk[..n]);
-                }
-            } else {
-                stream
-                    .read_to_end(&mut rest)
-                    .context("reading close-delimited 205 response")?;
-            }
+            // Without explicit framing, EOF delimits the response. Check buffered bytes first,
+            // then read at most one byte: an empty response is valid, any content is not.
             ensure!(
                 rest.is_empty(),
+                "205 Reset Content responses must not contain content"
+            );
+            let mut byte = [0u8; 1];
+            ensure!(
+                read_more(stream, &mut byte, deadline)
+                    .context("reading close-delimited 205 response")?
+                    == 0,
                 "205 Reset Content responses must not contain content"
             );
             Vec::new()
@@ -4139,28 +4122,14 @@ binary = true
     }
 
     #[test]
-    fn bare_reset_content_is_rejected_without_waiting_for_connection_close() {
-        struct HeaderOnly(&'static [u8]);
+    fn unframed_reset_content_accepts_eof_and_rejects_content() {
+        let empty = b"HTTP/1.1 205 Reset Content\\r\\n\\r\\n";
+        let response = read_response(&mut &empty[..], false, None).unwrap();
+        assert_eq!(response.status, 205);
+        assert!(response.body.is_empty());
 
-        impl Read for HeaderOnly {
-            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-                if self.0.is_empty() {
-                    return Err(std::io::Error::new(
-                        std::io::ErrorKind::WouldBlock,
-                        "read past an unframed 205 response",
-                    ));
-                }
-                let len = self.0.len().min(buf.len());
-                buf[..len].copy_from_slice(&self.0[..len]);
-                self.0 = &self.0[len..];
-                Ok(len)
-            }
-        }
-
-        impl TimedRead for HeaderOnly {}
-
-        let mut reader = HeaderOnly(b"HTTP/1.1 205 Reset Content\r\n\r\n");
-        assert!(read_response(&mut reader, false, None).is_err());
+        let content = b"HTTP/1.1 205 Reset Content\\r\\n\\r\\nbody";
+        assert!(read_response(&mut &content[..], false, None).is_err());
     }
 
     #[test]
