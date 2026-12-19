@@ -18,6 +18,8 @@ fn replay_distinguishes_matching_inputs_with_different_replies() {
                 &format!("{base}{suffix}"),
                 "--expected",
                 expected,
+                "--timeout",
+                "30",
                 "--externally-isolated",
             ])
             .output()

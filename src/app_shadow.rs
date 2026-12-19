@@ -128,7 +128,7 @@ fn compare(
             Some(actual) => {
                 let (e, a) = (norm.apply(expected), norm.apply(actual));
                 let same = if k == "content-type" {
-                    http::same_media_type(&e, &a)
+                    http::same_media_type(&e, &a) == Some(true)
                 } else {
                     e == a
                 };
