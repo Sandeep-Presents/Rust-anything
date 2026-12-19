@@ -4157,6 +4157,8 @@ binary = true
             }
         }
 
+        impl TimedRead for HeaderOnly {}
+
         let mut reader = HeaderOnly(b"HTTP/1.1 205 Reset Content\r\n\r\n");
         assert!(read_response(&mut reader, false, None).is_err());
     }
