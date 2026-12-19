@@ -537,6 +537,9 @@ fn manifest_targets(
             let Some(value) = json.get(field) else {
                 continue;
             };
+            if field == "bin" && value.as_str().is_some_and(str::is_empty) {
+                continue;
+            }
             let mut found = Vec::new();
             strings(value, &mut found);
             for target in found {
@@ -580,7 +583,13 @@ pub(super) fn declares_bin(root: &Path, workspace: &Workspace) -> bool {
         let manifest = crate::ts::discover::join(&package.dir, "package.json");
         crate::obligations::read_inside(root, &manifest)
             .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-            .is_some_and(|j| j.get("bin").is_some_and(|b| !b.is_null()))
+            .is_some_and(|j| {
+                j.get("bin").is_some_and(|bin| match bin {
+                    serde_json::Value::Object(entries) => !entries.is_empty(),
+                    serde_json::Value::String(target) => !target.is_empty(),
+                    other => !other.is_null(),
+                })
+            })
     })
 }
 

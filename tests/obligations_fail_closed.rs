@@ -334,6 +334,92 @@ fn a_source_backing_the_compiled_bin_target_is_no_gap() {
 }
 
 #[test]
+fn an_empty_bin_map_does_not_declare_a_cli_entry_point() {
+    let repo = Repo::new(
+        "empty-bin",
+        &[
+            ("package.json", r#"{"name":"t","version":"1.0.0","bin":{}}"#),
+            ("src/index.ts", "export const value = 1\n"),
+        ],
+    );
+    let ledger = repo.ledger();
+    for family in [Family::Command, Family::Flag] {
+        let report = report(&ledger, family);
+        assert_eq!(report.completeness, Completeness::NoneFound);
+        assert!(
+            report
+                .reason
+                .as_deref()
+                .is_some_and(|reason| reason.contains("no CLI entry point")),
+            "{family:?}: {report:#?}"
+        );
+    }
+}
+
+#[test]
+fn bin_manifest_shapes_keep_their_existing_cli_detection() {
+    for (tag, bin, expected) in [
+        ("missing", None, Completeness::NoneFound),
+        ("null", Some("null"), Completeness::NoneFound),
+        ("empty-object", Some("{}"), Completeness::NoneFound),
+        ("empty-string", Some("\"\""), Completeness::NoneFound),
+        (
+            "empty-target",
+            Some(r#"{"tool":""}"#),
+            Completeness::Unknown,
+        ),
+        ("array", Some("[]"), Completeness::Unknown),
+        ("number", Some("1"), Completeness::Unknown),
+        ("string", Some(r#""src/index.ts""#), Completeness::Unknown),
+        (
+            "object",
+            Some(r#"{"tool":"src/index.ts"}"#),
+            Completeness::Unknown,
+        ),
+        (
+            "mixed-object",
+            Some(r#"{"bad":null,"tool":"src/index.ts"}"#),
+            Completeness::Unknown,
+        ),
+    ] {
+        let field = bin.map_or(String::new(), |bin| format!(",\"bin\":{bin}"));
+        let manifest = format!(r#"{{"name":"t","version":"1.0.0"{field}}}"#);
+        let repo = Repo::new(
+            &format!("bin-shape-{tag}"),
+            &[
+                (
+                    "package.json",
+                    r#"{"name":"root","private":true,"workspaces":["packages/tool"]}"#,
+                ),
+                ("packages/tool/package.json", manifest.as_str()),
+                ("packages/tool/src/index.ts", "export const value = 1\n"),
+            ],
+        );
+        let ledger = repo.ledger();
+        match tag {
+            "empty-target" => assert_eq!(
+                unresolved(&ledger, Family::Command).len(),
+                1,
+                "{tag}: {:#?}",
+                ledger.unresolved
+            ),
+            "empty-string" | "string" | "object" | "mixed-object" => assert!(
+                unresolved(&ledger, Family::Command).is_empty(),
+                "{tag}: {:#?}",
+                ledger.unresolved
+            ),
+            _ => {}
+        }
+        assert_eq!(
+            report(&ledger, Family::Command).completeness,
+            expected,
+            "{tag}: {manifest}: {:#?}",
+            report(&ledger, Family::Command)
+        );
+    }
+}
+
+#[test]
 fn files_of_another_language_and_skipped_folders_below_source_are_gaps() {
     let repo = Repo::new(
         "other",

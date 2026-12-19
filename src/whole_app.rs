@@ -138,7 +138,7 @@ fn manifest_entries(root: &Path, lang: Lang) -> Vec<EntryPoint> {
     if let Ok(pkg) = serde_json::from_str::<Value>(&read(root, "package.json")) {
         let name = pkg["name"].as_str().unwrap_or("app");
         match &pkg["bin"] {
-            Value::String(path) => out.push(EntryPoint {
+            Value::String(path) if !path.is_empty() => out.push(EntryPoint {
                 kind: "cli",
                 path: path.trim_start_matches("./").to_string(),
                 name: Some(name.rsplit('/').next().unwrap_or(name).to_string()),
