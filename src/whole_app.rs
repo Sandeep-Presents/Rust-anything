@@ -129,7 +129,14 @@ fn read(root: &Path, file: &str) -> String {
 /// Whether a .csproj (without its comments) sets `<OutputType>` to `Exe`; MSBuild reads the
 /// value without regard to case.
 fn output_type_is_exe(csproj: &str) -> bool {
-    Regex::new(r"(?i)<OutputType>\s*Exe\s*</OutputType>").is_ok_and(|re| re.is_match(csproj))
+    Regex::new(r#"(?i)<OutputType(?:\s(?:[^>"']|"[^"]*"|'[^']*')*)?>\s*Exe\s*</OutputType\s*>"#)
+        .is_ok_and(|re| re.is_match(csproj))
+}
+
+/// Whether a project file names the SDK `Microsoft.NET.Sdk.<name>`, and not a longer name that
+/// starts with it: `Microsoft.NET.Sdk.WebAssembly` builds for the browser.
+fn uses_sdk(csproj: &str, name: &str) -> bool {
+    Regex::new(&format!(r"Microsoft\.NET\.Sdk\.{name}\b")).is_ok_and(|re| re.is_match(csproj))
 }
 
 /// Entry points named by the manifests.
@@ -249,12 +256,20 @@ fn manifest_entries(root: &Path, lang: Lang) -> Vec<EntryPoint> {
                 .unwrap_or(&project)
                 .trim_end_matches(".csproj")
                 .to_string();
-            if text.contains("Microsoft.NET.Sdk.Web") {
+            if uses_sdk(&text, "Web") {
                 out.push(EntryPoint {
                     kind: "server",
                     path: dir,
                     name: Some(name),
                     evidence: format!("`{project}` uses the web SDK"),
+                });
+            } else if uses_sdk(&text, "Worker") {
+                // The SDK sets `OutputType` to `Exe`, so the project file does not say it.
+                out.push(EntryPoint {
+                    kind: "cli",
+                    path: dir,
+                    name: Some(name),
+                    evidence: format!("`{project}` uses the worker SDK"),
                 });
             } else if output_type_is_exe(&text) {
                 out.push(EntryPoint {
@@ -1301,5 +1316,56 @@ mod tests {
         let paths: Vec<&str> = plan.entry_points.iter().map(|e| e.path.as_str()).collect();
         assert_eq!(paths, ["."], "unexpected duplicate entry points: {paths:?}");
         std::fs::remove_dir_all(&web_dir).unwrap();
+    }
+
+    #[test]
+    fn a_csproj_output_type_may_have_a_condition() {
+        for (csproj, exe) in [
+            (
+                r#"<OutputType Condition="'$(TargetFramework)' == 'net8.0'">Exe</OutputType>"#,
+                true,
+            ),
+            (
+                r#"<OutputType Condition="'$(Major)' > '5'">Exe</OutputType>"#,
+                true,
+            ),
+            (
+                r#"<OutputType Condition="'$(X)' == 'Exe'">Library</OutputType>"#,
+                false,
+            ),
+            ("<OutputTypeName>Exe</OutputTypeName>", false),
+        ] {
+            assert_eq!(output_type_is_exe(csproj), exe, "{csproj}");
+        }
+    }
+
+    #[test]
+    fn a_webassembly_project_is_not_a_server() {
+        let kinds = |project: &str| {
+            let dir = repo(&[("App.csproj", project)]);
+            let found = manifest_entries(&dir, Lang::Csharp);
+            std::fs::remove_dir_all(&dir).unwrap();
+            found.into_iter().map(|e| e.kind).collect::<Vec<_>>()
+        };
+        assert!(kinds(r#"<Project Sdk="Microsoft.NET.Sdk.WebAssembly"></Project>"#).is_empty());
+        for web in [
+            r#"<Project Sdk="Microsoft.NET.Sdk.Web"></Project>"#,
+            r#"<Project Sdk="Microsoft.NET.Sdk.Web/8.0.100"></Project>"#,
+            r#"<Project><Sdk Name="Microsoft.NET.Sdk.Web" /></Project>"#,
+        ] {
+            assert_eq!(kinds(web), ["server"], "{web}");
+        }
+    }
+
+    #[test]
+    fn a_worker_service_is_an_entry_point() {
+        let dir = repo(&[(
+            "src/Jobs/Jobs.csproj",
+            r#"<Project Sdk="Microsoft.NET.Sdk.Worker"></Project>"#,
+        )]);
+        let found = manifest_entries(&dir, Lang::Csharp);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!((found[0].kind, found[0].path.as_str()), ("cli", "src/Jobs"));
     }
 }

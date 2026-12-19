@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Two `.csproj` files in one folder both count: the second one's dependencies were dropped.
+- A `>` inside an attribute of a `PackageReference` no longer hides the attributes after it.
+- `analyze --whole-app` reads an `<OutputType>` that has a `Condition`.
+- `analyze --whole-app` no longer calls a `Microsoft.NET.Sdk.WebAssembly` project a server.
+- `analyze --whole-app` lists a .NET worker service (`Microsoft.NET.Sdk.Worker`) as an entry
+  point.
+
 ## 6.3.0 (2026-12-18)
 
 6.2.0 was tagged but never published, so this release also ships everything listed under 6.2.0.

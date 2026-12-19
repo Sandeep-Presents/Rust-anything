@@ -107,7 +107,7 @@ fn all_package_references(text: &str) -> Vec<(String, bool)> {
         {
             continue;
         }
-        let Some(open_end) = tag.find('>') else {
+        let Some(open_end) = open_tag_end(tag) else {
             continue;
         };
         let open = &tag[..open_end];
@@ -268,7 +268,22 @@ pub fn discover(root: &Path) -> Result<Workspace> {
         });
     }
     packages.sort_by(|a, b| a.dir.cmp(&b.dir));
-    packages.dedup_by(|a, b| a.dir == b.dir);
+    packages.dedup_by(|a, b| {
+        let same = a.dir == b.dir;
+        if same {
+            for dep in a.deps.drain(..) {
+                if !b.deps.contains(&dep) {
+                    b.deps.push(dep);
+                }
+            }
+            for dep in a.dev_deps.drain(..) {
+                if !b.dev_deps.contains(&dep) {
+                    b.dev_deps.push(dep);
+                }
+            }
+        }
+        same
+    });
     files.sort();
     let under = |path: &str, dir: &str| dir.is_empty() || path.starts_with(&format!("{dir}/"));
     let files = files
@@ -4232,5 +4247,36 @@ class Demo {
         assert_eq!(reason("Next"), "reads app state (the static field `n`)");
         assert_eq!(reason("Read"), "reads app state (the static field `n`)");
         assert_eq!(reason("Inner"), "reads app state (the static field `n`)");
+    }
+
+    #[test]
+    fn projects_in_one_folder_keep_all_their_dependencies() {
+        let dir = crate::app::temp_dir("csharp-two-projects").unwrap();
+        let project = |packages: &[&str]| {
+            let references: String = packages
+                .iter()
+                .map(|p| format!("<PackageReference Include=\"{p}\" Version=\"1.0.0\" />"))
+                .collect();
+            format!(
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup>{references}</ItemGroup></Project>"
+            )
+        };
+        std::fs::write(dir.join("App.csproj"), project(&["Serilog", "Dapper"])).unwrap();
+        std::fs::write(dir.join("Lib.csproj"), project(&["Dapper", "CsvHelper"])).unwrap();
+        let ws = discover(&dir).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(ws.packages.len(), 1);
+        let mut deps = ws.packages[0].deps.clone();
+        deps.sort();
+        assert_eq!(deps, ["CsvHelper", "Dapper", "Serilog"]);
+    }
+
+    #[test]
+    fn a_greater_than_sign_in_a_condition_does_not_end_the_reference() {
+        let proj = r#"<Project><ItemGroup>
+            <PackageReference Condition="'$(Major)' > '5'" Include="Serilog" Version="3.0.0" />
+            <PackageReference Include="MyAnalyzers" Condition="'$(Major)' > '5'" PrivateAssets="all" />
+            </ItemGroup></Project>"#;
+        assert_eq!(package_references(proj), ["Serilog"]);
     }
 }
