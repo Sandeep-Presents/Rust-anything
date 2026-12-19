@@ -777,24 +777,67 @@ fn body_text(body: &[u8]) -> String {
 
 const MAX_BODY: usize = 16 * 1024 * 1024;
 
+/// How many bytes the request line and headers may take together, and the trailers after a
+/// chunked body. A client that never ends a header line or never sends the blank line must not be
+/// able to grow the sink's memory the way an over-long body is already refused.
+const MAX_HEAD: usize = 256 * 1024;
+
+enum HeadLine {
+    /// End of input, or a line that is not text.
+    End,
+    Text(String),
+    /// The line, or the lines before it, used up the budget.
+    TooLong,
+}
+
+/// One line with its ending, taken from `budget`, which it reduces by the bytes read.
+fn read_head_line(reader: &mut impl BufRead, budget: &mut usize) -> HeadLine {
+    let mut buf = Vec::new();
+    let n = reader
+        .by_ref()
+        .take(*budget as u64 + 1)
+        .read_until(b'\n', &mut buf)
+        .unwrap_or(0);
+    if n == 0 {
+        return HeadLine::End;
+    }
+    if n > *budget {
+        return HeadLine::TooLong;
+    }
+    *budget -= n;
+    match String::from_utf8(buf) {
+        Ok(text) => HeadLine::Text(text),
+        Err(_) => HeadLine::End,
+    }
+}
+
 fn serve_http(mut stream: TcpStream, events: &Mutex<Vec<String>>, rules: &[HttpResponseRule]) {
     let mut reader = BufReader::new(match stream.try_clone() {
         Ok(s) => s,
         Err(_) => return,
     });
-    let mut line = String::new();
-    if reader.read_line(&mut line).unwrap_or(0) == 0 {
-        return;
-    }
+    let mut head_budget = MAX_HEAD;
+    let too_large = |stream: &mut TcpStream| {
+        let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
+        let _ = stream.write_all(
+            b"HTTP/1.1 431 Request Header Fields Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
+    };
+    let line = match read_head_line(&mut reader, &mut head_budget) {
+        HeadLine::Text(line) => line,
+        HeadLine::End => return,
+        HeadLine::TooLong => return too_large(&mut stream),
+    };
     let mut parts = line.split_whitespace();
     let method = parts.next().unwrap_or_default().to_string();
     let target = parts.next().unwrap_or_default().to_string();
     let mut headers: Vec<(String, String)> = Vec::new();
     loop {
-        let mut h = String::new();
-        if reader.read_line(&mut h).unwrap_or(0) == 0 {
-            break;
-        }
+        let h = match read_head_line(&mut reader, &mut head_budget) {
+            HeadLine::Text(h) => h,
+            HeadLine::End => break,
+            HeadLine::TooLong => return too_large(&mut stream),
+        };
         let h = h.trim_end();
         if h.is_empty() {
             break;
@@ -819,13 +862,15 @@ fn serve_http(mut stream: TcpStream, events: &Mutex<Vec<String>>, rules: &[HttpR
     let mut body = Vec::new();
     // A malformed chunked body must not be recorded as a received request.
     let mut complete = true;
+    // The trailers after a chunked body share one budget; the data has MAX_BODY.
+    let mut trailer_budget = MAX_HEAD;
     if header("transfer-encoding").is_some_and(|t| t.eq_ignore_ascii_case("chunked")) {
         loop {
-            let mut size = String::new();
-            if reader.read_line(&mut size).unwrap_or(0) == 0 {
+            // Each size line has the whole budget: many small chunks are allowed, a long line is not.
+            let HeadLine::Text(size) = read_head_line(&mut reader, &mut { MAX_HEAD }) else {
                 complete = false;
                 break;
-            }
+            };
             // Only a genuine hexadecimal `0` ends the body; a size that cannot
             // be read is malformed framing, not an empty terminating chunk.
             let Some(n) = size.strip_suffix("\r\n").and_then(|line| {
@@ -847,12 +892,12 @@ fn serve_http(mut stream: TcpStream, events: &Mutex<Vec<String>>, rules: &[HttpR
                 // The trailer section must run to its final empty line; EOF
                 // before that line is an incomplete body, not a complete one.
                 loop {
-                    let mut trailer = Vec::new();
-                    if reader.read_until(b'\n', &mut trailer).unwrap_or(0) == 0 {
+                    let HeadLine::Text(trailer) = read_head_line(&mut reader, &mut trailer_budget)
+                    else {
                         complete = false;
                         break;
-                    }
-                    if trailer == b"\r\n" || trailer == b"\n" {
+                    };
+                    if trailer == "\r\n" || trailer == "\n" {
                         break;
                     }
                 }
@@ -1574,6 +1619,89 @@ mod tests {
             text.trim_end().len(),
             "http POST http://sink/upload\n\n".len() + MAX_BODY
         );
+    }
+
+    fn http_sink() -> (Sinks, u16) {
+        let config =
+            EffectsConfig::from_args(&["http".into()], &["HOOK=http-url".into()], None, None)
+                .unwrap()
+                .unwrap();
+        let sinks = Sinks::start(&config).unwrap();
+        let env: BTreeMap<String, String> = sinks.env().into_iter().collect();
+        let port = env["HOOK"].rsplit(':').next().unwrap().parse().unwrap();
+        (sinks, port)
+    }
+
+    /// Like `send`, for a request the sink may answer before it has read all of it.
+    fn send_ignoring_reset(port: u16, bytes: &[u8]) -> String {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let _ = s.write_all(bytes);
+        let mut out = Vec::new();
+        let _ = s.read_to_end(&mut out);
+        String::from_utf8_lossy(&out).into_owned()
+    }
+
+    #[test]
+    fn request_headers_over_the_limit_are_refused_instead_of_buffered() {
+        let (sinks, http) = http_sink();
+
+        // One header line that never ends.
+        let mut endless = b"GET http://sink/x HTTP/1.1\r\nX-Long: ".to_vec();
+        endless.extend(std::iter::repeat_n(b'a', MAX_HEAD + 1024));
+        let reply = send_ignoring_reset(http, &endless);
+        assert!(reply.starts_with("HTTP/1.1 431"), "{reply}");
+
+        // Many short headers that add up to more than the limit.
+        let mut many = String::from("GET http://sink/x HTTP/1.1\r\n");
+        while many.len() <= MAX_HEAD + 64 {
+            many.push_str("X: y\r\n");
+        }
+        many.push_str("\r\n");
+        let reply = send_ignoring_reset(http, many.as_bytes());
+        assert!(reply.starts_with("HTTP/1.1 431"), "{reply}");
+        assert!(sinks.take(Path::new("."), Path::new(".")).is_empty());
+
+        // A head just inside the limit is read, and the sink still serves the next client.
+        let mut inside = String::from("GET http://sink/ok HTTP/1.1\r\n");
+        while inside.len() + 7 < MAX_HEAD - 64 {
+            inside.push_str("X: y\r\n");
+        }
+        inside.push_str("\r\n");
+        let reply = send_ignoring_reset(http, inside.as_bytes());
+        assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
+        let text = String::from_utf8(sinks.take(Path::new("."), Path::new("."))).unwrap();
+        assert!(text.starts_with("http GET http://sink/ok"), "{text}");
+    }
+
+    #[test]
+    fn chunked_framing_lines_over_the_limit_are_refused() {
+        let (sinks, http) = http_sink();
+        let head = "POST http://sink/x HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n";
+
+        // A chunk size line that never ends.
+        let mut endless = format!("{head}5;").into_bytes();
+        endless.extend(std::iter::repeat_n(b'a', MAX_HEAD + 1024));
+        let reply = send_ignoring_reset(http, &endless);
+        assert!(reply.starts_with("HTTP/1.1 400"), "{reply}");
+
+        // Trailers that go on past the limit.
+        let mut trailers = format!("{head}0\r\n");
+        while trailers.len() <= MAX_HEAD + 256 {
+            trailers.push_str("X: y\r\n");
+        }
+        let reply = send_ignoring_reset(http, trailers.as_bytes());
+        assert!(reply.starts_with("HTTP/1.1 400"), "{reply}");
+        assert!(sinks.take(Path::new("."), Path::new(".")).is_empty());
+
+        // Many small chunks stay allowed: only a line is limited, not their number.
+        let mut small = String::from(head);
+        for _ in 0..40_000 {
+            small.push_str("1\r\na\r\n");
+        }
+        small.push_str("0\r\n\r\n");
+        let reply = send_ignoring_reset(http, small.as_bytes());
+        assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
     }
 
     #[test]
