@@ -422,7 +422,8 @@ pub(crate) fn same_verifier(crate_dir: &Path, saved: &serde_json::Value) -> bool
 }
 
 pub fn load<T: DeserializeOwned>(crate_dir: &Path, rel: &str) -> Option<T> {
-    serde_json::from_str(&std::fs::read_to_string(crate_dir.join(rel)).ok()?).ok()
+    let text = std::fs::read_to_string(crate_dir.join(rel)).ok()?;
+    serde_json::from_str(crate::lang::without_bom(&text)).ok()
 }
 
 /// `text` with the repository's absolute path taken out, so `built /home/me/app/rust/x/x.node`
@@ -819,5 +820,15 @@ mod tests {
             "built rust/x.node",
             "macOS writes the same folder with and without /private"
         );
+    }
+
+    #[test]
+    fn load_strips_utf8_bom() {
+        let scratch = crate::harness::Scratch(crate::app::temp_dir("state-bom").unwrap());
+        let path = scratch.path().join(LAST_GATE);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "\u{feff}{\"passed\":true}").unwrap();
+        let loaded: serde_json::Value = load(scratch.path(), LAST_GATE).unwrap();
+        assert_eq!(loaded["passed"], true);
     }
 }
