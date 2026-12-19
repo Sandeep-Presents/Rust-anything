@@ -390,7 +390,9 @@ fn decode_rfc2231(s: &str) -> String {
 pub(crate) fn decode_header_value(input: &str) -> String {
     let trimmed = input.trim();
     let mut out = String::with_capacity(trimmed.len());
+    let mut delims = Delims::new(trimmed);
     let mut rest = trimmed;
+    let at = |rest: &str| trimmed.len() - rest.len();
     let mut pending_charset: Option<String> = None;
     let mut pending_bytes: Vec<u8> = Vec::new();
 
@@ -404,7 +406,7 @@ pub(crate) fn decode_header_value(input: &str) -> String {
     };
 
     while !rest.is_empty() {
-        if let Some((charset, bytes, after)) = parse_encoded_word(rest) {
+        if let Some((charset, bytes, after)) = delims.word(trimmed, at(rest)) {
             // RFC 2047 encoded words are independent. ISO-2022-JP is stateful: joining two of
             // its words puts their escape sequences back to back, which `encoding_rs` rejects
             // as malformed. UTF-8 stays joined so a character split across two words decodes.
@@ -423,13 +425,13 @@ pub(crate) fn decode_header_value(input: &str) -> String {
                 }
                 pending_bytes.extend_from_slice(&bytes);
             }
-            rest = after;
+            rest = &trimmed[after..];
             // RFC 2047 §6.2: linear whitespace between two adjacent encoded-words is ignored.
             let ws_len = rest
                 .bytes()
                 .take_while(|b| matches!(b, b' ' | b'\t'))
                 .count();
-            if ws_len > 0 && parse_encoded_word(&rest[ws_len..]).is_some() {
+            if ws_len > 0 && delims.word(trimmed, at(rest) + ws_len).is_some() {
                 rest = &rest[ws_len..];
             }
             continue;
@@ -452,30 +454,126 @@ pub(crate) fn decode_header_value(input: &str) -> String {
     out
 }
 
-fn parse_encoded_word(s: &str) -> Option<(&str, Vec<u8>, &str)> {
-    let after_prefix = s.strip_prefix("=?")?;
-    let q1 = after_prefix.find('?')?;
-    let charset = &after_prefix[..q1];
-    if charset.is_empty() || charset.bytes().any(|b| b.is_ascii_whitespace()) {
-        return None;
+/// Where the next encoded word's delimiters lie. A word that does not parse is tried again at
+/// the next `=?`, and the searches from there run over the same bytes: from each start the first
+/// `?`, `?=` or whitespace is the one found from the last start, unless that start had passed
+/// it. Each search is kept with the place it was made from, so each byte of the value is looked
+/// at a bounded number of times instead of once per `=?` before it (quadratic in a header of many
+/// `=?` and no `?=`).
+struct Delims<'a> {
+    bytes: &'a [u8],
+    charset_end: Next,
+    encoding_end: Next,
+    word_end: Next,
+    charset_space: Next,
+    payload_space: Next,
+}
+
+// Bytes the cached searches examined on this thread, so a test can bound the work done instead
+// of timing it.
+#[cfg(test)]
+thread_local! {
+    static SCANNED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The first match at or after a position, kept for the next search from a later position.
+#[derive(Default)]
+struct Next {
+    from: Option<usize>,
+    found: Option<usize>,
+}
+
+impl Next {
+    fn find(
+        &mut self,
+        bytes: &[u8],
+        from: usize,
+        at: impl Fn(&[u8], usize) -> bool,
+    ) -> Option<usize> {
+        let kept = self
+            .from
+            .is_some_and(|f| f <= from && self.found.is_none_or(|found| found >= from));
+        if !kept {
+            self.found = (from..bytes.len()).find(|&i| {
+                #[cfg(test)]
+                SCANNED.with(|n| {
+                    n.set(n.get() + 1);
+                    // A rescanning search would run for minutes before the test could say so.
+                    assert!(
+                        n.get() < 50_000_000,
+                        "the delimiter searches rescan the value"
+                    );
+                });
+                at(bytes, i)
+            });
+            self.from = Some(from);
+        }
+        self.found
     }
-    let after_cs = &after_prefix[q1 + 1..];
-    let q2 = after_cs.find('?')?;
-    let encoding = &after_cs[..q2];
-    let after_enc = &after_cs[q2 + 1..];
-    let end = after_enc.find("?=")?;
-    let payload = &after_enc[..end];
-    if payload.bytes().any(|b| b.is_ascii_whitespace()) {
-        return None;
+}
+
+fn question(b: &[u8], i: usize) -> bool {
+    b[i] == b'?'
+}
+
+fn word_close(b: &[u8], i: usize) -> bool {
+    b[i] == b'?' && b.get(i + 1) == Some(&b'=')
+}
+
+fn space(b: &[u8], i: usize) -> bool {
+    b[i].is_ascii_whitespace()
+}
+
+impl<'a> Delims<'a> {
+    fn new(value: &'a str) -> Self {
+        Self {
+            bytes: value.as_bytes(),
+            charset_end: Next::default(),
+            encoding_end: Next::default(),
+            word_end: Next::default(),
+            charset_space: Next::default(),
+            payload_space: Next::default(),
+        }
     }
-    let bytes = if encoding.eq_ignore_ascii_case("B") {
-        decode_base64(payload.as_bytes())
-    } else if encoding.eq_ignore_ascii_case("Q") {
-        decode_q_word(payload.as_bytes())
-    } else {
-        return None;
-    };
-    Some((charset, bytes, &after_enc[end + 2..]))
+
+    /// The encoded word at `start` of `value` (the string `Delims::new` was given): its charset,
+    /// decoded bytes and the offset just past its `?=`.
+    fn word<'v>(&mut self, value: &'v str, start: usize) -> Option<(&'v str, Vec<u8>, usize)> {
+        let bytes = self.bytes;
+        if !value[start..].starts_with("=?") {
+            return None;
+        }
+        let cs = start + 2;
+        let q1 = self.charset_end.find(bytes, cs, question)?;
+        let charset = &value[cs..q1];
+        if charset.is_empty()
+            || self
+                .charset_space
+                .find(bytes, cs, space)
+                .is_some_and(|w| w < q1)
+        {
+            return None;
+        }
+        let q2 = self.encoding_end.find(bytes, q1 + 1, question)?;
+        let encoding = &value[q1 + 1..q2];
+        let end = self.word_end.find(bytes, q2 + 1, word_close)?;
+        if self
+            .payload_space
+            .find(bytes, q2 + 1, space)
+            .is_some_and(|w| w < end)
+        {
+            return None;
+        }
+        let payload = &value.as_bytes()[q2 + 1..end];
+        let decoded = if encoding.eq_ignore_ascii_case("B") {
+            decode_base64(payload)
+        } else if encoding.eq_ignore_ascii_case("Q") {
+            decode_q_word(payload)
+        } else {
+            return None;
+        };
+        Some((charset, decoded, end + 2))
+    }
 }
 
 fn decode_q_word(input: &[u8]) -> Vec<u8> {
@@ -712,6 +810,178 @@ fn sha256_hex(data: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The decoder as it was before it kept its searches: every `=?` searched the rest of the
+    /// value again. Kept here as the reference the faster one must agree with.
+    fn decode_header_value_rescanning(input: &str) -> String {
+        let trimmed = input.trim();
+        let mut out = String::with_capacity(trimmed.len());
+        let mut rest = trimmed;
+        let mut pending_charset: Option<String> = None;
+        let mut pending_bytes: Vec<u8> = Vec::new();
+
+        let flush = |out: &mut String, charset: &mut Option<String>, bytes: &mut Vec<u8>| {
+            if !bytes.is_empty() {
+                let cs = charset.as_deref().unwrap_or("utf-8");
+                out.push_str(&decode_charset(bytes, cs));
+                bytes.clear();
+            }
+            *charset = None;
+        };
+
+        while !rest.is_empty() {
+            if let Some((charset, bytes, after)) = parse_encoded_word(rest) {
+                // RFC 2047 encoded words are independent. ISO-2022-JP is stateful: joining two of
+                // its words puts their escape sequences back to back, which `encoding_rs` rejects
+                // as malformed. UTF-8 stays joined so a character split across two words decodes.
+                if Encoding::for_label_no_replacement(charset.as_bytes())
+                    == Some(encoding_rs::ISO_2022_JP)
+                {
+                    flush(&mut out, &mut pending_charset, &mut pending_bytes);
+                    out.push_str(&decode_charset(&bytes, charset));
+                } else {
+                    let same_cs = pending_charset
+                        .as_deref()
+                        .is_some_and(|c| c.eq_ignore_ascii_case(charset));
+                    if !same_cs {
+                        flush(&mut out, &mut pending_charset, &mut pending_bytes);
+                        pending_charset = Some(charset.to_string());
+                    }
+                    pending_bytes.extend_from_slice(&bytes);
+                }
+                rest = after;
+                // RFC 2047 §6.2: linear whitespace between two adjacent encoded-words is ignored.
+                let ws_len = rest
+                    .bytes()
+                    .take_while(|b| matches!(b, b' ' | b'\t'))
+                    .count();
+                if ws_len > 0 && parse_encoded_word(&rest[ws_len..]).is_some() {
+                    rest = &rest[ws_len..];
+                }
+                continue;
+            }
+
+            flush(&mut out, &mut pending_charset, &mut pending_bytes);
+            // Advance past the whole first character: slicing at byte 1 would split a
+            // multibyte one (`é` and the like) and panic.
+            let first = rest.chars().next().map_or(0, char::len_utf8);
+            if let Some(pos) = rest[first..].find("=?") {
+                out.push_str(&rest[..pos + first]);
+                rest = &rest[pos + first..];
+            } else {
+                out.push_str(rest);
+                break;
+            }
+        }
+
+        flush(&mut out, &mut pending_charset, &mut pending_bytes);
+        out
+    }
+
+    fn parse_encoded_word(s: &str) -> Option<(&str, Vec<u8>, &str)> {
+        let after_prefix = s.strip_prefix("=?")?;
+        let q1 = after_prefix.find('?')?;
+        let charset = &after_prefix[..q1];
+        if charset.is_empty() || charset.bytes().any(|b| b.is_ascii_whitespace()) {
+            return None;
+        }
+        let after_cs = &after_prefix[q1 + 1..];
+        let q2 = after_cs.find('?')?;
+        let encoding = &after_cs[..q2];
+        let after_enc = &after_cs[q2 + 1..];
+        let end = after_enc.find("?=")?;
+        let payload = &after_enc[..end];
+        if payload.bytes().any(|b| b.is_ascii_whitespace()) {
+            return None;
+        }
+        let bytes = if encoding.eq_ignore_ascii_case("B") {
+            decode_base64(payload.as_bytes())
+        } else if encoding.eq_ignore_ascii_case("Q") {
+            decode_q_word(payload.as_bytes())
+        } else {
+            return None;
+        };
+        Some((charset, bytes, &after_enc[end + 2..]))
+    }
+
+    #[test]
+    fn decoding_agrees_with_the_rescanning_decoder() {
+        // Short values over the bytes that matter to the word grammar, enumerated with a fixed
+        // generator so a failure reproduces.
+        let alphabet = [
+            "=",
+            "?",
+            "q",
+            "Q",
+            "b",
+            "B",
+            "utf-8",
+            "SGk",
+            "=C3=A9",
+            " ",
+            "\t",
+            "_",
+            "é",
+            "x",
+            "iso-2022-jp",
+        ];
+        let mut seed = 0x2047_u64;
+        for _ in 0..20_000 {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let len = (seed >> 59) as usize + 1;
+            let mut value = String::new();
+            let mut s = seed;
+            for _ in 0..len {
+                s = s.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+                value.push_str(alphabet[(s >> 33) as usize % alphabet.len()]);
+            }
+            assert_eq!(
+                decode_header_value(&value),
+                decode_header_value_rescanning(&value),
+                "{value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn many_unclosed_encoded_words_decode_in_linear_time() {
+        // `=?` after `=?` with no `?=` after them: each start used to search to the end of the
+        // value, so 400 KB took on the order of 10^10 byte comparisons. Each byte is now read a
+        // bounded number of times. The last value closes once, at the end, after whitespace.
+        let values = [
+            "=?a".repeat(130_000),
+            "=?utf-8?Q?x".repeat(36_000),
+            "=?a?Q?x".repeat(57_000) + " ?=",
+        ];
+        for value in &values {
+            SCANNED.with(|n| n.set(0));
+            let decoded = decode_header_value(value);
+            let scanned = SCANNED.with(std::cell::Cell::get);
+            if decoded != *value {
+                let offset = decoded
+                    .bytes()
+                    .zip(value.bytes())
+                    .position(|(a, b)| a != b)
+                    .unwrap_or(decoded.len().min(value.len()));
+                panic!(
+                    "{}: the decoded text differs from the input at byte {offset} ({} bytes decoded, {} in the input)",
+                    &value[..12],
+                    decoded.len(),
+                    value.len()
+                );
+            }
+            // Each byte is examined a bounded number of times; the rescanning decoder examined
+            // them on the order of `len^2 / 2` times.
+            assert!(
+                scanned <= 8 * value.len(),
+                "{}: {scanned} bytes examined for {} bytes",
+                &value[..12],
+                value.len()
+            );
+        }
+    }
 
     #[test]
     fn an_attachment_of_one_byte_reads_one_byte() {

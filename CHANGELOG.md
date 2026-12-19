@@ -48,6 +48,8 @@
   `record --from-tests` now captures Go test suites too: `go test` builds copies of the unit's
   files through `-overlay` in `GOFLAGS`, and the repository's files are not changed. Java stays
   generated-only.
+- The SMTP effects sink decodes RFC 2047 encoded words in linear time. A header with many `=?`
+  and no `?=` after them took time quadratic in its length (78 s for 390 KB in a debug build).
 - Python `Literal` type hints no longer split a quoted string value at a comma inside it (`Literal["a,b", "c"]`).
 - A `#` comment inside a Python `Literal` written over several lines is no longer read as one of its values.
 - The HTTP effects sink answers `413` for a `Content-Length` over `MAX_BODY` instead of recording a truncated body.
