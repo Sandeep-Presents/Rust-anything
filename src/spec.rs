@@ -204,8 +204,9 @@ fn load_approvals(dir: &Path) -> Result<Approvals> {
 /// Whether `path` is a symlink to a directory or a path caught in a filesystem loop.
 /// Other target-resolution errors must remain visible to the caller.
 fn is_directory_symlink(path: &Path) -> bool {
-    let Ok(link) = std::fs::symlink_metadata(path) else {
-        return false;
+    let link = match std::fs::symlink_metadata(path) {
+        Ok(link) => link,
+        Err(error) => return error.kind() == std::io::ErrorKind::FilesystemLoop,
     };
     if !link.file_type().is_symlink() {
         return false;
