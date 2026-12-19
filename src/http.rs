@@ -4123,13 +4123,17 @@ binary = true
 
     #[test]
     fn unframed_reset_content_accepts_eof_and_rejects_content() {
-        let empty = b"HTTP/1.1 205 Reset Content\\r\\n\\r\\n";
+        let empty = b"HTTP/1.1 205 Reset Content\r\n\r\n";
         let response = read_response(&mut &empty[..], false, None).unwrap();
         assert_eq!(response.status, 205);
         assert!(response.body.is_empty());
 
-        let content = b"HTTP/1.1 205 Reset Content\\r\\n\\r\\nbody";
-        assert!(read_response(&mut &content[..], false, None).is_err());
+        let content = b"HTTP/1.1 205 Reset Content\r\n\r\nbody";
+        let error = read_response(&mut &content[..], false, None).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "205 Reset Content responses must not contain content"
+        );
     }
 
     #[test]
