@@ -380,20 +380,24 @@ pub fn check(
         notes.extend(findings.iter().map(Finding::line));
         return None;
     }
-    Some(Check {
-        name: "stdlib copies",
-        passed: false,
-        detail: findings
-            .iter()
-            .map(Finding::line)
-            .collect::<Vec<_>>()
-            .join("\n"),
-        fix: Some(format!(
-            "make each copy follow the routine's rules and record cases for its edge inputs; \
-             `block_stdlib_copies: false` in {} lists them as notes instead",
+    Some(
+        Check::new(
+            "stdlib copies",
+            false,
+            findings
+                .iter()
+                .map(Finding::line)
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )
+        .with_fix(Some(
+            "make each copy follow the routine's rules and record cases for its edge inputs".into(),
+        ))
+        .with_owner_options(Some(format!(
+            "`block_stdlib_copies: false` in {} lists them as notes instead",
             crate::gate_settings::FILE
-        )),
-    })
+        ))),
+    )
 }
 
 #[cfg(test)]

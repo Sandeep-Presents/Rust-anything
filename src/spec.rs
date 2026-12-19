@@ -248,6 +248,13 @@ fn files_in_checked_inner(
     dir: &Path,
     out: &mut Vec<PathBuf>,
     ancestors: &mut std::collections::HashSet<PathBuf>,
+    files_in_checked_below(dir, &mut Vec::new(), out)
+}
+
+fn files_in_checked_below(
+    dir: &Path,
+    parents: &mut Vec<PathBuf>,
+    out: &mut Vec<PathBuf>,
 ) -> Result<()> {
     let entries = match std::fs::read_dir(dir) {
         Ok(rd) => rd,
@@ -283,6 +290,21 @@ fn files_in_checked_inner(
     })();
     ancestors.remove(&canonical);
     result
+    let real =
+        std::fs::canonicalize(dir).with_context(|| format!("resolving {}", dir.display()))?;
+    if parents.contains(&real) {
+        return Ok(());
+    }
+    parents.push(real);
+    for path in entries {
+        if path.is_dir() {
+            files_in_checked_below(&path, parents, out)?;
+        } else {
+            out.push(path);
+        }
+    }
+    parents.pop();
+    Ok(())
 }
 
 /// The hash `spec approve` records and `spec check` compares: whole, or an error.
@@ -714,16 +736,15 @@ fn placeholders_check(dir: &Path) -> Check {
             }
         }
     }
-    Check {
-        name: "placeholders",
-        passed: found.is_empty(),
-        detail: if found.is_empty() {
+    Check::new(
+        "placeholders",
+        found.is_empty(),
+        if found.is_empty() {
             "no todo! or unimplemented!".into()
         } else {
             format!("todo! or unimplemented! at {}", found.join(", "))
         },
-        fix: None,
-    }
+    )
 }
 
 fn approved_cases_fail(failed: usize, total: usize) -> String {
@@ -798,12 +819,9 @@ pub fn check(dir: &Path, case: Option<&str>) -> Result<CheckOutcome> {
         }
         Err(e) => {
             build_fix = crate::gate::spawn_fix(&e);
-            checks.push(Check {
-                name: "build",
-                passed: false,
-                detail: tail(&format!("{e:#}"), 15),
-                fix: build_fix.clone(),
-            });
+            checks.push(
+                Check::new("build", false, tail(&format!("{e:#}"), 15)).with_fix(build_fix.clone()),
+            );
             false
         }
     };
@@ -1570,5 +1588,25 @@ fn real() {
         let _ = std::fs::remove_dir_all(&root);
 
         assert!(result.is_err(), "a dangling input symlink must not be omitted from the hash");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn case_hash_reads_inputs_behind_a_folder_symlink() {
+        let root = crate::app::temp_dir("spec-symlink-input").unwrap();
+        let cases = root.join(CASES);
+        let input = cases.join("hello.in");
+        let shared = root.join("shared");
+        std::fs::create_dir_all(&input).unwrap();
+        std::fs::create_dir_all(&shared).unwrap();
+        std::os::unix::fs::symlink(&shared, input.join("data")).unwrap();
+
+        std::fs::write(shared.join("value.txt"), "one").unwrap();
+        let first = case_hash(&cases, "hello").unwrap();
+        std::fs::write(shared.join("value.txt"), "two").unwrap();
+        let second = case_hash(&cases, "hello").unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+
+        assert_ne!(first, second);
     }
 }

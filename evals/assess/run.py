@@ -1,9 +1,9 @@
 """Port each manifest unit with `rust-anything go` and record what it cost.
 
 Every agent turn goes through agent.sh, which appends its tokens and dollars to a ledger.
-One row per port goes to --out: the case, the function, its size, the model, the final
-stage, rounds, tokens, dollars and wall time. A run stops before the next port once the
-spend cap is reached.
+One row per port goes to --out: the case, the function, the ported file and its non-blank
+lines, the model, the final stage, rounds, tokens, dollars and wall time. A run stops before
+the next port once the spend cap is reached.
 
   python3 -I evals/assess/run.py --max-tokens 40000000 --models claude-sonnet-5-5,claude-haiku-5-5 \\
       --repeats 2 --work ~/assess-work --out evals/assess/results/2026-12-18.jsonl
@@ -32,11 +32,7 @@ def units(manifest):
 
 
 def loc(path):
-    n = 0
-    for p in Path(path).rglob("*"):
-        if p.is_file() and p.suffix in {".py", ".ts", ".js", ".go"}:
-            n += sum(1 for line in p.read_text(encoding="utf-8").splitlines() if line.strip())
-    return n
+    return sum(1 for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip())
 
 
 def spent(ledger, run=None):
@@ -78,9 +74,12 @@ def port(args, case, fn, model, repeat, ledger):
     except json.JSONDecodeError:
         outcome = {}
     tokens, usd, turns = spent(ledger, run)
+    file = (outcome.get("pick") or {}).get("file")
+    source = HERE / case["source"] / file if file else None
     return {
         "run": run, "case": case["name"], "lang": case["lang"], "function": fn,
-        "source_loc": loc(HERE / case["source"]), "model": model, "repeat": repeat,
+        "source_file": file, "source_loc": loc(source) if source and source.is_file() else None,
+        "model": model, "repeat": repeat,
         "stage": outcome.get("stage", f"exit {p.returncode}"),
         "cases": outcome.get("cases"), "matched": outcome.get("matched"),
         "speedup": outcome.get("speedup"), "agent_turns": turns,

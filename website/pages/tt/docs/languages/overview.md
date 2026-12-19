@@ -43,7 +43,7 @@ C# та шулай ук preview рәвешендә: `analyze` `.csproj` прое
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | Тикшерелгән | json-server, Fuse.js, vercel/ms, x18n'ның `packages/core` |
 | [Python](/docs/languages/python) | Тикшерелгән | CPython 3.13'тән `colorsys.py`: 2,400/2,400 |
-| [Go](/docs/languages/go) | Тикшерелгән | Go 1.24'тән `path`: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | Тикшерелгән | Go 1.24'тән `path`: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | Тикшерелгән | Ruby 3.3'тән `shellwords.rb`: 1,617/1,617 |
 | [Java](/docs/languages/java) | Тикшерелгән | фасад артында JDK 21: 4,492/4,492 |
 | [C](/docs/languages/c) | Тикшерелгән | фасад артында glibc: билгеләнмәгән тәртипле бер очракны алып ташлаганнан соң 1,859/1,859 |

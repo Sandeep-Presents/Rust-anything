@@ -72,7 +72,8 @@ unit('cli-profile-hotpath', skill, { profile: ['--hotpath', '--lang'] }, (text) 
 });
 
 unit('cli-verification', skill, {
-  next: ['--json'], coverage: ['--interval'], confidence: ['--json'], mutate: ['--limit', '--variant'],
+  next: ['--json'], coverage: ['--interval'], confidence: ['--json'],
+  mutate: ['--limit', '--variant', '--hunt'], equiv: ['--reference', '--base'],
 }, (text) => {
   for (const name of ['next', 'coverage', 'confidence', 'mutate']) {
     assert.ok(text.includes(`rust-anything ${name} <crate>`));
@@ -81,6 +82,7 @@ unit('cli-verification', skill, {
   assert.match(text, /review_required/);
   assert.match(text, /trusted JS\/TS N-API/);
   assert.match(text, /CLI also accepts `--variant/);
+  assert.match(text, /equiv <crate>.*A match is with the old port only.*run `diff` and `gate` again/);
 });
 
 unit('cli-record-options', skill, {

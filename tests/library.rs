@@ -184,6 +184,7 @@ fn a_ts_library_moves_unit_by_unit() {
     std::fs::write(dir.join("text_rs.node"), "").unwrap();
     std::fs::create_dir_all(dir.join("pkg")).unwrap();
     std::fs::write(dir.join("pkg/text_rs.js"), "").unwrap();
+    rust_anything::built_from::record(&dir).unwrap();
 
     let wired = wire(&repo, "text-rs", true);
     let shadow = wired.shadow.clone().unwrap();
@@ -296,6 +297,7 @@ fn a_python_library_keeps_what_cannot_move() {
         "_native.abi3.so"
     };
     std::fs::write(package.join(native), "").unwrap();
+    rust_anything::built_from::record(&dir).unwrap();
 
     let wired = wire(&repo, "textkit-rs", true);
     let replay = wired.replay.unwrap();

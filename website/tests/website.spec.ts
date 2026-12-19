@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { createRequire } from 'node:module'
 import { securityChecks } from '../lib/proSecurity'
-import { CHECKOUT_URL, LAUNCH, PRO } from '../lib/pro'
+import { CHECKOUT_URL, LAUNCH, PRO, TEAM_SEAT } from '../lib/pro'
 
 declare const axe: typeof import('axe-core')
 const require = createRequire(import.meta.url)
@@ -73,11 +73,8 @@ for (const width of [320, 390, 768, 1024, 1360]) {
     await expect(pricing.getByRole('region', { name: 'Pro', exact: true }).locator('s')).toHaveText(`$${PRO.monthly}`)
     await expect(pricing.getByText(`$${LAUNCH.monthly}`, { exact: true })).toBeVisible()
     const team = pricing.getByRole('region', { name: 'Team' })
-    await expect(team.locator('s')).toHaveText('$25')
-    await expect(team.getByText('$15', { exact: true })).toBeVisible()
-    await expect(team.getByRole('link')).toHaveAttribute('href', CHECKOUT_URL.team)
-    await expect(team).toContainText('2 seats for $30/month')
-    expect(CHECKOUT_URL.team).not.toEqual(CHECKOUT_URL.monthly)
+    await expect(team.getByText(`$${TEAM_SEAT.monthly}`, { exact: true })).toBeVisible()
+    await expect(team.getByRole('link', { name: 'Email for a quote' })).toHaveAttribute('href', /^mailto:hello@rustanything.ai/)
     const checkout = pricing.getByRole('link', { name: /Continue to Polar/ })
     await expect(checkout).toHaveAttribute('href', CHECKOUT_URL.monthly)
     await expect(pricing.getByText('$0', { exact: true })).toBeInViewport()
@@ -95,9 +92,7 @@ for (const width of [320, 390, 768, 1024, 1360]) {
     await monthly.press('ArrowRight')
     await expect(page.getByRole('radio', { name: 'Yearly' })).toBeChecked()
     await expect(coupon).toBeHidden()
-    await expect(team.getByText('$15', { exact: true })).toBeHidden()
     await expect(team.getByRole('link')).toHaveAttribute('href', /^mailto:hello@rustanything.ai/)
-    await expect(team.getByText(/Ask for annual pricing/)).toBeVisible()
     await expect(page.getByText('Billed $190 annually.', { exact: false })).toBeVisible()
     await expect(page.getByText(`$${PRO.yearly}`, { exact: true })).toBeVisible()
     await expect(page.getByText(`$${PRO.monthly}`, { exact: true })).toBeHidden()

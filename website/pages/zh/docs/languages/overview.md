@@ -42,7 +42,7 @@ C# 同样处于预览阶段：`analyze` 会读取 `.csproj` 项目及其 NuGet �
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | 已验证 | json-server、Fuse.js、vercel/ms、x18n 的 `packages/core` |
 | [Python](/docs/languages/python) | 已验证 | CPython 3.13 的 `colorsys.py`：2,400/2,400 |
-| [Go](/docs/languages/go) | 已验证 | Go 1.24 的 `path`：2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | 已验证 | Go 1.24 的 `path`：2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | 已验证 | Ruby 3.3 的 `shellwords.rb`：1,617/1,617 |
 | [Java](/docs/languages/java) | 已验证 | 门面后的 JDK 21：4,492/4,492 |
 | [C](/docs/languages/c) | 已验证 | 门面后的 glibc：去掉一条未定义行为用例后 1,859/1,859 |

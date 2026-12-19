@@ -519,6 +519,7 @@ fn diff_replays_python_keyword_arguments_by_their_binding_names() {
         "_native.abi3.so"
     };
     std::fs::write(package.join(native), "").unwrap();
+    rust_anything::built_from::record(&crate_dir).unwrap();
     std::fs::write(
         package.join("__init__.py"),
         "def scale(n, *, scale_by=2.0):\n    return n * scale_by\n\n\n\
@@ -687,7 +688,7 @@ fn record_reports_lines_of_the_original_no_case_reached() {
             ),
             (
                 "sign.ts",
-                "export function sign(n: number, word: string): string {\n  if (word === 'xyzzy-never-generated') {\n    return 'magic'\n  }\n  return n < 0 ? 'negative' : 'other'\n}\n",
+                "export function sign(n: number, word: string): string {\n  if (word === ['xyzzy', 'never', 'generated'].join('-')) {\n    return 'magic'\n  }\n  return n < 0 ? 'negative' : 'other'\n}\n",
             ),
         ],
     );
@@ -740,7 +741,7 @@ fn record_reports_lines_of_a_python_original_no_case_reached() {
             ),
             (
                 "sign.py",
-                "\"\"\"Signs.\"\"\"\n\n\nclass _Words:\n    \"\"\"Words no case holds.\"\"\"\n\n    magic: str\n\n\ndef _is_magic(\n    word: str,\n) -> bool:\n    return word == \"xyzzy-never-generated\"\n\n\ndef sign(n: int, word: str) -> str:\n    \"\"\"The sign of n.\"\"\"\n    # only a word no case holds takes the first branch\n\n    if _is_magic(word):\n        return \"magic\"\n    return \"negative\" if n < 0 else \"other\"\n",
+                "\"\"\"Signs.\"\"\"\n\n\nclass _Words:\n    \"\"\"Words no case holds.\"\"\"\n\n    magic: str\n\n\ndef _is_magic(\n    word: str,\n) -> bool:\n    return word == \"-\".join((\"xyzzy\", \"never\", \"generated\"))\n\n\ndef sign(n: int, word: str) -> str:\n    \"\"\"The sign of n.\"\"\"\n    # only a word no case holds takes the first branch\n\n    if _is_magic(word):\n        return \"magic\"\n    return \"negative\" if n < 0 else \"other\"\n",
             ),
         ],
     );
@@ -2251,5 +2252,102 @@ fn a_case_error_may_carry_the_exception_constructor_arguments() {
         rust_anything::recording::unknown_case_field(&case),
         None,
         "{case}"
+    );
+}
+
+fn record_unit(
+    name: &str,
+    source: &str,
+    args: &[&str],
+    env: &[(&str, &str)],
+) -> (std::process::Output, String) {
+    let root = project(
+        name,
+        &[
+            (
+                "package.json",
+                "{\"name\": \"unit\", \"type\": \"module\"}\n",
+            ),
+            ("unit.ts", source),
+            ("inputs.jsonl", "{\"fn\": \"run\", \"args\": [true]}\n"),
+        ],
+    );
+    let out = common::cli()
+        .current_dir(&root)
+        .args(["bridge", ".", "unit.ts", "--out", "port"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let out = common::cli()
+        .current_dir(&root)
+        .args(["record", "port"])
+        .args(args)
+        .envs(env.iter().copied())
+        .output()
+        .unwrap();
+    let cases = std::fs::read_to_string(root.join("port/cases.jsonl")).unwrap_or_default();
+    std::fs::remove_dir_all(&root).unwrap();
+    (out, cases)
+}
+
+#[test]
+fn record_count_zero_runs_no_call_of_a_small_declared_domain() {
+    if !common::have("node") {
+        return;
+    }
+    let (out, cases) = record_unit(
+        "count-zero-domain",
+        "export function run(dry: boolean): string { return dry ? 'dry' : 'real' }\n\
+         export function wipe(all: boolean): string { return all ? 'all' : 'some' }\n",
+        &["--count", "0", "--inputs", "inputs.jsonl"],
+        &[],
+    );
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(cases.lines().count(), 1, "{cases}");
+}
+
+#[test]
+fn an_input_from_a_constant_the_original_exits_on_does_not_stop_record() {
+    if !common::have("node") {
+        return;
+    }
+    let exits_at = |n: &str| {
+        record_unit(
+            "constant-exits",
+            &format!(
+                "export function run(n: number): number {{\n  \
+                 if (n === {n}) process.exit(3)\n  return n + 1\n}}\n"
+            ),
+            &[],
+            &[],
+        )
+    };
+    let (out, cases) = exits_at("7321");
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        out.status.success() && said.contains("1 input made from"),
+        "{said}"
+    );
+    assert!(
+        cases.contains("7320") && !cases.contains("[7321]") && !cases.contains("[7321.0]"),
+        "{cases}"
+    );
+    let (out, _) = exits_at("0");
+    assert!(!out.status.success(), "{out:?}");
+}
+
+#[test]
+fn a_text_of_the_source_that_is_an_environment_secret_is_not_made_an_input() {
+    if !common::have("node") {
+        return;
+    }
+    let source = "export function run(key: string): boolean {\n  \
+                  return key === 'a-long-test-value' || key === 'plain-word'\n}\n";
+    let env = [("UNIT_API_TOKEN", "a-long-test-value")];
+    let (out, cases) = record_unit("constant-secret", source, &[], &env);
+    assert!(out.status.success(), "{out:?}");
+    assert!(
+        cases.contains("plain-word") && !cases.contains("a-long-test-value"),
+        "{cases}"
     );
 }

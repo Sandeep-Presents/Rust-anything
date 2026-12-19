@@ -1,5 +1,5 @@
 ---
-title: Go
+title: Port Go to Rust
 description: Port a Go package to Rust through typed cgo calls and a generated binary wire, in a package with the original API.
 ---
 

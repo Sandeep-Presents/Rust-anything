@@ -65,7 +65,15 @@ export default function WaitlistForm({ list, noteLabel, notePlaceholder, button,
       className="flex flex-col gap-3 [@media(scripting:none)]:hidden"
     >
       <p className="text-sm text-muted">
-        We store your email, optional note and signup time for this waitlist. Please leave out private information.
+        We store your email, optional note and signup time for this waitlist. Please leave out private information. Read our{' '}
+        <a className="underline underline-offset-4 hover:text-rust" href="/privacy">
+          privacy notice
+        </a>{' '}
+        or the{' '}
+        <a className="underline underline-offset-4 hover:text-rust" href="/kvkk" lang="tr">
+          KVKK aydınlatma metni
+        </a>
+        .
       </p>
       <label htmlFor={id('email')} className="text-sm font-medium">
         Email

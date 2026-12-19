@@ -45,7 +45,7 @@ arkasına konabilir; birimleri P/Invoke üzerinden port etmek sırada.
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | Doğrulandı | json-server, Fuse.js, vercel/ms, x18n'in `packages/core`'u |
 | [Python](/docs/languages/python) | Doğrulandı | CPython 3.13'ten `colorsys.py`: 2,400/2,400 |
-| [Go](/docs/languages/go) | Doğrulandı | Go 1.24'ten `path`: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | Doğrulandı | Go 1.24'ten `path`: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | Doğrulandı | Ruby 3.3'ten `shellwords.rb`: 1,617/1,617 |
 | [Java](/docs/languages/java) | Doğrulandı | Bir cephe arkasında JDK 21: 4,492/4,492 |
 | [C](/docs/languages/c) | Doğrulandı | Bir cephe arkasında glibc: tanımsız davranışlı bir vaka çıkarıldıktan sonra 1,859/1,859 |

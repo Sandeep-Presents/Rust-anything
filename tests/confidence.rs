@@ -163,10 +163,26 @@ fn a_replay_is_bound_to_the_inputs_build_and_local_dependency() {
     write(&saved, &legacy);
     assert_eq!(inspect()["replay"]["status"], "stale");
     write(&saved, &receipt);
+    let flagged = common::cli()
+        .env("RUSTFLAGS", "-Cdebuginfo=1")
+        .arg("confidence")
+        .arg(&unit)
+        .arg("--json")
+        .output()
+        .unwrap();
+    let flagged: Value = serde_json::from_slice(&flagged.stdout).unwrap();
+    assert_eq!(flagged["replay"]["status"], "stale");
+    assert!(
+        flagged["replay"]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("another rust-anything")
+    );
+    assert_eq!(inspect()["replay"], good["replay"]);
     let gate = unit.join(state::LAST_GATE);
     let mut g = json!({
         "schema":state::schema("gate"), "port":receipt["port"], "at":receipt["at"],
-        "replay_id":receipt["replay_id"],"passed":true,"failed":[],
+        "replay_id":receipt["replay_id"],"verifier_id":receipt["verifier_id"],"passed":true,"failed":[],
         "behavior":{"matched":2,"total":2},
         "checks":(["build","recording","behavior","api","held-out"].map(|name| json!({"name":name,"passed":true})))
     });

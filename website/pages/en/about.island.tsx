@@ -28,11 +28,13 @@ export default function About() {
             I'm Erkam Yaman (kæm), an OSS maintainer based in Istanbul. I founded Rust Anything (17k+ ⭐) and I'm building{' '}
             <a href="https://github.com/erkamyaman/rustify">Rustify</a>, its desktop app.
           </p>
+          <h2>Why I built Rust Anything</h2>
           <p>
             I wanted to move slow code to Rust while keeping the behavior people rely on. Rust Anything records what
             the original does and replays those same inputs against the Rust version. Rustify lets you do that for a
             function, a CLI app or an HTTP server.
           </p>
+          <h2>Other work</h2>
           <p>
             I work at Kolay Randevu and contribute to Angular's docs and tooling. I also created{' '}
             <a href="https://angularians.dev">Angularians</a>, <a href="https://slide-ng.dev">slide.ng</a> and{' '}
@@ -40,12 +42,14 @@ export default function About() {
             <a href="https://openai.com/form/codex-for-oss/">Codex for Open Source</a> and{' '}
             <a href="https://claude.com/contact-sales/claude-for-oss">Claude for Open Source</a>.
           </p>
+          <h2>Measured ports</h2>
           <p>
             Two real ports so far, both <a href={REAL_WORLD}>measured and written up</a>: Prettier, 18.8x to 19.8x faster
             on 2,360 files the port covers. Across the full CLI recording, 7.9% of cases fell back to Prettier.
             The json-server port used 3.5 MB at idle compared with 74 MB for Node and matched 514 recorded HTTP
             cases with no fallback. <a href="/verify">See the verification results</a>.
           </p>
+          <h2>Contact</h2>
           <p>
             The CLI is free and open source (MIT). <a href="/pro">Pro</a> is an optional paid service. You can reach me at{' '}
             <a href="mailto:hello@rustanything.ai">hello@rustanything.ai</a> or on GitHub as{' '}

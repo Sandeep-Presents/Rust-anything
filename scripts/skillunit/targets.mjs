@@ -37,7 +37,12 @@ without \`--lang\` or a workload command.`,
 - Only for trusted JS/TS N-API ports, \`rust-anything mutate <crate> --limit ${mutationLimit}\` builds and runs
   deliberate changes in private copies. The CLI also accepts \`--variant <FILE>\` for a replacement
   \`src/port.rs\`. Review survivors and inconclusive trials with a person before deciding what
-  to test next. A local assessment never approves rollout.`,
+  to test next. \`--hunt\` looks for an input that tells each survivor apart and prints the command
+  that records it. A local assessment never approves rollout.
+- When you change a port that already passes, for example to make it faster, keep the old file and
+  run \`rust-anything equiv <crate> --reference <FILE>\` (or \`--base <ref>\`; TS/JS N-API and PyO3
+  ports). It shows an input where the two differ. A match is with the old port only, so run \`diff\`
+  and \`gate\` again.`,
 
   'cli-record-options': `- Record test calls with \`record <crate> --from-tests -- npx jest\` (TS/JS), \`-- pytest\`
   (Python) or \`-- bundle exec rspec\` (Ruby). The tool samples up to ${bound} calls per exported

@@ -56,9 +56,8 @@ export default function Toc({ variant = 'rail', editUrl, ui }: { variant?: 'rail
   )
 
   if (variant === 'inline') {
-    if (headings.length < 2) return null
     return (
-      <details className="mb-6 rounded-lg border border-line bg-bg-soft px-4 py-3 xl:hidden">
+      <details className="toc-inline mb-6 rounded-lg border border-line bg-bg-soft px-4 py-3 xl:hidden">
         <summary className="cursor-pointer text-sm font-medium text-fg">{ui.onThisPage}</summary>
         <div className="mt-3">{list}</div>
       </details>

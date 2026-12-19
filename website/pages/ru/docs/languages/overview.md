@@ -43,7 +43,7 @@ C# находится в превью аналогичным образом: `an
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | Проверен | json-server, Fuse.js, vercel/ms, `packages/core` из x18n |
 | [Python](/docs/languages/python) | Проверен | `colorsys.py` из CPython 3.13: 2,400/2,400 |
-| [Go](/docs/languages/go) | Проверен | `path` из Go 1.24: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | Проверен | `path` из Go 1.24: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | Проверен | `shellwords.rb` из Ruby 3.3: 1,617/1,617 |
 | [Java](/docs/languages/java) | Проверен | JDK 21 за фасадом: 4,492/4,492 |
 | [C](/docs/languages/c) | Проверен | glibc за фасадом: 1,859/1,859 после удаления одного кейса с неопределённым поведением |

@@ -35,11 +35,11 @@ const SERVER_INFO_KEY: &str = "io.modelcontextprotocol/serverInfo";
 const INSTRUCTIONS: &str = "Rewrite TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, \
     PowerShell or Swift apps in Rust, one verified piece at a time. Loop per unit: analyze -> bridge -> \
     record -> (port src/port.rs) -> build -> diff -> shadow (skip for PHP, C#, PowerShell, \
-    and Swift) -> gate. Never mark a port done before gate passes. Read rust/RULES.md (`rules`) \
+    and Swift) -> gate. Never mark a port done before gate passes, and report it with gate's `say` as it is. `owner_decision_required` means only the user may do that: ask them. Read rust/RULES.md (`rules`) \
     before porting; when the user corrects behavior, add it with `rules`.";
 
-pub fn serve() -> Result<()> {
-    serve_io(std::io::stdin().lock(), std::io::stdout())
+pub fn serve(allow_loosening: bool) -> Result<()> {
+    serve_io(std::io::stdin().lock(), std::io::stdout(), allow_loosening)
 }
 
 /// In-flight tools/call requests by id, each with its cancellation.
@@ -151,7 +151,11 @@ impl Drop for TestCall {
     }
 }
 
-fn serve_io(input: impl BufRead, output: impl Write + Send + 'static) -> Result<()> {
+fn serve_io(
+    input: impl BufRead,
+    output: impl Write + Send + 'static,
+    allow_loosening: bool,
+) -> Result<()> {
     let (tx, rx) = std::sync::mpsc::channel::<Value>();
     let writer = std::thread::spawn(move || -> std::io::Result<()> {
         let mut output = output;
@@ -183,7 +187,12 @@ fn serve_io(input: impl BufRead, output: impl Write + Send + 'static) -> Result<
         match request["method"].as_str() {
             Some("tools/call") if request.get("id").is_some() => {
                 workers.retain(|(_, worker)| !worker.is_finished());
-                workers.push(spawn_call(request, tx.clone(), running.clone()));
+                workers.push(spawn_call(
+                    request,
+                    tx.clone(),
+                    running.clone(),
+                    allow_loosening,
+                ));
             }
             Some("notifications/cancelled") => {
                 let key = request["params"]["requestId"].to_string();
@@ -232,6 +241,7 @@ fn spawn_call(
     request: Value,
     tx: Sender<Value>,
     running: Running,
+    allow_loosening: bool,
 ) -> (Arc<Cancel>, JoinHandle<()>) {
     let key = request["id"].to_string();
     let cancelled = Arc::new(Cancel::default());
@@ -247,14 +257,16 @@ fn spawn_call(
         if let Some(token) = &token {
             let _ = tx.send(progress(token, 0, &format!("running {name}")));
         }
-        let response = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handle(&request)))
-            .unwrap_or_else(|_| {
-                Some(error(
-                    request["id"].clone(),
-                    -32603,
-                    &format!("tool `{name}` panicked"),
-                ))
-            });
+        let response = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            handle_as(&request, allow_loosening)
+        }))
+        .unwrap_or_else(|_| {
+            Some(error(
+                request["id"].clone(),
+                -32603,
+                &format!("tool `{name}` panicked"),
+            ))
+        });
         let mut running = lock(&running);
         if running.get(&key).is_some_and(|f| Arc::ptr_eq(f, &flag)) {
             running.remove(&key);
@@ -363,6 +375,10 @@ fn progress(token: &Value, done: u64, message: &str) -> Value {
 
 /// The response to one JSON-RPC message; `None` for notifications.
 pub fn handle(request: &Value) -> Option<Value> {
+    handle_as(request, false)
+}
+
+pub fn handle_as(request: &Value, allow_loosening: bool) -> Option<Value> {
     let id = request.get("id").cloned();
     let method = request["method"].as_str().unwrap_or_default();
     let id = id?;
@@ -392,7 +408,12 @@ pub fn handle(request: &Value) -> Option<Value> {
         "tools/call" => {
             let name = request["params"]["name"].as_str().unwrap_or_default();
             let args = &request["params"]["arguments"];
-            match call(name, args) {
+            let allowed = if allow_loosening {
+                Ok(())
+            } else {
+                refuse_loosening(name, args)
+            };
+            match allowed.and_then(|()| call(name, args)) {
                 Ok(value) => tool_result(name, value),
                 Err(e) => {
                     let text = format!("{e:#}");
@@ -564,6 +585,40 @@ fn error(id: Value, code: i64, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
 
+const OWNER_DECIDES: &str = "goes past a check, and only the user decides that";
+
+fn loosens(key: &str) -> bool {
+    key == "force" || key.starts_with("accept_")
+}
+
+fn refuse_loosening(tool: &str, args: &Value) -> Result<()> {
+    let asked: Vec<&str> = args
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(key, value)| {
+            loosens(key)
+                && !matches!(value, Value::Null | Value::Bool(false))
+                && value.as_u64() != Some(0)
+        })
+        .map(|(key, _)| key.as_str())
+        .collect();
+    if asked.is_empty() || !TOOL_META.iter().any(|m| m.name == tool) {
+        return Ok(());
+    }
+    let flags: Vec<String> = asked
+        .iter()
+        .map(|key| format!("`--{}`", key.replace('_', "-")))
+        .collect();
+    anyhow::bail!(
+        "`{}` {OWNER_DECIDES}. Ask the user first, and say what it covers. If they agree, \
+         `rust-anything {tool}` takes {} in a terminal, or they can start this server as \
+         `rust-anything mcp --allow-loosening`",
+        asked.join("`, `"),
+        flags.join(", ")
+    )
+}
+
 /// One kind of tool failure: a stable code, whether the same call may succeed when retried,
 /// and the next step, where `{path}` is the call's crate, repo or root and `{app}` the
 /// `rust/app` folder inside a `repo`.
@@ -579,6 +634,13 @@ struct FailureKind {
 
 /// Checked in order; the first match wins, `failed` otherwise.
 const FAILURES: &[FailureKind] = &[
+    FailureKind {
+        code: "owner_decision_required",
+        retryable: false,
+        matches: |t| t.starts_with('`') && t.contains(OWNER_DECIDES),
+        next: Some("ask the user, and wait for their answer"),
+        next_for_repo: None,
+    },
     // An argument of the wrong type (`opt_string`, `req_string`, `opt_u64`): checked first, since the
     // value it quotes may contain text another rule matches, such as "still running after".
     FailureKind {
@@ -694,7 +756,10 @@ const FAILURES: &[FailureKind] = &[
     FailureKind {
         code: "stale_build",
         retryable: false,
-        matches: |t| t.contains("is older than the crate's sources"),
+        matches: |t| {
+            t.contains("is older than the crate's sources")
+                || t.contains("would not test the current port")
+        },
         next: Some("rust-anything build {path}"),
         next_for_repo: None,
     },
@@ -1022,6 +1087,18 @@ fn tools() -> Value {
                 tool["annotations"]["openWorldNote"] = json!(m.open_world_note);
             }
         }
+        for (key, property) in tool["inputSchema"]["properties"]
+            .as_object_mut()
+            .into_iter()
+            .flatten()
+            .filter(|(key, _)| loosens(key))
+        {
+            let what = property["description"].as_str().unwrap_or(key).to_string();
+            property["description"] = json!(format!(
+                "{what} Only the user decides this: refused unless they started the server with \
+                 `--allow-loosening`."
+            ));
+        }
     }
     tools
 }
@@ -1071,7 +1148,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "record",
-            "description": "Run the original functions on generated edge-case inputs (non-ASCII, emoji, -0, NaN, ...) plus optional extra inputs, and save the results as cases.jsonl: the behavior the port must match.",
+            "description": "Run the original functions on generated edge-case inputs (non-ASCII, emoji, -0, NaN, ...), for TS/JS and Python also inputs around the constants in the source, plus optional extra inputs, and save the results as cases.jsonl: the behavior the port must match.",
             "inputSchema": { "type": "object", "properties": {
                 "crate": crate_dir,
                 "count": { "type": "integer", "description": "Generated cases per function (default 200)." },
@@ -1211,7 +1288,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "fuzz",
-            "description": "Live differential test: generate fresh inputs from a new seed (the record generator, without the cases already recorded), run them through the original and the built port, and report mismatches the recording missed. Returns the seed to replay, counts and the first mismatches; `keep` appends mismatching (or all) fresh cases to cases.jsonl so the next diff and gate check them. Works wherever record and diff do on this machine (TS/JS, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell, Swift).",
+            "description": "Live differential test: generate fresh inputs from a new seed (the record generator, without the cases already recorded; for TS/JS and Python also inputs around the constants in the source and the port), run them through the original and the built port, and report mismatches the recording missed. Returns the seed to replay, counts and the first mismatches; `keep` appends mismatching (or all) fresh cases to cases.jsonl so the next diff and gate check them. Works wherever record and diff do on this machine (TS/JS, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell, Swift).",
             "inputSchema": { "type": "object", "properties": {
                 "crate": crate_dir,
                 "cases": { "type": "integer", "description": "Fresh cases per function (and scenarios per class) in each round (default 200)." },
@@ -1304,14 +1381,14 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "gate",
-            "description": "Definition of done: fmt, clippy -D warnings, cargo test, unsafe with SAFETY comments only (with Anneal installed and anneal/request.json in the crate, an `anneal` line says what it proved: a warning unless gate-settings.json sets \"anneal\": \"require\"), no unimplemented functions, build, API present, recorded behavior matches, held-out inputs (fresh ones from a new seed, recorded ones with one change, and each TS/JS or Python class explored again with values drawn from the seed) match the original (TypeScript/JavaScript napi and Python PyO3 ports; other languages skip the check with a note, and `held_out_cases: 0` turns it off), no recorded values hard-coded in the port, the port neither runs the original, starts any other program nor reads the recording, no tests or assertions removed since the last passing gate, and a recording that is the one `record` wrote (fingerprint present, original unchanged, no case edited, removed, dropped or missing for an export). `comparison` and `notes` say what the verdict leaned on (float tolerance, key order, known differences, known failures, accept_* flags, escape-hatch comments). `progress` counts passing, known-failing (listed in known-failures.txt) and failing cases; a listed case that no longer fails fails the gate with the line to delete. A failed gate sets isError and `verdict: \"fail\"`.",
+            "description": "Definition of done: fmt, clippy -D warnings, cargo test, unsafe with SAFETY comments only (with Anneal installed and anneal/request.json in the crate, an `anneal` line says what it proved: a warning unless gate-settings.json sets \"anneal\": \"require\"), no unimplemented functions, build, API present, recorded behavior matches, up to 8 recorded calls per function replayed with a changed answer are each reported as different (`canary`: a port that matches one returns what the replay expects instead of computing it; skipped when no function returns plain text, a number or a boolean), held-out inputs (fresh ones from a new seed, ones around the constants in the source and the port, recorded ones with one change, and each TS/JS or Python class explored again with values drawn from the seed) match the original (TypeScript/JavaScript napi and Python PyO3 ports; other languages skip the check with a note, and `held_out_cases: 0` turns it off), no recorded values hard-coded in the port, the port neither runs the original, starts any other program nor reads the recording, no tests or assertions removed since the last passing gate, and a recording that is the one `record` wrote (fingerprint present, original unchanged, no case edited, removed, dropped or missing for an export). `comparison` and `notes` say what the verdict leaned on (float tolerance, key order, known differences, known failures, accept_* flags, escape-hatch comments). `progress` counts passing, known-failing (listed in known-failures.txt) and failing cases; a listed case that no longer fails fails the gate with the line to delete. A failed gate sets isError and `verdict: \"fail\"`. `say` is the answer in words, to pass on to the user as it is; `claims` holds its parts, each with an `outcome` and an evidence `level` (`tested` is the most a replay gives, `unknown` means it did not run).",
             "inputSchema": { "type": "object", "properties": {
                 "crate": crate_dir,
                 "node_args": { "type": "array", "items": { "type": "string" }, "description": "Extra arguments for node, e.g. [\"--import=tsx\"]." },
                 "accept_known_diffs": { "type": "integer", "description": "Number of entries added to known-diffs.jsonl since the last passing gate, or, when the entries accept more than a tenth of the cases, the number of cases they accept. Without it, those fail the gate." },
                 "accept_smaller_recording": { "type": "boolean", "description": "The recording has fewer cases than at the last passing gate, and that is meant." },
                 "accept_dropped": { "type": "integer", "description": "record could not record this many generated cases and you have looked at them." },
-                "held_out_cases": { "type": "integer", "minimum": 0, "description": "Fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes (default 50); 0 turns it off." },
+                "held_out_cases": { "type": "integer", "minimum": 0, "description": "Fresh inputs per function (and up to as many around constants, and as many perturbed recorded ones) the held-out check runs after behavior passes (default 50); 0 turns it off." },
                 "held_out_seed": { "type": "integer", "minimum": 0, "description": "Draw the held-out inputs from this seed to replay a failing run (the failure prints it); the clock otherwise, on every run." },
                 "accept_known_failures": { "type": "integer", "minimum": 0, "description": "Number of entries added to known-failures.txt since the last passing gate. Without it, those fail the gate: a case that starts failing is a regression." },
                 "accept_missing_baseline": { "type": "string", "description": "The tests baseline (.rust-anything/tests.json) is gone although the last gate here passed, for this reason, which goes into the verdict and the audit log." },
@@ -1320,7 +1397,7 @@ fn tool_schemas() -> Value {
         },
         {
             "name": "selftest",
-            "description": "Check the checking: bridge and record a tiny built-in original in a scratch folder (TS/JS and Python, each when node or python is on PATH; other languages are listed as `not_run`), then plant deliberately wrong ports and tamper with the recording, and require `diff` or `gate` to refuse each one: a no-op port, an always-throws port, the wrong error type, a hard-coded table of the recorded results (also with every line marked `// recorded-literal:`), a port that exits the process, shells out to the original, includes cases.jsonl or prints extra output, a port that differs only outside the recording, deleted recorded-from.json or cases (also under a `legacy_recording` mark), added known-diffs entries and a raised float tolerance; one correct port must pass. Returns one row per planted bug (`caught`, `not-caught`, `known-gap`, `passed`, `failed` or `unexpected`, with the check that refused it) and `passed`; a documented known gap is reported but only fails the run with `strict`. Takes minutes: it builds real ports.",
+            "description": "Check the checking: bridge and record a tiny built-in original in a scratch folder (TS/JS and Python, each when node or python is on PATH; other languages are listed as `not_run`), then plant deliberately wrong ports and tamper with the recording, and require `diff` or `gate` to refuse each one: a no-op port, an always-throws port, the wrong error type, a hard-coded table of the recorded results (also with every line marked `// recorded-literal:`), a port that exits the process, shells out to the original, includes cases.jsonl or prints extra output, a port that looks for the answers in the replay's arguments, writes its own result or is put in place with an old file date, a port that differs only outside the recording, deleted recorded-from.json or cases (also under a `legacy_recording` mark), added known-diffs entries and a raised float tolerance; one correct port must pass. Returns one row per planted bug (`caught`, `not-caught`, `known-gap`, `passed`, `failed` or `unexpected`, with the check that refused it) and `passed`; a documented known gap is reported but only fails the run with `strict`. Takes minutes: it builds real ports.",
             "inputSchema": { "type": "object", "properties": {
                 "lang": { "type": "array", "items": { "type": "string" }, "description": "Languages to test (`ts`, `python`); every supported one whose toolchain is on PATH when omitted." },
                 "keep": { "type": "boolean", "description": "Leave the scratch folder in place and return where it is." },
@@ -2273,6 +2350,7 @@ fn call(name: &str, args: &Value) -> Result<Value> {
                 &path("crate")?,
                 positive_usize(args, "limit")?.unwrap_or(8),
                 &[],
+                false,
             )?)?
         }
         "cases" if opt_bool(args, "minimize")?.unwrap_or(false) => {
@@ -2388,7 +2466,7 @@ fn call(name: &str, args: &Value) -> Result<Value> {
                         d.failed == 0
                             && d.batches.iter().all(crate::batch_check::BatchDiff::ok)
                             && d.missing.is_empty(),
-                        "{}/{} recorded cases match{}; switch it on once they all do, or pass partial, only, or force",
+                        "{}/{} recorded cases match{}; switch it on once they all do, or pass partial or only",
                         d.passed,
                         d.total,
                         crate::batch_check::failure_summary_suffix(&d.batches)
@@ -2457,6 +2535,7 @@ fn call(name: &str, args: &Value) -> Result<Value> {
                 held_out_seed: opt_u64(args, "held_out_seed")?,
                 accept_known_failures: opt_usize(args, "accept_known_failures")?,
                 accept_missing_baseline: opt_string(args, "accept_missing_baseline")?,
+                trust: Default::default(),
             },
         )?)?,
         "app_record" => {
@@ -2905,7 +2984,7 @@ mod tests {
         );
         assert_eq!(
             instructions,
-            "Rewrite TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift apps in Rust, one verified piece at a time. Loop per unit: analyze -> bridge -> record -> (port src/port.rs) -> build -> diff -> shadow (skip for PHP, C#, PowerShell, and Swift) -> gate. Never mark a port done before gate passes. Read rust/RULES.md (`rules`) before porting; when the user corrects behavior, add it with `rules`."
+            "Rewrite TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell or Swift apps in Rust, one verified piece at a time. Loop per unit: analyze -> bridge -> record -> (port src/port.rs) -> build -> diff -> shadow (skip for PHP, C#, PowerShell, and Swift) -> gate. Never mark a port done before gate passes, and report it with gate's `say` as it is. `owner_decision_required` means only the user may do that: ask them. Read rust/RULES.md (`rules`) before porting; when the user corrects behavior, add it with `rules`."
         );
     }
 
@@ -3152,8 +3231,11 @@ mod tests {
             ),
             ("record", json!({ "crate": "rust/slug", "device": true })),
         ] {
-            let response = handle(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                "params": { "name": tool, "arguments": arguments } }))
+            let response = handle_as(
+                &json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                    "params": { "name": tool, "arguments": arguments } }),
+                true,
+            )
             .unwrap();
             let s = &response["result"]["structuredContent"];
             assert_eq!(s["code"], "invalid_arguments", "{tool}: {s}");
@@ -3765,7 +3847,7 @@ mod tests {
         .map(|m| format!("{m}\n"))
         .collect::<String>();
         let out = Shared::default();
-        serve_io(std::io::Cursor::new(input), out.clone()).unwrap();
+        serve_io(std::io::Cursor::new(input), out.clone(), false).unwrap();
         let text = String::from_utf8(lock(&out.0).clone()).unwrap();
         let messages: Vec<Value> = text
             .lines()
@@ -4621,6 +4703,122 @@ mod tests {
     }
 
     #[test]
+    fn arguments_that_go_past_a_check_are_left_to_the_user() {
+        let dir = scratch_repo("loosening");
+        for (tool, key, value) in [
+            ("gate", "accept_known_diffs", json!(2)),
+            ("gate", "accept_smaller_recording", json!(true)),
+            ("gate", "accept_dropped", json!(1)),
+            ("gate", "accept_known_failures", json!("1")),
+            ("gate", "accept_missing_baseline", json!("PRIVATE reason")),
+            ("enable", "force", json!(true)),
+            ("bridge", "force", json!(true)),
+        ] {
+            let arguments = json!({ "crate": &dir, "root": &dir, "unit": "a", key: value });
+            let request = json!({
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": { "name": tool, "arguments": arguments },
+            });
+            let refused = &handle(&request).unwrap()["result"];
+            assert_eq!(refused["isError"], true, "{tool} {key}: {refused}");
+            let body = &refused["structuredContent"];
+            assert_eq!(
+                body["code"], "owner_decision_required",
+                "{tool} {key}: {body}"
+            );
+            assert_eq!(body["retryable"], false, "{body}");
+            let message = body["message"].as_str().unwrap();
+            for part in [
+                "Ask the user",
+                "mcp --allow-loosening",
+                &format!("`--{}`", key.replace('_', "-")),
+            ] {
+                assert!(message.contains(part), "{part}: {message}");
+            }
+            assert!(!body.to_string().contains("PRIVATE"), "{body}");
+            assert!(body["next"].as_str().unwrap().contains("ask the user"));
+
+            let allowed = &handle_as(&request, true).unwrap()["result"];
+            assert_ne!(
+                allowed["structuredContent"]["code"], "owner_decision_required",
+                "{tool} {key}: {allowed}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn arguments_that_accept_nothing_are_not_refused() {
+        let dir = scratch_repo("loosening-off");
+        for (tool, args) in [
+            ("gate", json!({ "crate": &dir })),
+            (
+                "gate",
+                json!({ "crate": &dir, "accept_known_diffs": 0, "accept_smaller_recording": false, "accept_dropped": null }),
+            ),
+            ("enable", json!({ "crate": &dir, "force": false })),
+            ("enable", json!({ "crate": &dir, "partial": true })),
+        ] {
+            let out = tool_call(tool, args.clone());
+            assert_eq!(
+                out["structuredContent"]["code"], "not_bridged",
+                "{args}: {out}"
+            );
+        }
+        let unknown = tool_call("waive", json!({ "force": true }));
+        assert_eq!(unknown["structuredContent"]["code"], "unknown_tool");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn every_argument_that_goes_past_a_check_says_who_decides() {
+        let mut named = Vec::new();
+        for tool in tools().as_array().unwrap() {
+            for (key, property) in tool["inputSchema"]["properties"].as_object().unwrap() {
+                let text = property["description"].as_str().unwrap_or_default();
+                assert_eq!(loosens(key), text.contains("--allow-loosening"), "{key}");
+                if loosens(key) {
+                    named.push(format!("{}.{key}", tool["name"].as_str().unwrap()));
+                }
+            }
+        }
+        named.sort();
+        assert_eq!(
+            named,
+            [
+                "bridge.force",
+                "enable.force",
+                "gate.accept_dropped",
+                "gate.accept_known_diffs",
+                "gate.accept_known_failures",
+                "gate.accept_missing_baseline",
+                "gate.accept_smaller_recording",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_gate_result_keeps_its_fields_and_the_sentence_to_report() {
+        let outcome = gate::GateOutcome {
+            passed: true,
+            say: "Matches the original on everything tried.".into(),
+            ..Default::default()
+        };
+        let plain = serde_json::to_value(&outcome).unwrap();
+        let out = tool_result("gate", plain.clone());
+        let body = &out["structuredContent"];
+        assert_eq!(body["say"], outcome.say.as_str());
+        for (key, value) in plain.as_object().unwrap() {
+            assert_eq!(&body[key], value, "{key}");
+        }
+        assert_eq!(body["verdict"], "pass");
+        assert_eq!(body["ok"], true);
+        let text: Value =
+            serde_json::from_str(out["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(&text, body);
+    }
+
+    #[test]
     fn an_enable_refused_for_a_failing_check_names_force_not_the_flag() {
         // `enable::guard` is the CLI's too and said "`--force` switches it on anyway"; the tool's
         // argument is `force`, as in the other `enable` refusal here.
@@ -4642,6 +4840,7 @@ mod tests {
             .unwrap_or_default();
         assert!(message.contains("edited or removed"), "{out}");
         assert!(message.contains("`force` switches it on anyway"), "{out}");
+        assert!(message.contains("only the user decides"), "{out}");
         assert!(!message.contains("--force"), "{out}");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -4842,7 +5041,7 @@ mod tests {
         );
         let out = Shared::default();
         let start = Instant::now();
-        serve_io(std::io::BufReader::new(input), out.clone()).unwrap();
+        serve_io(std::io::BufReader::new(input), out.clone(), false).unwrap();
         let elapsed = start.elapsed();
         let text = String::from_utf8(lock(&out.0).clone()).unwrap();
         let messages = text
@@ -4981,7 +5180,7 @@ mod tests {
         .collect::<String>();
         let out = Shared::default();
         let start = std::time::Instant::now();
-        serve_io(std::io::Cursor::new(input), out.clone()).unwrap();
+        serve_io(std::io::Cursor::new(input), out.clone(), false).unwrap();
         assert!(start.elapsed() < std::time::Duration::from_secs(3));
         let text = String::from_utf8(lock(&out.0).clone()).unwrap();
         let messages: Vec<Value> = text

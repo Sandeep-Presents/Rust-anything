@@ -44,7 +44,7 @@ vem a seguir.
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | Verificado | json-server, Fuse.js, vercel/ms, `packages/core` do x18n |
 | [Python](/docs/languages/python) | Verificado | `colorsys.py` do CPython 3.13: 2,400/2,400 |
-| [Go](/docs/languages/go) | Verificado | `path` do Go 1.24: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | Verificado | `path` do Go 1.24: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | Verificado | `shellwords.rb` do Ruby 3.3: 1,617/1,617 |
 | [Java](/docs/languages/java) | Verificado | JDK 21 por trás de uma fachada: 4,492/4,492 |
 | [C](/docs/languages/c) | Verificado | glibc por trás de uma fachada: 1,859/1,859 depois de retirar um caso com comportamento indefinido |

@@ -157,6 +157,21 @@ fn lock(shared: &Path) -> Result<std::fs::File> {
     Ok(lock)
 }
 
+/// Drops what cargo built for `packages` in this folder, so it compiles them again.
+pub(crate) fn forget(target: &Target, packages: &[String]) -> Result<()> {
+    if !target.dir.is_dir() {
+        return Ok(());
+    }
+    let lock = target.shared.then(|| lock(&target.dir)).transpose()?;
+    for name in packages {
+        forget_builds(&target.dir, name);
+    }
+    if let Some(lock) = lock {
+        lock.unlock()?;
+    }
+    Ok(())
+}
+
 fn forget_builds(shared: &Path, name: &str) {
     // A symlink inside the target folder points at something that is not this cache; like
     // `clean`, the cleanup stays on real folders instead of following it.

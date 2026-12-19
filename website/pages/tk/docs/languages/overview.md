@@ -44,7 +44,7 @@ arkasyna goýup bolýar; birlikleri P/Invoke arkaly geçirmek indiki nobatda.
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | Barlanan | json-server, Fuse.js, vercel/ms, x18n-iň `packages/core` |
 | [Python](/docs/languages/python) | Barlanan | CPython 3.13-iň `colorsys.py`: 2,400/2,400 |
-| [Go](/docs/languages/go) | Barlanan | Go 1.24-iň `path`: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | Barlanan | Go 1.24-iň `path`: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | Barlanan | Ruby 3.3-iň `shellwords.rb`: 1,617/1,617 |
 | [Java](/docs/languages/java) | Barlanan | fasadyň arkasyndaky JDK 21: 4,492/4,492 |
 | [C](/docs/languages/c) | Barlanan | fasadyň arkasyndaky glibc: kesgitlenmedik özüni alyp barşly bir ýagdaý aýrylandan soň 1,859/1,859 |

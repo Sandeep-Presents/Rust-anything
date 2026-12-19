@@ -98,6 +98,15 @@ export default function Footer({ locale = 'en' }: { locale?: string }) {
             <a href="/pro/setup" lang="en" className="hover:text-fg">
               Pro setup
             </a>
+            <a href="/privacy" lang="en" className="hover:text-fg">
+              Privacy and cookies
+            </a>
+            <a href="/terms" lang="en" className="hover:text-fg">
+              Terms
+            </a>
+            <a href="/kvkk" lang="tr" className="hover:text-fg">
+              KVKK
+            </a>
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <a href="/about" className="inline-flex items-center gap-2 hover:text-fg">

@@ -216,12 +216,15 @@ fn the_mcp_enable_tool_waits_for_the_recording_lock() {
     let (tx, rx) = std::sync::mpsc::channel();
     let dir = crate_dir.clone();
     let call = std::thread::spawn(move || {
-        let response = rust_anything::mcp::handle(&serde_json::json!({
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": { "name": "enable", "arguments": { "crate": dir, "force": true } },
-        }));
+        let response = rust_anything::mcp::handle_as(
+            &serde_json::json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": { "name": "enable", "arguments": { "crate": dir, "force": true } },
+            }),
+            true,
+        );
         tx.send(response).unwrap();
     });
     assert!(

@@ -51,7 +51,7 @@ pub const ROUGH_TOKENS: TokenEstimate = TokenEstimate {
     p90: 3_900_000,
     passed: 21,
     ports: 32,
-    basis: "agent ports of one function from a 100 to 200 line file, all languages pooled, \
+    basis: "agent ports of one function from files of 53 to 122 non-blank lines, all languages pooled, \
             recorded 2026-12-18",
 };
 

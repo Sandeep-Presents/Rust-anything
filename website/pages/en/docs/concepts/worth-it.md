@@ -32,7 +32,7 @@ The workload script itself is never suggested, and neither is time spent waiting
 
 ## Rough cost
 
-When a port could pay off, `worth-it` adds a rough agent cost per function: 0.3M to 3.9M tokens, with a middle of 1.1M, and 21 of 32 recorded ports passed. That range pools every language and file size from agent ports recorded on 2026-12-18, each porting one function from a 100 to 200 line file.
+When a port could pay off, `worth-it` adds a rough agent cost per function: 0.3M to 3.9M tokens, with a middle of 1.1M, and 21 of 32 recorded ports passed: they matched the original and ran faster. Five more matched and passed the gate but ran slower, so they do not count. That range pools every language from agent ports recorded on 2026-12-18, each porting one function from a file of 53 to 122 lines, not counting blank ones. Nothing larger was recorded, so expect a bigger file to cost something else.
 
 ## What Pro adds
 

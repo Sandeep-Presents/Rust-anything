@@ -55,6 +55,7 @@ fn diff_on_a_recorded_and_built_c_unit_says_windows_has_no_fork() {
     )
     .unwrap();
     std::fs::write(dir.join("target/release/checksum_rs.dll"), "").unwrap();
+    rust_anything::built_from::record(&dir).unwrap();
 
     let err = run_diff(&dir);
     let _ = std::fs::remove_dir_all(&dir);

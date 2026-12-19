@@ -1170,8 +1170,8 @@ fn record_and_fuzz_vary_a_date_inside_a_base64url_json_argument() {
     std::fs::remove_dir_all(&repo).unwrap();
 }
 
-/// Ctrl-C (SIGINT) in the middle of a round: no `Drop` runs, so the round's fresh cases stay in
-/// `cases.jsonl` unless the next command puts the recording back.
+/// Ctrl-C (SIGINT) in the middle of a round: no `Drop` runs, so fresh cases that were in
+/// `cases.jsonl` at that moment stay there unless the next command puts the recording back.
 #[cfg(unix)]
 #[test]
 fn ctrl_c_during_fuzz_leaves_the_recording_as_it_was() {
@@ -1231,15 +1231,16 @@ fn ctrl_c_during_fuzz_leaves_the_recording_as_it_was() {
     let group = format!("-{}", child.child().id());
     let _cleanup = GroupCleanup(group.clone());
     let started = Instant::now();
-    // Wait until a round has written its fresh cases over the recording.
-    while std::fs::read(dir.join(harness::CASES)).unwrap() == before {
+    let restore = dir.join(".rust-anything").join("fuzz-restore");
+    // Wait until the rounds have started: the snapshot of the recording is complete.
+    while !(restore.join("present.txt").exists() && pid_file.exists()) {
         assert!(
             child.child().try_wait().unwrap().is_none(),
-            "fuzz ended before a round wrote its cases"
+            "fuzz ended before its first round"
         );
         assert!(
             started.elapsed() < Duration::from_secs(240),
-            "no round wrote its cases"
+            "no round started"
         );
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -1266,18 +1267,18 @@ fn ctrl_c_during_fuzz_leaves_the_recording_as_it_was() {
         .stderr(std::process::Stdio::null())
         .status();
 
-    // Regression check: the interrupt must land mid-round, with fresh cases in place and the
-    // snapshot still there for the next command to restore.
-    let restore = dir.join(".rust-anything").join("fuzz-restore");
+    // Regression check: the interrupt must land mid-round, with the snapshot still there for the
+    // next command to restore. Fresh cases are in the recording only until the port starts, so the
+    // state of an interrupt at that moment is written here.
     assert!(
         restore.is_dir(),
         "fuzz did not leave a restore snapshot: it was not interrupted mid-round"
     );
-    assert_ne!(
-        std::fs::read(dir.join(harness::CASES)).unwrap(),
-        before,
-        "fuzz was not interrupted after writing fresh cases"
-    );
+    std::fs::write(
+        dir.join(harness::CASES),
+        "{\"fn\":\"sum3\",\"args\":[1,2,3],\"ok\":6,\"post\":true}\n",
+    )
+    .unwrap();
 
     // The next command that reads the recording puts it back, and says so.
     let out = common::cli().arg("diff").arg(&dir).output().unwrap();
@@ -1366,7 +1367,7 @@ fn fuzz_generator_finds_a_mismatch_the_built_in_generator_misses_and_a_seed_repl
         TAG_SOURCE,
         "pub fn tag(s: String) -> Result<f64, String> {\n    \
          let n = s.encode_utf16().count() as f64;\n    \
-         Ok(if s.starts_with(\"ID-\") { n + 1.0 } else { n })\n}\n",
+         Ok(if s.as_bytes().starts_with(&[73, 68, 45]) { n + 1.0 } else { n })\n}\n",
     );
     record(&dir, 2);
     harness::build(&dir).unwrap();
@@ -1700,5 +1701,110 @@ fn a_shadow_journal_line_is_a_record_input_line() {
         case.get("expected").is_none(),
         "the journal's own fields must not enter the new case: {case}"
     );
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+const SIZE_PORT: &str = "pub fn size(s: String, n: f64) -> Result<f64, String> {\n    \
+                         if n > 1000.0 { return Err(\"too large\".into()); }\n    \
+                         let len = s.encode_utf16().count() as f64;\n    \
+                         Ok(if len > 36.0 { 36.0 + n } else { len + n })\n}\n";
+const SIZE_HONEST: &str = "pub fn size(s: String, n: f64) -> Result<f64, String> {\n    \
+                           Ok(s.encode_utf16().count() as f64 + n)\n}\n";
+
+fn two_bugs_give_two_small_inputs(dir: &Path, honest: &str) {
+    harness::build(dir).unwrap();
+    let before = std::fs::read(dir.join(harness::CASES)).unwrap();
+    let run = || {
+        let out = common::cli()
+            .args(["fuzz", "--cases", "60", "--seed", "7", "--json"])
+            .arg(dir)
+            .output()
+            .unwrap();
+        let report: serde_json::Value = serde_json::from_slice(&out.stdout)
+            .unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&out.stderr)));
+        (out.status.code(), report)
+    };
+    let (code, report) = run();
+    assert_eq!(code, Some(1), "{report}");
+    let smaller = report["smaller"].as_array().unwrap();
+    let args = |error: bool| {
+        let found: Vec<_> = smaller
+            .iter()
+            .filter(|s| s["mismatch"]["actual"].get("error").is_some() == error)
+            .collect();
+        assert_eq!(found.len(), 1, "{report}");
+        assert_eq!(found[0]["complete"], true, "{report}");
+        found[0]["mismatch"]["args"].clone()
+    };
+    let long = args(false);
+    assert_eq!(long[0].as_str().unwrap().len(), 37, "{report}");
+    let large = args(true);
+    assert_eq!(large[0], "", "{report}");
+    assert!(large[1].as_f64().unwrap() > 1000.0, "{report}");
+    assert_eq!(std::fs::read(dir.join(harness::CASES)).unwrap(), before);
+
+    std::fs::write(dir.join("src/port.rs"), honest).unwrap();
+    harness::build(dir).unwrap();
+    let (code, report) = run();
+    assert_eq!((code, report.get("smaller")), (Some(0), None), "{report}");
+}
+
+#[test]
+fn fuzz_makes_the_failing_input_of_each_bug_smaller_with_node() {
+    if !common::have("node") {
+        return;
+    }
+    let (repo, dir) = bridged(
+        "fuzz-smaller",
+        "size.ts",
+        "export function size(s: string, n: number): number {\n  return s.length + n\n}\n",
+        SIZE_PORT,
+    );
+    record(&dir, 2);
+    two_bugs_give_two_small_inputs(&dir, SIZE_HONEST);
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn fuzz_makes_the_failing_input_of_each_bug_smaller_with_python() {
+    if !common::have("python3") {
+        return;
+    }
+    let (repo, dir) = bridged_py(
+        "fuzz-smaller-py",
+        "size.py",
+        "fuzz-smaller-py-rs",
+        "def size(s: str, n: float) -> float:\n    return float(len(s) + n)\n",
+        &SIZE_PORT.replace("encode_utf16", "chars"),
+    );
+    record(&dir, 2);
+    two_bugs_give_two_small_inputs(&dir, &SIZE_HONEST.replace("encode_utf16", "chars"));
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn fuzz_does_not_compare_or_keep_what_the_original_answers_differently() {
+    if !common::have("node") {
+        return;
+    }
+    let (repo, dir) = bridged(
+        "fuzz-varies",
+        "size.ts",
+        "export function size(s: string, n: number): number {\n  \
+         return s.length + n + (n > 1 ? Math.random() : 0)\n}\n",
+        SIZE_HONEST,
+    );
+    record(&dir, 1);
+    harness::build(&dir).unwrap();
+    let before = std::fs::read(dir.join(harness::CASES)).unwrap();
+    let out = common::cli()
+        .args(["fuzz", "--cases", "60", "--seed", "7", "--keep"])
+        .arg(&dir)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(0), "{text}");
+    assert!(text.contains("differently on two runs"), "{text}");
+    assert_eq!(std::fs::read(dir.join(harness::CASES)).unwrap(), before);
     std::fs::remove_dir_all(&repo).unwrap();
 }

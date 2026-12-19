@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::bridge::Manifest;
 use crate::enable::Switched;
 use crate::front_door::WireOutcome;
-use crate::gate::GateOutcome;
+use crate::gate::{GateOutcome, HeldOutCounts};
 use crate::lift::LiftOutcome;
 use crate::walk::Canonical;
 
@@ -69,6 +69,16 @@ pub struct Entry {
     pub version: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dirty: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inputs: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replay: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_out: Option<HeldOutCounts>,
     /// What the verdict leaned on besides its checks: a loosened comparison, an `--accept-*` flag,
     /// the `// recorded-literal:` and `// INFALLIBLE:` marks, a legacy recording, a forced switch
     /// with the checks it skipped.
@@ -90,6 +100,8 @@ pub struct GateResult {
     /// The names of the checks that failed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub failed: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_run: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -180,6 +192,15 @@ fn record(repo: &Path, mut entry: Entry) -> bool {
         .map_or(0, |d| d.as_secs()));
     entry.version = env!("CARGO_PKG_VERSION").to_string();
     entry.commit = commit(&repo);
+    if entry.commit.is_some()
+        && let Some(crate_dir) = &entry.crate_dir
+    {
+        let paths: Vec<&str> = std::iter::once(crate_dir.as_str())
+            .chain(entry.unit.as_deref())
+            .filter(|p| repo.join(p).exists())
+            .collect();
+        entry.dirty = (!paths.is_empty()).then(|| dirty(&repo, &paths)).flatten();
+    }
     let appended = append(&repo, &entry);
     if let Err(e) = &appended {
         eprintln!("warning: the audit log was not written: {e:#}");
@@ -199,6 +220,21 @@ pub(crate) fn commit(repo: &Path) -> Option<String> {
         .filter(|o| o.status.success())?;
     let hash = String::from_utf8(out.stdout).ok()?.trim().to_string();
     (hash.len() >= 40 && hash.chars().all(|c| c.is_ascii_hexdigit())).then_some(hash)
+}
+
+fn dirty(repo: &Path, paths: &[&str]) -> Option<bool> {
+    let out = Command::new("git")
+        .arg("--no-optional-locks")
+        .arg("-C")
+        .arg(repo)
+        .args(["status", "--porcelain", "--untracked-files=normal", "--"])
+        .args(paths)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    Some(!out.stdout.is_empty())
 }
 
 /// `secs` since the Unix epoch as `YYYY-MM-DDTHH:MM:SSZ`.
@@ -275,6 +311,7 @@ pub fn switched(
             .then(|| crate::recording::last_diff(crate_dir))
             .flatten()
             .map(|(matched, total)| Count { matched, total }),
+        port: Some(crate::state::port_version(crate_dir)),
         ..base
     };
     record(&repo, entry);
@@ -306,7 +343,17 @@ pub fn gate(crate_dir: &Path, outcome: &GateOutcome) {
                 .filter(|c| !c.passed)
                 .map(|c| c.name.to_string())
                 .collect(),
+            not_run: outcome
+                .checks
+                .iter()
+                .filter(|c| c.outcome().skipped())
+                .map(|c| c.name.to_string())
+                .collect(),
         }),
+        port: Some(outcome.stamp.port.clone()).filter(|p| !p.is_empty()),
+        inputs: outcome.gate_input_id.clone(),
+        replay: outcome.replay_id.clone(),
+        held_out: outcome.held_out.clone(),
         ..base
     };
     record(&repo, entry);
@@ -429,6 +476,9 @@ pub fn summary(e: &Entry) -> String {
             if let Some(c) = e.cases {
                 out.push_str(&format!(", {}", ratio(c.matched, c.total, "case")));
             }
+            if let Some(g) = e.gate.as_ref().filter(|g| !g.not_run.is_empty()) {
+                out.push_str(&format!(", not run: {}", g.not_run.join(", ")));
+            }
         }
         "wire" | "lift" if e.cases.is_some() => {
             out.push_str(&format!(", replay {}", count(e.cases)));
@@ -482,12 +532,20 @@ pub fn text(log: &Log) -> String {
         }
         let _ = writeln!(
             out,
-            "    rust-anything {}{}",
+            "    rust-anything {}{}{}",
             e.version,
             e.commit.as_deref().map_or_else(String::new, |c| format!(
-                ", commit {}",
-                c.chars().take(12).collect::<String>()
-            ))
+                ", commit {}{}",
+                c.chars().take(12).collect::<String>(),
+                if e.dirty == Some(true) {
+                    " with changes it does not hold"
+                } else {
+                    ""
+                }
+            )),
+            e.port
+                .as_deref()
+                .map_or_else(String::new, |p| format!(", port {p}"))
         );
     }
     if log.unreadable > 0 {
@@ -677,6 +735,7 @@ mod tests {
                 checks_passed: 12,
                 checks: 14,
                 failed: vec!["behavior".into(), "literals".into()],
+                ..GateResult::default()
             }),
             ..Entry::default()
         };
@@ -712,6 +771,7 @@ mod tests {
                 checks_passed: 1,
                 checks: 1,
                 failed: Vec::new(),
+                ..GateResult::default()
             }),
             ..Entry::default()
         };
@@ -733,6 +793,7 @@ mod tests {
                 checks_passed: 0,
                 checks: 1,
                 failed: vec!["behavior".into()],
+                ..GateResult::default()
             }),
             ..passed.clone()
         };

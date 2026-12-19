@@ -333,7 +333,7 @@ fn a_pending_restore_is_left_for_the_command_that_recovers_recordings() {
     let restore = dir.join(".rust-anything/fuzz-restore");
     fs::create_dir_all(&restore).unwrap();
     fs::write(dir.join("cases.jsonl"), "temporary").unwrap();
-    let error = run(dir, 2, &[]).unwrap_err();
+    let error = run(dir, 2, &[], false).unwrap_err();
     assert!(error.to_string().contains("recover"));
     assert_eq!(
         fs::read_to_string(dir.join("cases.jsonl")).unwrap(),
@@ -606,7 +606,7 @@ pub fn sum(a:f64,b:f64) -> Result<f64,String> {
             file
         })
         .collect::<Vec<_>>();
-    let result = run(&dir, 8, &variants).unwrap();
+    let result = run(&dir, 8, &variants, false).unwrap();
     assert_eq!(
         (
             result.detected,
@@ -630,7 +630,7 @@ pub fn sum(a:f64,b:f64) -> Result<f64,String> {
 
     // Stop at the baseline, even though one generated edit would correct it.
     fs::write(dir.join("src/port.rs"), src.replace("a+b", "a-b")).unwrap();
-    let error = run(&dir, 8, &[]).unwrap_err();
+    let error = run(&dir, 8, &[], false).unwrap_err();
     assert!(error.to_string().contains("baseline differs"), "{error:#}");
 }
 
@@ -663,7 +663,7 @@ impl SumIndex {
     fs::write(&cargo, text).unwrap();
     let variant = root.join("variant.rs");
     fs::write(&variant, &bad).unwrap();
-    let report = run(&dir, 1, &[variant]).unwrap();
+    let report = run(&dir, 1, &[variant], false).unwrap();
     assert_eq!(report.inconclusive, 1, "{report:?}");
     assert!(
         report.mutants[0].detail.contains("custom batch"),
@@ -674,7 +674,7 @@ impl SumIndex {
     assert!(!dir.join("target").exists());
 
     fs::write(port, bad).unwrap();
-    let error = run(&dir, 1, &[]).unwrap_err();
+    let error = run(&dir, 1, &[], false).unwrap_err();
     assert!(format!("{error:#}").contains("custom batch"), "{error:#}");
     assert!(error.to_string().contains("baseline"), "{error:#}");
 }
@@ -718,7 +718,7 @@ fn cancellation_in_the_final_trial_does_not_return_partial_evidence() {
             }
         }
     });
-    let result = run(&dir, 1, &[variant]);
+    let result = run(&dir, 1, &[variant], false);
     drop(done);
     monitor.join().unwrap();
     let error = result.unwrap_err();

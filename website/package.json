@@ -9,7 +9,8 @@
     "dev": "vp dev",
     "test": "node --test scripts/downloads.test.mjs && playwright test",
     "build": "vp build",
-    "postbuild": "node scripts/asset-bypass.mjs",
+    "postbuild": "node scripts/asset-bypass.mjs && node scripts/indexnow.mjs --after-build",
+    "indexnow": "node scripts/indexnow.mjs",
     "preview": "vp preview",
     "deploy": "void deploy",
     "cli-help": "node scripts/cli-help.mjs"

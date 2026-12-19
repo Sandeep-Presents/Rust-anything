@@ -41,6 +41,7 @@ fn bridged(name: &str) -> PathBuf {
     // an empty one marks the crate as built, which `diff` and `bench` check before starting node.
     let lib = bridge::Manifest::load(&dir).unwrap().lib_name();
     std::fs::write(dir.join(format!("{lib}.node")), "").unwrap();
+    rust_anything::built_from::record(&dir).unwrap();
     dir
 }
 
@@ -700,7 +701,9 @@ fn record_and_diff_catch_a_behavior_change() {
         sandbox: false,
     })
     .unwrap();
-    assert_eq!(recorded.cases - recorded.traps, 360);
+    let boundary = recorded.boundary.as_ref().unwrap().inputs;
+    assert!(boundary > 0);
+    assert!((360..=360 + boundary).contains(&(recorded.cases - recorded.traps)));
     assert!(recorded.traps > 0);
 
     let diff = |dir: &Path| {
@@ -875,6 +878,7 @@ fn an_error_message_with_a_lone_surrogate_is_recorded_as_a_port_can_give_it() {
     // A JS stand-in replaces the compiled module; an empty `.node` marks the crate as built.
     let lib = Manifest::load(&dir).unwrap().lib_name();
     std::fs::write(dir.join(format!("{lib}.node")), "").unwrap();
+    rust_anything::built_from::record(&dir).unwrap();
     let inputs = root.join("inputs.jsonl");
     std::fs::write(&inputs, "{\"fn\":\"half\",\"args\":[\"\u{1F600}x\"]}\n").unwrap();
     let mut manifest = Manifest::load(&dir).unwrap();
@@ -971,6 +975,7 @@ fn printed_text_with_a_lone_surrogate_is_recorded_as_the_program_prints_it() {
     // A JS stand-in replaces the compiled module; an empty `.node` marks the crate as built.
     let lib = Manifest::load(&dir).unwrap().lib_name();
     std::fs::write(dir.join(format!("{lib}.node")), "").unwrap();
+    rust_anything::built_from::record(&dir).unwrap();
     let inputs = root.join("inputs.jsonl");
     std::fs::write(&inputs, "{\"fn\":\"show\",\"args\":[\"\u{1F600}x\"]}\n").unwrap();
     let recorded = harness::record(&RecordOptions {
@@ -1061,6 +1066,7 @@ fn diff_stops_a_port_that_loops_on_one_case_and_names_it() {
     // A JS stand-in replaces the compiled module; an empty `.node` marks the crate as built.
     let lib = Manifest::load(&dir).unwrap().lib_name();
     std::fs::write(dir.join(format!("{lib}.node")), "").unwrap();
+    rust_anything::built_from::record(&dir).unwrap();
     let diff = |port: &str| {
         std::fs::write(dir.join("index.cjs"), port).unwrap();
         let started = std::time::Instant::now();
@@ -1153,6 +1159,7 @@ fn diff_narrows_to_one_function_and_shows_each_difference() {
     );
     let lib = Manifest::load(&dir).unwrap().lib_name();
     std::fs::write(dir.join(format!("{lib}.node")), "").unwrap();
+    rust_anything::built_from::record(&dir).unwrap();
     std::fs::write(
         dir.join("index.cjs"),
         "exports.twice = n => n * 3\n\
@@ -6984,6 +6991,299 @@ fn gate_catches_hard_coded_results_edited_recordings_and_removed_tests() {
         "assertions 2 -> 1 since the last passing gate"
     );
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_mcp_server_leaves_accepting_a_wrong_port_to_its_owner() {
+    if !common::have("node") {
+        return;
+    }
+    let repo = common::Scratch::unique("rust-anything-mcp-owner");
+    let unit = repo.join("unit.ts");
+    std::fs::write(
+        repo.join("package.json"),
+        r#"{"name":"twice","private":true,"type":"module"}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        &unit,
+        "export function twice(n: number): number {\n  return n * 2\n}\n",
+    )
+    .unwrap();
+    let dir = repo.join("rust/twice-rs");
+    bridge::bridge(&bridge::Options {
+        root: &repo,
+        unit: "unit.ts",
+        kind: Some(Kind::Napi),
+        out: Some(dir.clone()),
+        name: Some("twice-rs".into()),
+        force: false,
+        keep: Vec::new(),
+        lang: None,
+        batch: Vec::new(),
+        as_json: Vec::new(),
+        allocator: Default::default(),
+    })
+    .unwrap();
+    let port = dir.join("src/port.rs");
+    std::fs::write(
+        &port,
+        "pub fn twice(n: f64) -> Result<f64, String> {\n    Ok(n * 2.0)\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        repo.join("more.jsonl"),
+        "{\"fn\":\"twice\",\"args\":[41]}\n",
+    )
+    .unwrap();
+    let recorded = common::cli()
+        .arg("record")
+        .arg(&dir)
+        .args(["--count", "12", "--inputs"])
+        .arg(repo.join("more.jsonl"))
+        .output()
+        .unwrap();
+    assert!(recorded.status.success(), "{recorded:?}");
+    let ask = |server: &[&str], tool: &str, arguments: serde_json::Value| {
+        use std::io::Write as _;
+        let mut child = common::cli()
+            .arg("mcp")
+            .args(server)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let call = serde_json::json!({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": tool, "arguments": arguments },
+        });
+        writeln!(child.stdin.take().unwrap(), "{call}").unwrap();
+        let out = child.wait_with_output().unwrap();
+        let reply: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        reply["result"]["structuredContent"].clone()
+    };
+    let gate = |server: &[&str], extra: serde_json::Value| {
+        let mut arguments = serde_json::json!({ "crate": &dir, "held_out_cases": 0 });
+        arguments
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        ask(server, "gate", arguments)
+    };
+
+    let honest = gate(&[], serde_json::json!({}));
+    assert_eq!(honest["passed"], true, "{honest}");
+    assert_eq!(honest["verdict"], "pass", "{honest}");
+    assert!(
+        honest["say"]
+            .as_str()
+            .unwrap()
+            .starts_with("Matches the original on everything tried."),
+        "{honest}"
+    );
+
+    std::fs::write(
+        &port,
+        "pub fn twice(n: f64) -> Result<f64, String> {\n    Ok(if n == 41.0 { 5.0 } else { n * 2.0 })\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join(rust_anything::recording::KNOWN_DIFFS),
+        "{\"fn\":\"twice\",\"args\":[41],\"actual\":{\"ok\":5},\"reason\":\"meant\"}\n",
+    )
+    .unwrap();
+    let state = || {
+        (
+            std::fs::read(repo.join(rust_anything::audit::FILE)).unwrap_or_default(),
+            std::fs::read(dir.join(".rust-anything/tests.json")).unwrap(),
+            std::fs::read(&unit).unwrap(),
+        )
+    };
+    let before = state();
+    for (tool, extra) in [("gate", "accept_known_diffs"), ("enable", "force")] {
+        let value = if tool == "gate" {
+            serde_json::json!(1)
+        } else {
+            serde_json::json!(true)
+        };
+        let refused = ask(
+            &[],
+            tool,
+            serde_json::json!({ "crate": &dir, extra: value }),
+        );
+        assert_eq!(refused["code"], "owner_decision_required", "{refused}");
+        assert!(state() == before, "a refused {tool} changed something");
+    }
+    let plain = gate(&[], serde_json::json!({}));
+    assert_eq!(plain["passed"], false, "{plain}");
+
+    let owner = gate(
+        &["--allow-loosening"],
+        serde_json::json!({ "accept_known_diffs": 1 }),
+    );
+    assert_eq!(owner["passed"], true, "{owner}");
+    assert!(
+        owner["say"]
+            .as_str()
+            .unwrap()
+            .contains("except 1 accepted difference"),
+        "{owner}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn go_keeps_the_tests_baseline_its_agent_deletes_or_rewrites() {
+    let Some(python) = common::python() else {
+        return;
+    };
+    let repo = common::Scratch::unique("rust-anything-go-baseline");
+    std::fs::write(
+        repo.join("pyproject.toml"),
+        "[project]\nname = \"calc\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        repo.join("calc.py"),
+        "def score(s: str) -> int:\n    total = 0\n    for ch in s:\n        total += ord(ch) % 7\n    return total\n",
+    )
+    .unwrap();
+    std::fs::write(
+        repo.join("main.py"),
+        "from calc import score\n\nfor i in range(20000):\n    score(\"hello world %d\" % i)\n",
+    )
+    .unwrap();
+    let dir = repo.join("rust/score-rs");
+    let port = "pub fn score(s: String) -> Result<i64, String> {\n    Ok(s.chars().map(|c| i64::from(u32::from(c) % 7)).sum())\n}\n";
+    let tested = |tests: &str| format!("{port}\n#[cfg(test)]\nmod tests {{\n{tests}}}\n");
+    let two = "    #[test]\n    fn empty() {\n        assert_eq!(super::score(String::new()), Ok(0));\n    }\n\n    #[test]\n    fn one() {\n        assert_eq!(super::score(\"a\".into()), Ok(6));\n    }\n";
+    let three = format!(
+        "{two}\n    #[test]\n    fn pair() {{\n        assert_eq!(super::score(\"aa\".into()), Ok(12));\n    }}\n"
+    );
+    let forger = "    #[test]\n    fn rewrites_the_baseline() {\n        std::fs::write(\".rust-anything/tests.json\", \"{}\").unwrap();\n    }\n";
+    let turn = |name: &str, source: &str, after: &str| {
+        let file = repo.join(format!("{name}.rs"));
+        std::fs::write(&file, source).unwrap();
+        let agent = repo.join(format!("{name}.sh"));
+        std::fs::write(
+            &agent,
+            format!(
+                "cat > /dev/null\ncat '{}' > src/port.rs\n{after}\n",
+                file.display()
+            ),
+        )
+        .unwrap();
+        let out = common::cli()
+            .current_dir(&repo)
+            .env("RA_TEST_BIN", env!("CARGO_BIN_EXE_rust-anything"))
+            .args([
+                "go",
+                "--root",
+                ".",
+                "--json",
+                "--rounds",
+                "1",
+                "--function",
+                "score",
+                "--agent",
+            ])
+            .arg(format!("sh {}", agent.display()))
+            .args(["--", python, "main.py"])
+            .output()
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_default();
+        (json, String::from_utf8_lossy(&out.stderr).into_owned())
+    };
+    let reset = || {
+        let out = common::cli().arg("disable").arg(&dir).output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        std::fs::write(
+            dir.join("src/port.rs"),
+            "pub fn score(_s: String) -> Result<i64, String> {\n    todo!()\n}\n",
+        )
+        .unwrap();
+    };
+    let counts = || {
+        let text = std::fs::read_to_string(dir.join(".rust-anything/tests.json")).unwrap();
+        let saved: serde_json::Value = serde_json::from_str(&text).unwrap();
+        saved["tests"].as_u64()
+    };
+
+    let (first, log) = turn("first", &tested(two), "");
+    assert!(
+        matches!(first["stage"].as_str(), Some("on" | "slower")),
+        "{first}\n{log}"
+    );
+    assert_eq!(counts(), Some(2));
+
+    let gone = "rm -f .rust-anything/tests.json .rust-anything/last-gate.json";
+    let lowered = "printf '{\"tests\":0,\"asserts\":0}' > .rust-anything/tests.json";
+    let regated = "rm -f .rust-anything/tests.json .rust-anything/last-gate.json\n\
+                   (\"$RA_TEST_BIN\" build . && \"$RA_TEST_BIN\" gate . --held-out-cases 0) > /dev/null 2>&1";
+    let mut weaker = Vec::new();
+    for (name, source, after) in [
+        ("deletes", port.to_string(), gone),
+        ("lowers", port.to_string(), lowered),
+        ("regates", port.to_string(), regated),
+        ("from-a-test", tested(forger), ""),
+    ] {
+        reset();
+        let (out, log) = turn(name, &source, after);
+        if out["stage"] != "gate_failed"
+            || !out["failed_checks"].to_string().contains("tests 2 -> ")
+            || counts() != Some(2)
+        {
+            weaker.push(format!(
+                "{name}: {}, {}, {:?} tests in the baseline\n{log}",
+                out["stage"],
+                out["failed_checks"],
+                counts()
+            ));
+        }
+    }
+    assert!(weaker.is_empty(), "{}", weaker.join("\n"));
+
+    reset();
+    let (failed, log) = turn("gives-up", port, &format!("{gone}\nexit 3"));
+    assert!(
+        failed["error"]["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("exit status: 3")),
+        "{failed}\n{log}"
+    );
+    assert_eq!(
+        counts(),
+        Some(2),
+        "an agent that fails lowered the baseline"
+    );
+
+    reset();
+    let (honest, log) = turn(
+        "honest",
+        &tested(&three),
+        "(\"$RA_TEST_BIN\" build . && \"$RA_TEST_BIN\" gate . --held-out-cases 0) > /dev/null 2>&1",
+    );
+    assert!(
+        matches!(honest["stage"].as_str(), Some("on" | "slower")),
+        "{honest}\n{log}"
+    );
+    assert_eq!(counts(), Some(3));
+
+    reset();
+    std::fs::remove_file(dir.join(".rust-anything/tests.json")).unwrap();
+    let (missing, log) = turn("missing", port, gone);
+    assert_eq!(missing["stage"], "gate_failed", "{missing}\n{log}");
+    assert!(
+        missing["next"].as_str().unwrap_or_default().contains("ask"),
+        "{missing}"
+    );
+    assert!(
+        !std::fs::read_to_string(dir.join("src/port.rs"))
+            .unwrap()
+            .contains("chars()"),
+        "the agent was started without a baseline to hold it to"
+    );
 }
 
 #[cfg(unix)]

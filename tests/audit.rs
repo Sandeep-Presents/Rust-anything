@@ -318,3 +318,51 @@ fn the_log_tool_reads_the_same_entries() {
     assert_eq!(body["entries"][0]["crate"], "util-rs");
     std::fs::remove_dir_all(&repo).unwrap();
 }
+
+#[test]
+fn an_entry_says_when_its_commit_does_not_hold_the_code() {
+    if !common::have("node") {
+        return;
+    }
+    let (repo, dir) = bridged("dirty");
+    let Some(head) = commit(&repo) else {
+        return;
+    };
+    cli(&["enable", "--force", "--json"], &dir);
+    cli(&["disable", "--json"], &dir);
+    std::fs::write(dir.join("src/extra.rs"), "pub fn wrong() {}\n").unwrap();
+    cli(&["disable", "--json"], &dir);
+    let entries = lines(&repo);
+    assert_eq!(
+        entries[0]["dirty"], true,
+        "enable edits the unit: {}",
+        entries[0]
+    );
+    assert_eq!(entries[1]["dirty"], false, "{}", entries[1]);
+    assert_eq!(entries[2]["dirty"], true, "{}", entries[2]);
+    assert!(entries.iter().all(|e| e["commit"] == head.as_str()));
+    assert_ne!(entries[1]["port"], entries[2]["port"]);
+    assert_eq!(
+        entries[2]["port"],
+        rust_anything::state::port_version(&dir).as_str()
+    );
+    let log = cli(&["log"], &repo);
+    assert!(log.contains("with changes it does not hold"), "{log}");
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn a_log_line_written_before_the_new_fields_still_reads() {
+    let repo = temp("older-line");
+    std::fs::create_dir_all(repo.join("rust")).unwrap();
+    std::fs::write(
+        repo.join(audit::FILE),
+        "{\"time\":\"2026-01-01T00:00:00Z\",\"command\":\"gate\",\"change\":\"gate\",\"gate\":{\"passed\":true,\"checks_passed\":2,\"checks\":2},\"version\":\"6.3.0\"}\n",
+    )
+    .unwrap();
+    let log = audit::read(&repo).unwrap();
+    assert_eq!((log.entries.len(), log.unreadable), (1, 0));
+    assert_eq!(log.entries[0].dirty, None);
+    assert_eq!(audit::summary(&log.entries[0]), "gate passed, 2/2 checks");
+    std::fs::remove_dir_all(&repo).unwrap();
+}

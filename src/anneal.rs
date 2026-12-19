@@ -8,6 +8,7 @@ use std::process::Command;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::evidence::{Against, Claim};
 use crate::gate::Check;
 
 pub const NAME: &str = "anneal";
@@ -33,6 +34,34 @@ pub enum Mode {
 struct Program {
     path: OsString,
     explicit: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct Proof {
+    whole_crate: bool,
+    replaced: bool,
+}
+
+impl Proof {
+    pub fn tool(&self) -> &'static str {
+        "cargo-anneal"
+    }
+
+    pub fn scope(&self) -> String {
+        if self.whole_crate {
+            "the whole crate, against its own spec".into()
+        } else {
+            format!("the functions {REQUEST} selects, against its own spec")
+        }
+    }
+
+    pub fn rests_on(&self) -> Vec<String> {
+        let mut what = vec![format!("spec:{REQUEST}")];
+        if self.replaced {
+            what.push(format!("program-named-by:{PROGRAM_ENV}"));
+        }
+        what
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -94,12 +123,14 @@ fn check_with(
     let settings = crate::gate_settings::FILE;
     let skipped = |why: String, next: String, notes: &mut Vec<String>| {
         if mode == Mode::Require {
-            Some(Check {
-                name: NAME,
-                passed: false,
-                detail: format!("{settings} requires Anneal, and {why}"),
-                fix: Some(next),
-            })
+            Some(
+                Check::new(
+                    NAME,
+                    false,
+                    format!("{settings} requires Anneal, and {why}"),
+                )
+                .with_fix(Some(next)),
+            )
         } else {
             notes.push(format!(
                 "{uses} kept with `// SAFETY:`. Anneal (alpha, https://github.com/google/anneal) \
@@ -137,7 +168,12 @@ fn check_with(
             notes,
         );
     }
-    Some(report(run(crate_dir, &program.path), mode, crate_dir))
+    Some(report(
+        run(crate_dir, &program.path),
+        mode,
+        crate_dir,
+        program.explicit,
+    ))
 }
 
 fn run(crate_dir: &Path, program: &OsStr) -> Outcome {
@@ -273,57 +309,74 @@ fn first_line(text: &str) -> String {
         .to_string()
 }
 
-fn report(outcome: Outcome, mode: Mode, crate_dir: &Path) -> Check {
+fn report(outcome: Outcome, mode: Mode, crate_dir: &Path, replaced: bool) -> Check {
+    const SCOPE: &str = "what Anneal checks of the `unsafe` code";
     let rerun = format!(
         "run `cargo anneal verify --request {REQUEST}` in {} to see the whole result",
         crate::app::cli_path(crate_dir)
     );
-    let (detail, fix) = match outcome {
+    let warned = |detail: &str| format!("warning: {detail}");
+    let (check, claim, fix, owner) = match outcome {
         Outcome::Verified(detail) => {
-            return Check {
-                name: NAME,
-                passed: true,
-                detail,
-                fix: None,
+            let proof = Proof {
+                whole_crate: detail.contains("(crate_verified)"),
+                replaced,
             };
+            return Check::new(NAME, true, detail).with_claim(Claim::proven(NAME, &proof));
         }
-        Outcome::Unsupported(errors) => (
-            format!("not supported for this code: {errors}"),
-            format!(
-                "Anneal refuses this code today: verify only the functions it supports in \
-                 {REQUEST}, or drop `\"anneal\": \"require\"` from {}",
-                crate::gate_settings::FILE
-            ),
-        ),
-        Outcome::Failed(errors) => (
-            format!("failed: {errors}"),
-            format!("{rerun}; fix the code, the spec or the proof"),
-        ),
-        Outcome::NotRun(why) => (
-            format!("could not run: {why}"),
-            format!("run `cargo anneal setup`, then {rerun}"),
-        ),
+        Outcome::Unsupported(errors) => {
+            let reason = "Anneal does not support this code";
+            let detail = format!("not supported for this code: {errors}");
+            (
+                Check::unsupported(NAME, reason, warned(&detail)),
+                Claim::unsupported(NAME, Against::Spec, SCOPE, reason),
+                format!(
+                    "Anneal refuses this code today: verify only the functions it supports in \
+                     {REQUEST}"
+                ),
+                Some(format!(
+                    "drop `\"anneal\": \"require\"` from {}",
+                    crate::gate_settings::FILE
+                )),
+            )
+        }
+        Outcome::Failed(errors) => {
+            let reason = "Anneal did not accept it";
+            (
+                Check::warning(NAME, reason, warned(&format!("failed: {errors}"))),
+                Claim::warning(NAME, Against::Spec, SCOPE, reason),
+                format!("{rerun}; fix the code, the spec or the proof"),
+                None,
+            )
+        }
+        Outcome::NotRun(why) => {
+            let reason = "Anneal could not run";
+            (
+                Check::not_run(NAME, reason, warned(&format!("could not run: {why}"))),
+                Claim::not_run(NAME, Against::Spec, SCOPE, reason),
+                format!("run `cargo anneal setup`, then {rerun}"),
+                None,
+            )
+        }
     };
-    if mode == Mode::Require {
-        Check {
-            name: NAME,
-            passed: false,
-            detail,
-            fix: Some(fix),
-        }
+    let check = if mode == Mode::Require {
+        let detail = check
+            .detail
+            .strip_prefix("warning: ")
+            .unwrap_or(&check.detail);
+        Check::new(NAME, false, detail.to_string())
+            .with_fix(Some(fix))
+            .with_owner_options(owner)
     } else {
-        Check {
-            name: NAME,
-            passed: true,
-            detail: format!("warning: {detail}"),
-            fix: None,
-        }
-    }
+        check
+    };
+    check.with_claim(claim)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::evidence::{self, Level};
     use std::path::PathBuf;
 
     fn crate_dir(tag: &str, request: bool) -> PathBuf {
@@ -433,6 +486,16 @@ mod tests {
             c.detail,
             format!("verified (selected_unit_verified); receipt in {RECEIPT}")
         );
+        assert_eq!(c.claims[0].level(), Level::Proven);
+        assert_eq!(c.claims[0].against(), Against::Spec);
+        assert!(
+            c.claims[0]
+                .assumptions()
+                .iter()
+                .any(|a| a.contains(PROGRAM_ENV)),
+            "a program named by the environment is said: {:?}",
+            c.claims[0]
+        );
         assert!(notes.is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -458,6 +521,8 @@ mod tests {
             "warning: failed: proof_failed in phase `audit`: type mismatch\nat Proof.lean:3\n\
              hint: compare Expected.lean"
         );
+        assert_eq!(c.outcome(), evidence::Outcome::Warning);
+        assert_eq!(c.claims[0].level(), Level::Unknown);
         let c = check_with(
             &dir,
             1,
@@ -493,6 +558,7 @@ mod tests {
             c.detail,
             "warning: not supported for this code: take_ref: unsupported type: &u64"
         );
+        assert_eq!(c.outcome(), evidence::Outcome::Unsupported);
         let c = check_with(
             &dir,
             1,
@@ -504,6 +570,7 @@ mod tests {
         .unwrap();
         assert!(!c.passed);
         assert!(c.fix.unwrap().contains("refuses this code today"));
+        assert!(c.owner_options.unwrap().contains("require"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

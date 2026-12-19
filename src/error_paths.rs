@@ -716,11 +716,10 @@ pub fn checks(crate_dir: &Path, manifest: &Manifest) -> Vec<Check> {
         (Some((last, rest)), _) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
         _ => shown.join(", "),
     };
-    let error_cases = Check {
-        fix: None,
-        name: "error cases",
-        passed: unreached.is_empty(),
-        detail: if raised.is_empty() {
+    let error_cases = Check::new(
+        "error cases",
+        unreached.is_empty(),
+        if raised.is_empty() {
             "the original fails on purpose nowhere".into()
         } else if unreached.is_empty() {
             if raised.len() == 1 {
@@ -739,7 +738,7 @@ pub fn checks(crate_dir: &Path, manifest: &Manifest) -> Vec<Check> {
                 unreached.join("\n")
             )
         },
-    };
+    );
 
     let port = std::fs::read_to_string(crate_dir.join("src/port.rs")).unwrap_or_default();
     let fails: BTreeSet<String> = manifest
@@ -753,11 +752,10 @@ pub fn checks(crate_dir: &Path, manifest: &Manifest) -> Vec<Check> {
         .filter(|p| fails.contains(&p.function))
         .map(|p| format!("src/port.rs:{} `{}` in {}", p.line, p.what, p.function))
         .collect();
-    let panics_check = Check {
-        fix: None,
-        name: "panics",
-        passed: bad.is_empty(),
-        detail: if bad.is_empty() {
+    let panics_check = Check::new(
+        "panics",
+        bad.is_empty(),
+        if bad.is_empty() {
             "no unwrap, expect or panic where the original returns an error".into()
         } else {
             format!(
@@ -765,7 +763,7 @@ pub fn checks(crate_dir: &Path, manifest: &Manifest) -> Vec<Check> {
                 bad.join("\n")
             )
         },
-    };
+    );
     vec![error_cases, panics_check]
 }
 

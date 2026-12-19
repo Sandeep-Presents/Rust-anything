@@ -457,14 +457,7 @@ pub(crate) fn diff_from(
             crate = crate::app::cli_path(crate_dir)
         );
     }
-    if crate::harness::sources_newer_than(crate_dir, &lib) {
-        bail!(
-            "{} is older than the crate's sources, so diff would test the previous port; run \
-             `rust-anything build {crate} --profile android --abi {abi}` first",
-            lib.display(),
-            crate = crate::app::cli_path(crate_dir)
-        );
-    }
+    require_current(crate_dir, &lib, abi)?;
     let work = work_dir(crate_dir, "diff")?;
     let jar = {
         let _lock = crate::harness_c::driver_lock(crate_dir)?;
@@ -501,6 +494,26 @@ pub(crate) fn diff_from(
     crate::harness::read_result(crate_dir, &local, "Android driver (diff)")
 }
 
+fn require_current(crate_dir: &Path, lib: &Path, abi: &str) -> Result<()> {
+    let krate = crate::app::cli_path(crate_dir);
+    if crate::harness::sources_newer_than(crate_dir, lib) {
+        bail!(
+            "{} is older than the crate's sources, so diff would test the previous port; run \
+             `rust-anything build {krate} --profile android --abi {abi}` first",
+            lib.display()
+        );
+    }
+    let target = crate::cache::target_for(crate_dir)?.dir;
+    if let Some(why) = crate::built_from::Place::android(crate_dir, &target).stale(abi, lib)? {
+        bail!(
+            "{} {why}, so diff would not test the current port; run `rust-anything build {krate} \
+             --profile android --abi {abi}` first",
+            lib.display()
+        );
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -517,6 +530,75 @@ mod tests {
             .pull_if_written("progress", Path::new("progress"))
             .unwrap_err();
         assert!(err.to_string().contains("cancelled"));
+    }
+
+    #[test]
+    fn a_library_is_current_by_what_it_was_built_from_not_by_its_date() {
+        let dir = crate::app::temp_dir("android-stale").unwrap();
+        let put = |file: &str, text: &str| {
+            let path = dir.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, text).unwrap();
+            let old = std::time::SystemTime::now() - std::time::Duration::from_secs(86_400);
+            let file = std::fs::File::options().write(true).open(&path).unwrap();
+            file.set_modified(old).unwrap();
+            path
+        };
+        put(
+            "Cargo.toml",
+            "[package]\nname = \"android-stale-rs\"\nversion = \"0.1.0\"\n",
+        );
+        put("src/lib.rs", "pub fn f() {}\n");
+        let target = crate::cache::target_for(&dir).unwrap().dir;
+        std::fs::create_dir_all(&target).unwrap();
+        let place = crate::built_from::Place::android(&dir, &target);
+        let build = |abi: &str, text: &str| {
+            let lib = dir.join(format!("jniLibs/{abi}/libx.so"));
+            std::fs::create_dir_all(lib.parent().unwrap()).unwrap();
+            place
+                .build(abi, || {
+                    std::fs::write(&lib, text).unwrap();
+                    Ok(crate::built_from::Built {
+                        linked: lib.clone(),
+                        installed: lib.clone(),
+                    })
+                })
+                .unwrap()
+        };
+        let said = |lib: &Path, abi: &str| match require_current(&dir, lib, abi) {
+            Ok(()) => "current".to_string(),
+            Err(e) => format!("{e:#}"),
+        };
+        let unrecorded = dir.join("jniLibs/x86_64/libx.so");
+        std::fs::create_dir_all(unrecorded.parent().unwrap()).unwrap();
+        std::fs::write(&unrecorded, "x").unwrap();
+        assert!(said(&unrecorded, "x86_64").contains("has no record"));
+        let arm = build("arm64-v8a", "arm");
+        let intel = build("x86_64", "intel");
+        assert_eq!(said(&arm, "arm64-v8a"), "current");
+        assert_eq!(said(&intel, "x86_64"), "current");
+        assert!(said(&arm, "x86_64").contains("is not the one the last build made"));
+
+        let aside = put("src/lib.rs.bak", "pub fn f() { panic!() }\n");
+        std::fs::rename(aside, dir.join("src/lib.rs")).unwrap();
+        assert!(!crate::harness::sources_newer_than(&dir, &arm));
+        let refused = said(&arm, "arm64-v8a");
+        assert!(
+            refused.contains("was built from other contents"),
+            "{refused}"
+        );
+        assert!(refused.contains("--profile android --abi arm64-v8a"));
+        let arm = build("arm64-v8a", "arm again");
+        assert_eq!(said(&arm, "arm64-v8a"), "current");
+        assert!(said(&intel, "x86_64").contains("is not the one the last build made"));
+        put("src/note.txt", "note");
+        put(
+            "src/lib.rs",
+            "macro_rules! note {\n    () => {\n        include_str!(\"note.txt\")\n    };\n}\npub const NOTE: &str = note!();\n",
+        );
+        let arm = build("arm64-v8a", "arm unlisted");
+        assert_ne!(said(&arm, "arm64-v8a"), "current");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

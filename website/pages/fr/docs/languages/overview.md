@@ -43,7 +43,7 @@ est la prochaine étape.
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | Vérifié | json-server, Fuse.js, vercel/ms, `packages/core` de x18n |
 | [Python](/docs/languages/python) | Vérifié | `colorsys.py` de CPython 3.13 : 2,400/2,400 |
-| [Go](/docs/languages/go) | Vérifié | `path` de Go 1.24 : 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | Vérifié | `path` de Go 1.24 : 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | Vérifié | `shellwords.rb` de Ruby 3.3 : 1,617/1,617 |
 | [Java](/docs/languages/java) | Vérifié | JDK 21 derrière une façade : 4,492/4,492 |
 | [C](/docs/languages/c) | Vérifié | glibc derrière une façade : 1,859/1,859 après retrait d'un cas de comportement indéfini |

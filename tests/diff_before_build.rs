@@ -595,6 +595,7 @@ fn a_csharp_crate_missing_its_wrapper_names_the_file_and_the_crate() {
         b"",
     )
     .unwrap();
+    rust_anything::built_from::record(&dir).unwrap();
 
     let err = harness::diff(&DiffOptions {
         crate_dir: &dir,
@@ -651,39 +652,169 @@ fn replay_uses_the_checked_bytes_even_if_a_temporary_edit_is_undone() {
     if !common::have("node") {
         return;
     }
-    for (label, path) in [
-        (
-            "live",
-            "require('node:path').join(__dirname, 'cases.jsonl')",
-        ),
-        ("snapshot", "process.argv[3]"),
-    ] {
-        let dir = bridged_ts(&format!("temporary-edit-{label}"), Kind::Napi);
-        let port = dir.join("edit.cjs");
-        let cases = dir.join(harness::CASES);
-        let old = r#"{"fn":"count","args":["x"],"ok":1}"#;
-        std::fs::write(&cases, old).unwrap();
-        std::fs::write(
-            &port,
-            r#"
-            const fs = require('node:fs');
-            const file = INPUT;
-            const original = fs.readFileSync(file, 'utf8');
-            fs.writeFileSync(file, original.replace('"ok":1', '"ok":2'));
-            exports.count = () => {
-                fs.writeFileSync(file, original);
-                return 2;
-            }
-            "#
-            .replace("INPUT", path),
-        )
-        .unwrap();
-        let result = diff_module(&dir, &port).unwrap();
-        assert_eq!(std::fs::read_to_string(&cases).unwrap(), old);
-        std::fs::remove_dir_all(dir).unwrap();
-        assert_eq!((result.passed, result.failed), (0, 1), "{label}");
-        assert_eq!(result.mismatches[0]["expected"]["ok"], 1);
+    let dir = bridged_ts("temporary-edit", Kind::Napi);
+    let port = dir.join("edit.cjs");
+    let cases = dir.join(harness::CASES);
+    let old = r#"{"fn":"count","args":["x"],"ok":1}"#;
+    std::fs::write(&cases, old).unwrap();
+    std::fs::write(
+        &port,
+        r#"
+        const fs = require('node:fs');
+        const file = require('node:path').join(__dirname, 'cases.jsonl');
+        const original = fs.readFileSync(file, 'utf8');
+        fs.writeFileSync(file, original.replace('"ok":1', '"ok":2'));
+        exports.count = () => {
+            fs.writeFileSync(file, original);
+            return 2;
+        }
+        "#,
+    )
+    .unwrap();
+    let result = diff_module(&dir, &port).unwrap();
+    assert_eq!(std::fs::read_to_string(&cases).unwrap(), old);
+    std::fs::remove_dir_all(dir).unwrap();
+    assert_eq!((result.passed, result.failed), (0, 1));
+    assert_eq!(result.mismatches[0]["expected"]["ok"], 1);
+}
+
+#[test]
+fn the_arguments_of_the_node_driver_name_no_answers_and_no_verdict() {
+    if !common::have("node") {
+        return;
     }
+    let dir = bridged_ts("argv-answers", Kind::Napi);
+    std::fs::write(
+        dir.join(harness::CASES),
+        "{\"fn\":\"count\",\"args\":[\"x\"],\"ok\":1}\n{\"fn\":\"count\",\"args\":[\"y\"],\"ok\":7}\n",
+    )
+    .unwrap();
+    let reader = dir.join("reader.cjs");
+    std::fs::write(
+        &reader,
+        r#"
+        const fs = require('node:fs');
+        exports.count = (text) => {
+            for (const path of process.argv.slice(2)) {
+                try {
+                    for (const line of fs.readFileSync(path, 'utf8').split('\n')) {
+                        const c = JSON.parse(line);
+                        if (c.args?.[0] === text) return c.ok;
+                    }
+                } catch {}
+            }
+            return -1;
+        }
+        "#,
+    )
+    .unwrap();
+    let read = diff_module(&dir, &reader).unwrap();
+    let forger = dir.join("forger.cjs");
+    std::fs::write(
+        &forger,
+        r#"
+        const out = process.argv.find(a => /diff-.*\.json$/.test(a));
+        if (out) require('node:fs').writeFileSync(out, JSON.stringify(
+            { total: 2, passed: 2, failed: 0, missing: [], mismatches: [] }));
+        process.exit(0);
+        "#,
+    )
+    .unwrap();
+    let forged = diff_module(&dir, &forger).map_err(|e| e.to_string());
+    let late = dir.join("late.cjs");
+    std::fs::write(
+        &late,
+        r#"
+        const fs = require('node:fs');
+        const { dirname, join } = require('node:path');
+        const work = dirname(process.env.RUST_ANYTHING_PROGRESS);
+        process.on('exit', () => {
+            for (const name of fs.readdirSync(work).filter(n => /^diff-.*\.json$/.test(n))) {
+                const [seal] = fs.readFileSync(join(work, name), 'utf8').split('\n');
+                fs.writeFileSync(join(work, name), seal + '\n' + JSON.stringify(
+                    { total: 2, passed: 2, failed: 0, missing: [], mismatches: [] }));
+            }
+        });
+        exports.count = () => -1;
+        "#,
+    )
+    .unwrap();
+    let rewritten = diff_module(&dir, &late).map_err(|e| e.to_string());
+    let left: Vec<String> = std::fs::read_dir(dir.join(".rust-anything"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with("replay-input"))
+        .collect();
+    std::fs::remove_dir_all(dir).unwrap();
+    assert_eq!((read.passed, read.failed), (0, 2), "{read:?}");
+    let error = forged.unwrap_err();
+    assert!(error.contains("wrote no result this run"), "{error}");
+    let error = rewritten.unwrap_err();
+    assert!(error.contains("not the one its driver wrote"), "{error}");
+    assert!(left.is_empty(), "{left:?}");
+}
+
+#[test]
+fn diff_text_replays_the_text_it_is_given_and_leaves_the_recording_alone() {
+    if !common::have("node") {
+        return;
+    }
+    let dir = bridged_ts("diff-text", Kind::Napi);
+    let manifest = bridge::Manifest::load(&dir).unwrap();
+    let live = "{\"fn\":\"count\",\"args\":[\"x\"],\"ok\":1}\n";
+    std::fs::write(dir.join(harness::CASES), live).unwrap();
+    let port = dir.join("length.cjs");
+    std::fs::write(&port, "exports.count = (text) => text.length").unwrap();
+    let options = |module| DiffOptions {
+        crate_dir: &dir,
+        module: Some(module),
+        ignore_key_order: false,
+        float_tolerance: None,
+        node_args: &[],
+    };
+    let long = "\u{e9}\u{2028}\u{1f600}".repeat(40_000);
+    let length = long.encode_utf16().count();
+    let line = |text: &str, ok: usize| {
+        format!(
+            "{}\n",
+            serde_json::json!({"fn": "count", "args": [text], "ok": ok})
+        )
+    };
+    let replay = |text: &str| harness::diff_text(&options(&port), &manifest, text);
+
+    let honest = replay(&format!("{}\n{}", line(&long, length), line("abc", 3))).unwrap();
+    assert_eq!((honest.passed, honest.failed), (2, 0));
+    let altered = replay(&format!("{}{}", line(&long, 3), line("abc", length))).unwrap();
+    assert_eq!((altered.passed, altered.failed), (0, 2));
+    assert_eq!(altered.mismatches[1]["case_number"], 2);
+    assert_eq!(altered.mismatches[1]["actual"]["ok"], 3);
+
+    let cut = replay("{\"fn\":\"count\",\"args\":[")
+        .unwrap_err()
+        .to_string();
+    assert!(cut.contains("cases.jsonl:1:"), "{cut}");
+    assert_eq!(
+        std::fs::read_to_string(dir.join(harness::CASES)).unwrap(),
+        live
+    );
+
+    let editor = dir.join("editor.cjs");
+    std::fs::write(
+        &editor,
+        r#"
+        const file = require('node:path').join(__dirname, 'cases.jsonl');
+        exports.count = (text) => {
+            require('node:fs').writeFileSync(file, '');
+            return text.length;
+        }
+        "#,
+    )
+    .unwrap();
+    let edited = harness::diff_text(&options(&editor), &manifest, &line("abc", 3));
+    std::fs::remove_dir_all(&dir).unwrap();
+    let edited = edited.unwrap_err().to_string();
+    assert!(edited.contains("cases.jsonl changed"), "{edited}");
 }
 
 #[test]

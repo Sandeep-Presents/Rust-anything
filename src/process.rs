@@ -70,18 +70,31 @@ pub const QUICK: Duration = Duration::from_secs(60);
 
 /// Runs `cmd` and captures its output (the last MiB of each stream).
 pub fn output(cmd: &mut Command, default: Duration) -> Result<Output> {
-    capture(cmd, default, Retention::Tail(KEEP))
+    capture(cmd, None, default, Retention::Tail(KEEP))
+}
+
+pub(crate) fn output_with_input(
+    cmd: &mut Command,
+    input: Vec<u8>,
+    default: Duration,
+) -> Result<Output> {
+    capture(cmd, Some(input), default, Retention::Tail(KEEP))
 }
 
 /// Reserve space within the stderr limit for the first supported rustc diagnostic.
 pub(crate) fn cargo_build_output(cmd: &mut Command) -> Result<Output> {
-    capture(cmd, Duration::MAX, Retention::CargoStderr)
+    capture(cmd, None, Duration::MAX, Retention::CargoStderr)
 }
 
-fn capture(cmd: &mut Command, default: Duration, stderr: Retention) -> Result<Output> {
+fn capture(
+    cmd: &mut Command,
+    input: Option<Vec<u8>>,
+    default: Duration,
+    stderr: Retention,
+) -> Result<Output> {
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     let limit = limit(default);
-    let (mut child, _tracked) = spawn(cmd)?;
+    let (mut child, _tracked) = spawn_fed(cmd, input)?;
     let out = Drain::start(child.stdout.take(), KEEP);
     let err = Drain::with_retention(child.stderr.take(), stderr);
     let status = wait(&mut child, cmd, limit)?;
@@ -114,16 +127,17 @@ pub(crate) const PROGRESS_END: &str = "end";
 /// Runs `cmd` like [`output`], with a watchdog on its progress: the driver appends the index of
 /// each case it starts to `progress` (one line each, [`PROGRESS_END`] after the last), and a case
 /// still running after `per_case` stops it. Before the first case it gets `per_case`, and at least
-/// 30 seconds, to load.
+/// 30 seconds, to load. `input` is written to its stdin, which is closed otherwise.
 pub(crate) fn output_watched(
     cmd: &mut Command,
+    input: Option<Vec<u8>>,
     progress: &Path,
     per_case: Duration,
 ) -> Result<Watched> {
     std::fs::write(progress, "")?;
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     let overall = limit(Duration::MAX);
-    let (mut child, _tracked) = spawn(cmd)?;
+    let (mut child, _tracked) = spawn_fed(cmd, input)?;
     let out = Drain::start(child.stdout.take(), KEEP);
     let err = Drain::start(child.stderr.take(), KEEP);
     let start = Instant::now();
@@ -232,6 +246,19 @@ pub fn status_with_input(cmd: &mut Command, input: &[u8], default: Duration) -> 
 
 fn spawn(cmd: &mut Command) -> Result<(Child, crate::mcp::Tracked)> {
     spawn_with(cmd, Stdio::null())
+}
+
+fn spawn_fed(cmd: &mut Command, input: Option<Vec<u8>>) -> Result<(Child, crate::mcp::Tracked)> {
+    let Some(input) = input else {
+        return spawn(cmd);
+    };
+    let (mut child, tracked) = spawn_with(cmd, Stdio::piped())?;
+    let mut stdin = child.stdin.take().context("no stdin")?;
+    std::thread::spawn(move || {
+        use std::io::Write as _;
+        let _ = stdin.write_all(&input);
+    });
+    Ok((child, tracked))
 }
 
 /// A failed launch of an outside command (`Command::spawn` / `Command::output`), kept as a
@@ -1270,6 +1297,38 @@ mod tests {
         let out = output(&mut Command::new("cat"), Duration::from_secs(5)).unwrap();
         assert!(out.success());
         assert!(out.stdout.is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn input_larger_than_a_pipe_reaches_the_program_whole() {
+        let input = vec![b'x'; 300_000];
+        let out = output_with_input(
+            &mut Command::new("cat"),
+            input.clone(),
+            Duration::from_secs(20),
+        )
+        .unwrap();
+        assert!(out.success());
+        assert!(out.stdout == input, "{} bytes", out.stdout.len());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_that_never_reads_its_input_still_ends() {
+        let input = vec![b'x'; 1 << 20];
+        let out = output_with_input(&mut Command::new("true"), input, Duration::from_secs(20));
+        assert!(out.unwrap().success());
+    }
+
+    #[test]
+    fn input_for_a_missing_program_names_the_program() {
+        let mut cmd = Command::new("rust-anything-no-such-driver");
+        let error = output_with_input(&mut cmd, b"{}\n".to_vec(), QUICK)
+            .map(|_| ())
+            .unwrap_err();
+        let error = format!("{error:#}");
+        assert!(error.contains("rust-anything-no-such-driver"), "{error}");
     }
 
     #[cfg(unix)]

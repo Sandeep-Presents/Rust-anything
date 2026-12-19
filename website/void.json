@@ -15,6 +15,9 @@
       "/brand": "/en/brand",
       "/pro": "/en/pro",
       "/pro/setup": "/en/pro-setup",
+      "/privacy": "/en/privacy",
+      "/terms": "/en/terms",
+      "/kvkk": "/en/kvkk",
       "/verify": "/en/verify",
       "/docs/*": "/en/docs/:splat"
     },

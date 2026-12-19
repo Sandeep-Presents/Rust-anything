@@ -1,5 +1,5 @@
 ---
-title: TypeScript/JavaScript
+title: Port TypeScript and JavaScript to Rust
 description: Port Node.js code, TypeScript or JavaScript, to Rust through napi-rs or wasm-bindgen, with the original API kept.
 ---
 

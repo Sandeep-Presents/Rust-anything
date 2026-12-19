@@ -5,7 +5,7 @@ description: "Port a function, CLI or HTTP server to Rust and replay recorded ca
 
 # Rustify
 
-[![Rustify for Apple Silicon](/brand/rustify-mac.svg)](https://github.com/erkamyaman/rustify/releases/tag/v0.3.0)
+[![Rustify for Apple Silicon](/brand/rustify-mac.svg){width=197 height=28}](https://github.com/erkamyaman/rustify/releases/tag/v0.3.0)
 
 Rustify brings Rust Anything to the Mac desktop. Choose a Git project and a command. You can prepare a task for review or let your coding tool write Rust in a copy of the project.
 
@@ -13,7 +13,7 @@ Rustify brings Rust Anything to the Mac desktop. Choose a Git project and a comm
 
 [Rustify 0.3.0](https://github.com/erkamyaman/rustify/releases/tag/v0.3.0) includes whole CLI and HTTP server migration alongside Function mode.
 
-![Rustify migrating a Python CLI and matching 12 recorded cases](/brand/rustify-cli.gif)
+![Rustify migrating a Python CLI and matching 12 recorded cases](/brand/rustify-cli.gif){width=1120 height=844}
 
 The demo uses a deterministic local adapter. Playback timing is edited.
 
@@ -51,7 +51,7 @@ Use disposable data. Clones are not security sandboxes. The original command run
 
 ## Assess a project
 
-![Rustify measuring a Python project, scoring it with Pro, then assessing it as a whole CLI app](/brand/rustify-assess.gif)
+![Rustify measuring a Python project, scoring it with Pro, then assessing it as a whole CLI app](/brand/rustify-assess.gif){width=900 height=946}
 
 The frames are rendered from Rustify's own views with sample data.
 

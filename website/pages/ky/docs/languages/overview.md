@@ -44,7 +44,7 @@ C# да ушундай эле preview абалында: `analyze` `.csproj` до
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | Текшерилген | json-server, Fuse.js, vercel/ms, x18n'дин `packages/core` |
 | [Python](/docs/languages/python) | Текшерилген | CPython 3.13'төгү `colorsys.py`: 2,400/2,400 |
-| [Go](/docs/languages/go) | Текшерилген | Go 1.24'төгү `path`: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | Текшерилген | Go 1.24'төгү `path`: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | Текшерилген | Ruby 3.3'төгү `shellwords.rb`: 1,617/1,617 |
 | [Java](/docs/languages/java) | Текшерилген | Facade артындагы JDK 21: 4,492/4,492 |
 | [C](/docs/languages/c) | Текшерилген | Facade артындагы glibc: аныкталбаган жүрүм-турумдагы бир кейс алынып салынгандан кийин 1,859/1,859 |

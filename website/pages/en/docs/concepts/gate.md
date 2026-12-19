@@ -20,9 +20,11 @@ Done means `gate` passes. It checks:
 - the module builds, and every export is present;
 - recorded cases match under the active comparison rules, accounting for [known diffs](/docs/concepts/diff#known-diffs) and [known failures](#known-failures-and-progress). The recording must be [current](/docs/concepts/diff#stale-recordings).
 - `batch`: a custom `<Fn>Index` in `port.rs` must match the recorded cases through its `run` and `rank` ([batches](/docs/concepts/batches)), so a gate can fail with every case matching;
-- `held-out`: fresh inputs from a new seed, and recorded ones with one change, must match the original (TS/JS napi and Python PyO3 ports; `--held-out-cases 0` turns it off);
+- `canary`: recorded calls replayed with a changed answer, which the port must not match. It catches a port that returns what the replay expects instead of computing it;
+- `held-out`: fresh inputs from a new seed, inputs around the constants in the source, and recorded ones with one change, must match the original (TS/JS napi and Python PyO3 ports; `--held-out-cases 0` turns it off);
 - `literals`: no recorded values hard-coded in the port;
 - `spawns` and `runtime`: the port does not run the original, start another program, or read the recording;
+- `trust changes`: with `--base <ref>`, what this checkout changed in the files that decide what the gate checks, with a SHA-256 of the list. Only the owner accepts it, with `--accept-trust-changes <sha256>`;
 - `tests`: no tests or assertions removed since the last passing gate. If `.rust-anything/tests.json` is gone although the last gate in that folder passed, `tests baseline` fails; `--accept-missing-baseline "<reason>"` passes it and writes the reason into the verdict and the audit log;
 - `known failures`: a case listed in `known-failures.txt` that now passes, or entries added since the last passing gate (until `--accept-known-failures N`). With no tests baseline, as on a fresh clone or in CI, every listed entry counts as new and the check fails closed until explicitly accepted;
 - `budgets`: the performance budgets in `gate-settings.json`, checked against the last `bench` of the same port version;
@@ -31,7 +33,31 @@ Done means `gate` passes. It checks:
 - `lifted`: after [`app lift`](/docs/whole-apps/lift) the unit has no bindings, so `build`, `api` and `behavior` do not run and gate lists what it ran instead. `app replay` checks the behavior. The check fails while `rust/app` can still hand cases to the original;
 - `lockfile` and `advisories` (warnings only): reported in gate output without failing the gate.
 
-Each failed check carries a `fix`: run that first.
+Each failed check carries a `fix`: run that first. An option that would loosen a check is never in `fix`. It is listed separately as "only the owner decides".
+
+## Read the answer
+
+A gate can pass with checks that did not run, so it ends with what is known:
+
+```
+Matches the original on everything tried.
+  tested    200 recorded calls, 150 new inputs
+  unknown   bench budgets for 1 function: not timed
+  rests on  float tolerance 1e-9
+This is a test result, not a proof. Other inputs may differ.
+```
+
+`gate --json` has the same in `answer`, `say` and `claims`. Each claim names its level: `tested` means compared on particular inputs, `unknown` means it did not run. `--summary-file FILE` appends the answer as Markdown, for example to `$GITHUB_STEP_SUMMARY`; the file must be outside the crate.
+
+## Compare with the base branch in CI
+
+A fresh clone has no earlier gate to compare with, so a branch could delete tests or record fewer cases unnoticed. Give gate the commit the branch starts from:
+
+```sh
+rust-anything gate ./port --base origin/main
+```
+
+Each change that makes the gate easier to pass, or changes what it compares with, fails the `trust changes` check until the owner accepts that exact list. Keep the accepted digest in a repository variable, where a branch cannot edit it.
 
 ## Publish check results in CI
 

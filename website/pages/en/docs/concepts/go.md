@@ -21,7 +21,7 @@ rust-anything go --agent claude -- python3 app.py
 | Check | Build, [diff](/docs/concepts/diff), [gate](/docs/concepts/gate) and [bench](/docs/concepts/bench) |
 | Switch on | For TS/JS and Python, runs `enable` only when every case matches, gate passes and the port is not slower as its callers call it ([Switch on and off](/docs/concepts/switch)). For Go, Java and Ruby, it stops after every case matches and the gate passes, and names `rust-anything shadow` to switch in the shadow module. A small function called once per item usually is slower: then `go` leaves it off and names the batch class to call from the loop, or the caller to port with it |
 
-Then measure it for the pull request:
+## Measure it for the pull request
 
 ```sh
 rust-anything report rust/dedupe-rs     # rust/dedupe-rs/report/REPORT.md and card.svg
@@ -29,5 +29,7 @@ rust-anything disable rust/dedupe-rs    # back to the original, byte for byte
 ```
 
 `report` builds, runs `diff` and `bench`, and writes the recorded cases matched, the speedup with the call included, the fallback rate, whether the unit is on, and the machine with its core count.
+
+## Try it on a fixture
 
 Try it on [`tests/fixtures/go-fuzzy`](https://github.com/erkamyaman/rust-anything/tree/main/tests/fixtures/go-fuzzy) (a Python dedupe, where `go` picks the outer `dedupe` over the inner `levenshtein`) or [`tests/fixtures/go-search-ts`](https://github.com/erkamyaman/rust-anything/tree/main/tests/fixtures/go-search-ts) (a TypeScript leaf called in a loop, which `go` bridges with a batch).

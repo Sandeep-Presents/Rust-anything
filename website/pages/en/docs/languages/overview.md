@@ -1,5 +1,5 @@
 ---
-title: Languages
+title: Languages you can port to Rust
 description: The unit, bridge and recorder for TypeScript/JavaScript, Python, C, Go, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift.
 ---
 
@@ -15,7 +15,7 @@ rust-anything bridges units and records behavior for TypeScript/JavaScript, Pyth
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | Verified | json-server, Fuse.js, vercel/ms, x18n's `packages/core` |
 | [Python](/docs/languages/python) | Verified | `colorsys.py` from CPython 3.13: 2,400/2,400 |
-| [Go](/docs/languages/go) | Verified | `path` from Go 1.24: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | Verified | `path` from Go 1.24: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | Verified | `shellwords.rb` from Ruby 3.3: 1,617/1,617 |
 | [Java](/docs/languages/java) | Verified | JDK 21 behind a facade: 4,492/4,492 |
 | [C](/docs/languages/c) | Verified | glibc behind a facade: 1,859/1,859 after dropping one undefined-behavior case |

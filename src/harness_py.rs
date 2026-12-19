@@ -174,21 +174,6 @@ fn pyo3_pin(
     Some(found.into_os_string())
 }
 
-fn run(cmd: &mut Command) -> Result<()> {
-    let _scratch = crate::harness::scratch_cwd(cmd)?;
-    let output = cmd.output().context("running python")?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let tail: Vec<&str> = stderr.lines().rev().take(25).collect();
-        bail!(
-            "python failed ({}):\n{}",
-            output.status,
-            tail.into_iter().rev().collect::<Vec<_>>().join("\n")
-        );
-    }
-    Ok(())
-}
-
 /// `driver.py`, written whole before it is put in place: another run starting Python on it at
 /// the same time never reads a cut script.
 fn driver(crate_dir: &Path) -> Result<PathBuf> {
@@ -223,22 +208,25 @@ impl Drop for RunFile {
 }
 
 /// The unit's source files, written as a JSON list for the driver (a file, not an argument: any path
-/// survives, and a large unit cannot outgrow the command line): their packages stay importable during
-/// `diff`, and `record` measures which of their lines the cases ran.
+/// survives, and a large unit cannot outgrow the command line): `record` measures which of their lines
+/// the cases ran, and their packages stay importable during `diff`, which gets the list in its settings.
 fn source_files(crate_dir: &Path, manifest: &Manifest, stem: &str) -> Result<RunFile> {
+    let path = RunFile::new(crate_dir, stem, "json")?;
+    std::fs::write(&path.0, serde_json::to_string(&source_paths(manifest))?)?;
+    Ok(path)
+}
+
+fn source_paths(manifest: &Manifest) -> Vec<String> {
     let files: std::collections::BTreeSet<&str> = manifest
         .exports
         .iter()
         .map(|f| f.file.as_str())
         .chain(manifest.classes.iter().map(|c| c.file.as_str()))
         .collect();
-    let paths: Vec<String> = files
+    files
         .into_iter()
         .map(|f| manifest.root.join(f).to_string_lossy().into_owned())
-        .collect();
-    let path = RunFile::new(crate_dir, stem, "json")?;
-    std::fs::write(&path.0, serde_json::to_string(&paths)?)?;
-    Ok(path)
+        .collect()
 }
 
 /// The folder the wrapper package lives in, and the package name.
@@ -369,8 +357,8 @@ pub(crate) fn native_file(crate_dir: &Path, manifest: &Manifest) -> PathBuf {
 }
 
 pub fn diff(crate_dir: &Path, manifest: &Manifest, ignore_key_order: bool) -> Result<DiffOutcome> {
-    crate::harness::with_recording(crate_dir, |input| {
-        diff_from(crate_dir, manifest, ignore_key_order, input)
+    crate::harness::with_recording_text(crate_dir, |text| {
+        diff_from(crate_dir, manifest, ignore_key_order, text)
     })
     .map(|(result, _)| result)
 }
@@ -379,14 +367,14 @@ pub(crate) fn diff_from(
     crate_dir: &Path,
     manifest: &Manifest,
     ignore_key_order: bool,
-    cases: std::path::PathBuf,
+    text: Option<&str>,
 ) -> Result<DiffOutcome> {
-    if !cases.exists() {
+    let Some(text) = text else {
         bail!(
             "no {CASES} in {} (run `rust-anything record` first)",
             crate_dir.display()
         );
-    }
+    };
     let native = native_file(crate_dir, manifest);
     if !native.exists() {
         let dir = native.parent().unwrap_or(crate_dir);
@@ -399,24 +387,30 @@ pub(crate) fn diff_from(
     let driver = driver(crate_dir)?;
     let (dir, name) = package(crate_dir, manifest);
     let out = crate::harness::fresh_result(crate_dir, "diff")?;
-    let sources = source_files(crate_dir, manifest, "diff-sources")?;
+    let key = crate::harness::result_key();
+    let input = crate::harness::driver_input(
+        serde_json::json!({
+            "result_key": key,
+            "out_path": crate::harness::utf8(&out)?,
+            "package_dir": crate::harness::utf8(&dir)?,
+            "name": name,
+            "key_order": if ignore_key_order { "sort" } else { "keep" },
+            "sources": source_paths(manifest),
+            "error_text": crate::harness::error_text(crate_dir),
+        }),
+        text,
+    );
     let mut cmd = Command::new(python()?);
     cmd.arg(&driver)
         .arg("diff")
-        .arg(&cases)
-        .arg(&out)
-        .arg(dir)
-        .arg(name)
-        .arg(if ignore_key_order { "sort" } else { "keep" })
-        .arg(&sources.0)
-        .arg(crate::harness::error_text(crate_dir))
         .env("PYTHONHASHSEED", "0")
         // Recording must not leave `__pycache__` folders in the source tree.
         .env("PYTHONDONTWRITEBYTECODE", "1");
     crate::pin::apply(&mut cmd, crate_dir)?;
     crate::enable::original_only(&mut cmd, &Manifest::load(crate_dir)?);
-    let output = crate::harness::watched(&mut cmd, &crate_dir.join(WORK_DIR), &cases);
-    crate::harness::read_driver_result(crate_dir, &out, "python", output)
+    let output =
+        crate::harness::watched_with_input(&mut cmd, &crate_dir.join(WORK_DIR), input, text);
+    crate::harness::read_sealed_result(crate_dir, &out, "python", &key, output)
 }
 
 pub fn bench(crate_dir: &Path, manifest: &Manifest, min_ms: u64) -> Result<Vec<BenchRow>> {
@@ -454,30 +448,35 @@ pub fn bench(crate_dir: &Path, manifest: &Manifest, min_ms: u64) -> Result<Vec<B
             )
         }))
         .collect();
-    let modules_path = RunFile::new(crate_dir, "bench-modules", "json")?;
-    std::fs::write(&modules_path.0, serde_json::to_string(&modules)?)?;
     let out = RunFile(crate::harness::fresh_result(crate_dir, "bench")?);
+    let key = crate::harness::result_key();
+    let input = crate::harness::driver_input(
+        serde_json::json!({
+            "result_key": key,
+            "out_path": crate::harness::utf8(&out.0)?,
+            "package_dir": crate::harness::utf8(&dir)?,
+            "name": name,
+            "sources": modules,
+            "min_ms": min_ms,
+        }),
+        &std::fs::read_to_string(&cases).with_context(|| format!("reading {}", cases.display()))?,
+    );
     let mut cmd = Command::new(python()?);
     crate::enable::original_only(&mut cmd, manifest);
-    run(cmd
-        .arg(&driver)
+    cmd.arg(&driver)
         .arg("bench")
-        .arg(&cases)
-        .arg(&out.0)
-        .arg(dir)
-        .arg(name)
-        .arg(&modules_path.0)
-        .arg(min_ms.to_string())
         .env("PYTHONHASHSEED", "0")
         // Recording must not leave `__pycache__` folders in the source tree.
-        .env("PYTHONDONTWRITEBYTECODE", "1"))?;
-    Ok(serde_json::from_str(&std::fs::read_to_string(&out.0)?)?)
+        .env("PYTHONDONTWRITEBYTECODE", "1");
+    let rows = crate::harness::run_bench_driver(&mut cmd, "python", input, &key, &out.0)?;
+    Ok(serde_json::from_str(&rows)?)
 }
 
 /// record / diff / bench for Python. Cases and markers match the Node scripts.
 pub const DRIVER_PY: &str = r#"
 import contextlib
 import dataclasses
+import hashlib
 import importlib
 import io
 import inspect
@@ -1392,14 +1391,17 @@ def same_effects(expected, actual, before, now, sort):
     return expected.get("stdout", "") == actual.get("stdout", "")
 
 
-def diff(cases_path, out_path, package_dir, name, key_order, sources_path=None, error_text="classes"):
+def read_input():
     # Read the whole input before loading the port, including module initialization.
-    with open(cases_path, encoding="utf-8") as stream:
-        recorded = stream.readlines()
+    settings = json.loads(sys.stdin.buffer.readline())
+    recorded = sys.stdin.buffer.read(settings.pop("size"))
+    return {**settings, "recorded": recorded.decode("utf-8").split("\n")}
+
+
+def diff(recorded, out_path, package_dir, name, key_order, sources=(), error_text="classes", result_key=""):
     mod = native(package_dir, name)
     # The original's packages stay importable, as they are in the app: a port raises the
     # original's own exception classes by importing them (`Err("pkg.errors.Bad: ...")`).
-    sources = json.load(open(sources_path, encoding="utf-8")) if sources_path else []
     for source in sources:
         directory = import_root(source)[0]
         if directory not in sys.path:
@@ -1467,14 +1469,16 @@ def diff(cases_path, out_path, package_dir, name, key_order, sources_path=None, 
             summary["mismatches"].append({"case_number": summary["total"], "fn": name_, "args": shown_args(c), "expected": expected, "actual": actual})
     if progress is not None:
         os.write(progress, b"end\n")
-    json.dump(summary, open(out_path, "w", encoding="utf-8"), ensure_ascii=False)
+    report = json.dumps(summary, ensure_ascii=False)
+    seal = hashlib.sha256((result_key + report + result_key).encode("utf-8")).hexdigest()
+    with open(out_path, "w", encoding="utf-8", newline="") as stream:
+        stream.write(f"{seal}\n{report}")
 
 
-def bench(cases_path, out_path, package_dir, name, modules_path, min_ms):
+def bench(recorded, out_path, package_dir, name, sources, min_ms, result_key):
     new = native(package_dir, name)
-    sources = json.load(open(modules_path, encoding="utf-8"))
     groups = {}
-    for line in open(cases_path, encoding="utf-8"):
+    for line in recorded:
         if line.strip():
             c = json.loads(line)
             groups.setdefault(c.get("class") or c["fn"], []).append(c)
@@ -1517,7 +1521,10 @@ def bench(cases_path, out_path, package_dir, name, modules_path, min_ms):
         original_ns, rust_ns = timed(old), timed(new, binding_name)
         label = f"class {key}" if cases[0].get("class") else key
         rows.append({"fn": label, "cases": len(cases), "original_ns": original_ns, "rust_ns": rust_ns, "speedup": original_ns / rust_ns})
-    json.dump(rows, open(out_path, "w", encoding="utf-8"))
+    report = json.dumps(rows)
+    seal = hashlib.sha256((result_key + report + result_key).encode("utf-8")).hexdigest()
+    with open(out_path, "w", encoding="utf-8", newline="") as stream:
+        stream.write(f"{seal}\n{report}")
 
 
 if __name__ == "__main__":
@@ -1527,11 +1534,11 @@ if __name__ == "__main__":
         record(*rest)
     elif mode == "diff":
         NATIVE_REPLAY = True
-        diff(*rest)
+        diff(**read_input())
     elif mode == "batch-errors":
         batch_errors()
     elif mode == "bench":
-        bench(rest[0], rest[1], rest[2], rest[3], rest[4], int(rest[5]))
+        bench(**read_input())
 "#;
 
 #[cfg(test)]
@@ -1559,6 +1566,31 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(text, DRIVER_PY);
         assert_eq!(left, ["driver.py"], "nothing but the driver is left");
+    }
+
+    #[test]
+    fn the_diff_driver_does_not_wait_for_the_end_of_its_input() {
+        if !crate::harness::test_support::runs("python3") {
+            return;
+        }
+        let dir = crate::app::temp_dir("open-input-python").unwrap();
+        let (driver, out) = (driver(&dir).unwrap(), dir.join("out.json"));
+        let input = crate::harness::driver_input(
+            serde_json::json!({"result_key": "k", "out_path": out, "package_dir": dir, "name": "json",
+                "key_order": "keep", "sources": [], "error_text": "classes"}),
+            "{\"fn\":\"dumps\",\"args\":[1],\"ok\":\"1\",\"post\":true}\n",
+        );
+        let ended = crate::harness::test_support::ends_with_open_input(
+            Command::new("python3").arg(&driver).arg("diff"),
+            &input,
+        );
+        let report = std::fs::read_to_string(&out);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(ended, "the driver waited for the end of its input");
+        let report = report.unwrap();
+        let report = crate::harness::sealed_report(&report, "k").unwrap();
+        let report: serde_json::Value = serde_json::from_str(report).unwrap();
+        assert_eq!(report["total"], 1, "{report}");
     }
 
     fn manifest(crate_name: &str) -> Manifest {
@@ -1996,25 +2028,22 @@ both = m.run_case(module, {"fn": "both", "args": []})
 out["stdout_and_return_surrogates"] = both["ok"] == {"$utf16": [0xD800]} and both["fx"]["stdout"] == "\ufffd"
 # The two calls display identically. Only the keyword call should be kept.
 import pathlib
-cases = pathlib.Path(sys.argv[1]).with_name("cases.jsonl")
-report = cases.with_name("diff.json")
+report = pathlib.Path(sys.argv[1]).with_name("diff.json")
 calls = [{"fn":"f", "args":[{"scale":2}], "ok":0},
          {"fn":"f", "args":[], "kwargs":{"scale":2}, "ok":0}]
-cases.write_text("\n\n".join(map(json.dumps, calls)), encoding="utf-8")
 m.native = lambda *_: types.SimpleNamespace(f=lambda *args, **kw: int(bool(kw)))
-m.diff(cases, report, None, "sample", "keep")
-verdict = json.loads(report.read_text(encoding="utf-8"))
+m.diff("\n\n".join(map(json.dumps, calls)).split("\n"), report, None, "sample", "keep")
+verdict = json.loads(report.read_text(encoding="utf-8").split("\n", 1)[1])
 out["keyword_position"] = verdict["failed"] == 1 and verdict["mismatches"][0]["case_number"] == 2
 # Both the argument and the result were plain dictionaries in earlier recordings.
 literal = {"$module": "wire", "$object": "Row", "attrs": {"x": 1}}
 calls = [{"fn": "ret", "args": [], "ok": literal},
          {"fn": "echo", "args": [literal], "ok": literal}]
-cases.write_text("\n".join(map(json.dumps, calls)), encoding="utf-8")
 m.native = lambda *_: types.SimpleNamespace(
     ret=lambda: literal, echo=lambda arg: arg if isinstance(arg, dict) else "other")
 m.NATIVE_REPLAY = True
-m.diff(cases, report, None, "sample", "keep")
-out["legacy_literal_replay"] = json.loads(report.read_text(encoding="utf-8"))["passed"] == 2
+m.diff(list(map(json.dumps, calls)), report, None, "sample", "keep")
+out["legacy_literal_replay"] = json.loads(report.read_text(encoding="utf-8").split("\n", 1)[1])["passed"] == 2
 from dataclasses import InitVar
 @dataclass
 class Seeded:

@@ -44,7 +44,7 @@ ortiga qo'yish mumkin; birliklarni P/Invoke orqali port qilish navbatda.
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | Tekshirilgan | json-server, Fuse.js, vercel/ms, x18n'ning `packages/core` |
 | [Python](/docs/languages/python) | Tekshirilgan | CPython 3.13'dagi `colorsys.py`: 2,400/2,400 |
-| [Go](/docs/languages/go) | Tekshirilgan | Go 1.24'dagi `path`: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | Tekshirilgan | Go 1.24'dagi `path`: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | Tekshirilgan | Ruby 3.3'dagi `shellwords.rb`: 1,617/1,617 |
 | [Java](/docs/languages/java) | Tekshirilgan | Fasad ortidagi JDK 21: 4,492/4,492 |
 | [C](/docs/languages/c) | Tekshirilgan | Fasad ortidagi glibc: bitta aniqlanmagan xatti-harakat holati olib tashlangandan keyin 1,859/1,859 |

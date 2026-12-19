@@ -43,7 +43,7 @@ C#도 같은 방식으로 프리뷰 단계입니다: `analyze`는 `.csproj` 프�
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | 검증됨 | json-server, Fuse.js, vercel/ms, x18n의 `packages/core` |
 | [Python](/docs/languages/python) | 검증됨 | CPython 3.13의 `colorsys.py`: 2,400/2,400 |
-| [Go](/docs/languages/go) | 검증됨 | Go 1.24의 `path`: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | 검증됨 | Go 1.24의 `path`: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | 검증됨 | Ruby 3.3의 `shellwords.rb`: 1,617/1,617 |
 | [Java](/docs/languages/java) | 검증됨 | 파사드 뒤의 JDK 21: 4,492/4,492 |
 | [C](/docs/languages/c) | 검증됨 | 파사드 뒤의 glibc: 정의되지 않은 동작 케이스 하나를 제외하고 1,859/1,859 |

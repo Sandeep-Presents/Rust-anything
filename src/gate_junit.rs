@@ -5,7 +5,7 @@ use std::io::{Read, Write};
 use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
-use rust_anything::{audit::Count, gate::HeldOutCounts};
+use rust_anything::{audit::Count, evidence::Outcome, gate::HeldOutCounts};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
@@ -52,6 +52,7 @@ struct Fixed {
 struct Check {
     name: String,
     passed: bool,
+    outcome: Option<Outcome>,
     #[serde(rename = "detail")]
     _detail: String,
     #[serde(rename = "fix")]
@@ -95,6 +96,12 @@ fn checks(input: &str) -> Result<Vec<Check>> {
             "invalid gate check name"
         );
         ensure!(names.insert(id), "duplicate gate check");
+        ensure!(
+            check
+                .outcome
+                .is_none_or(|o| (o == Outcome::Failed) != check.passed),
+            "gate check outcome disagrees with its verdict"
+        );
     }
     let failures = checks.iter().filter(|c| !c.passed).map(|c| &c.name);
     ensure!(
@@ -107,7 +114,9 @@ fn checks(input: &str) -> Result<Vec<Check>> {
     let failed = |name: &str| report.failed.iter().any(|check| check == name);
     let mut required = vec!["fmt", "clippy", "cargo test", "unsafe", "ported"];
     if names.contains("lifted") {
-        let replay = ["build", "behavior", "api", "batch", "held-out", "coverage"];
+        let replay = [
+            "build", "behavior", "api", "batch", "canary", "held-out", "coverage",
+        ];
         ensure!(
             !replay.iter().any(|id| names.contains(id)),
             "mixed lifted and bound gate checks"
@@ -188,18 +197,14 @@ fn checks(input: &str) -> Result<Vec<Check>> {
     }
     if let Some(raw) = report.held_out {
         let h: HeldOutCounts = object(raw.get())?;
-        let total = h
-            .fresh
-            .checked_add(h.explored)
-            .and_then(|n| n.checked_add(h.perturbed))
-            .context("invalid held-out total")?;
+        let total = h.compared().context("invalid held-out total")?;
         // Missing exports can fail this check even with zero mismatches.
         ensure!(
             names.contains("held-out")
                 && h.requested > 0
                 && h.failed.checked_add(h.accepted).is_some_and(|n| n <= total)
                 && (h.failed == 0 || failed("held-out"))
-                && (total > 0 || !failed("held-out")),
+                && (total > 0 || h.nondeterministic > 0 || h.changed > 0 || !failed("held-out")),
             "held-out counts disagree with the gate"
         );
     }
@@ -219,11 +224,13 @@ pub(crate) fn write(path: &Path) -> Result<()> {
     // Validate the entire report before emitting even a partial test suite.
     let checks = checks(rust_anything::lang::without_bom(&input))?;
     let failures = checks.iter().filter(|c| !c.passed).count();
+    let skipped = |c: &Check| c.outcome.is_some_and(Outcome::skipped);
+    let skips = checks.iter().filter(|c| skipped(c)).count();
     let mut out = std::io::stdout().lock();
     writeln!(out, r#"<?xml version="1.0" encoding="UTF-8"?>"#)?;
     writeln!(
         out,
-        r#"<testsuite name="rust-anything gate" tests="{}" failures="{failures}" errors="0">"#,
+        r#"<testsuite name="rust-anything gate" tests="{}" failures="{failures}" errors="0" skipped="{skips}">"#,
         checks.len()
     )?;
     for check in checks {
@@ -238,7 +245,14 @@ pub(crate) fn write(path: &Path) -> Result<()> {
             out,
             r#"  <testcase classname="rust-anything.gate" name="{name}""#
         )?;
-        if check.passed {
+        if skipped(&check) {
+            let why = if check.outcome == Some(Outcome::Unsupported) {
+                "Gate check not supported here"
+            } else {
+                "Gate check did not run"
+            };
+            writeln!(out, r#"><skipped message="{why}"/></testcase>"#)?;
+        } else if check.passed {
             writeln!(out, "/>")?;
         } else {
             writeln!(out, r#"><failure message="Gate check failed"/></testcase>"#)?;

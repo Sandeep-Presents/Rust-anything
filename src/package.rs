@@ -784,9 +784,11 @@ fn napi_files(
                 format!("npm/{key}/{lib}.{key}.node"),
                 Content::Copy(built.clone()),
             ));
-            if crate::harness::sources_newer_than(crate_dir, &built) {
+            if crate::harness::sources_newer_than(crate_dir, &built)
+                || crate::built_from::require_current(crate_dir, manifest).is_err()
+            {
                 notes.push(format!(
-                    "{} is older than the crate's sources; run `rust-anything build {}` and \
+                    "{} was not built from the crate's current sources; run `rust-anything build {}` and \
                      package again",
                     built.display(),
                     crate::app::cli_path(crate_dir)

@@ -1,5 +1,5 @@
 ---
-title: Porting guide
+title: How to port code to Rust
 description: "What Shopify's Ruby to Rust rewrite teaches about writing a port: exact output and Hyrum's law, errors, finding new cases, behavior beyond output, patterns that make the wrong port hard to write, and when to port a whole path."
 ---
 

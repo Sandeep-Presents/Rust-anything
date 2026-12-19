@@ -1,5 +1,5 @@
 ---
-title: Port a whole app
+title: Port a whole app to Rust
 description: From the first recording to a pure Rust binary. The goal is a Rust app that behaves like the original, with the original kept as reference.
 ---
 

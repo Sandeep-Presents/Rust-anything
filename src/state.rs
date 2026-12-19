@@ -29,10 +29,11 @@ pub fn schema(command: &str) -> String {
 }
 
 /// The commands whose JSON carries a `schema`, for `--version --json`.
-pub const SCHEMAS: [&str; 25] = [
+pub const SCHEMAS: [&str; 26] = [
     "batch-sweep",
     "coverage",
     "mutate",
+    "equiv",
     "confidence",
     "next",
     "contract",
@@ -341,6 +342,9 @@ pub struct Stamp {
     pub at: String,
     /// [`port_version`] of the crate it ran on.
     pub port: String,
+    /// The rust-anything, toolchain and settings that made a receipt, as one hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verifier_id: Option<String>,
 }
 
 impl Stamp {
@@ -355,6 +359,15 @@ impl Stamp {
             schema: schema(command),
             at: now(),
             port,
+            verifier_id: None,
+        }
+    }
+
+    /// A stamp for a result other commands will rely on: it also names what made it.
+    pub(crate) fn receipt(crate_dir: &Path, command: &str) -> Stamp {
+        Stamp {
+            verifier_id: crate::verifier::id(crate_dir),
+            ..Stamp::new(crate_dir, command)
         }
     }
 }
@@ -399,6 +412,13 @@ fn write_whole(path: &Path, text: &str) -> std::io::Result<()> {
         .inspect_err(|_| {
             let _ = std::fs::remove_file(&tmp);
         })
+}
+
+/// Whether the rust-anything, toolchain and settings in effect now made this saved result.
+pub(crate) fn same_verifier(crate_dir: &Path, saved: &serde_json::Value) -> bool {
+    saved["verifier_id"]
+        .as_str()
+        .is_some_and(|made_by| crate::verifier::id(crate_dir).as_deref() == Some(made_by))
 }
 
 pub fn load<T: DeserializeOwned>(crate_dir: &Path, rel: &str) -> Option<T> {
@@ -636,6 +656,7 @@ mod tests {
             r#"{"fn":"add","args":[1,2],"ok":3,"post":true}"#,
         )
         .unwrap();
+        crate::built_from::record(dir).unwrap();
         let default = replay_id_for_run(dir, &[]).unwrap();
         assert_eq!(replay_id(dir).unwrap(), default);
         assert!(replay_id_for_run(dir, &args).is_none());

@@ -117,7 +117,7 @@ export default function Hero({ t, locale = 'en' }: { t: Messages['hero']; locale
             </span>
           </a>
           <h1 id="hero-title">
-            {t.title1}
+            {t.title1}{' '}
             <span className="line2">{t.title2}</span>
           </h1>
           <p className="sub">{t.sub}</p>
@@ -147,7 +147,7 @@ export default function Hero({ t, locale = 'en' }: { t: Messages['hero']; locale
                 <rect pathLength={100} />
               </svg>
               <span className="walker">
-                <img src="/logo-mark.png" alt="" width={16} height={16} />
+                <img src="/logo-mark-96.webp" alt="" width={16} height={16} />
               </span>
             </span>
             <div className="agent-head">
@@ -203,7 +203,7 @@ export default function Hero({ t, locale = 'en' }: { t: Messages['hero']; locale
 
               <div className="flow-core">
                 <div className="flow-core-title">
-                  <img src="/logo-mark.png" width={22} height={22} alt="" />
+                  <img src="/logo-mark-96.webp" width={22} height={22} alt="" />
                   <span>
                     <span className="rust">Rust</span> Anything
                   </span>

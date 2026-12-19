@@ -13,10 +13,14 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::bridge::{Kind, Manifest};
-use crate::{contract, harness, process, recording, state};
+use crate::{contract, equiv, harness, process, recording, shrink, state};
 
 mod edits;
-mod stage;
+pub(crate) mod stage;
+
+const HUNT_INPUTS: &str = ".rust-anything/hunt-inputs.jsonl";
+const HUNT_CASES: usize = 100;
+const HUNT_SEED: u64 = 1;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -35,6 +39,25 @@ pub struct Mutant {
     pub status: Status,
     pub detail: String,
     pub mismatches: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hunt: Option<Hunt>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Hunted {
+    Found,
+    OnlyFails,
+    NotFound,
+    Inconclusive,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct Hunt {
+    pub outcome: Hunted,
+    pub tried: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<usize>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -52,6 +75,10 @@ pub struct Report {
     pub inconclusive: usize,
     pub mutants: Vec<Mutant>,
     pub passed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hunt_inputs: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep: Option<String>,
     /// Set only by the caller that persists the completed experiment.
     #[serde(default)]
     pub saved: bool,
@@ -64,14 +91,32 @@ pub fn text(report: &Report) -> String {
     )];
     for mutant in &report.mutants {
         lines.push(format!("  {} — {}", mutant.label, mutant.detail));
+        if let Some(hunt) = &mutant.hunt {
+            let line = hunt.line.unwrap_or_default();
+            lines.push(match hunt.outcome {
+                Hunted::Found => format!("    told apart by the input on line {line}"),
+                Hunted::OnlyFails => {
+                    format!("    fails on the input on line {line}, where the port answers")
+                }
+                Hunted::NotFound => format!(
+                    "    no input found in {} new ones. Others may tell them apart",
+                    hunt.tried
+                ),
+                Hunted::Inconclusive => "    the new inputs could not be compared".into(),
+            });
+        }
     }
-    if report.surviving > 0 {
+    if let (Some(file), Some(keep)) = (&report.hunt_inputs, &report.keep) {
+        lines.push(format!(
+            "The inputs are in {file}. The recording is unchanged. To record them with the original and add them:\n  {keep}"
+        ));
+    } else if report.surviving > 0 {
         lines.push("Review surviving changes. Add inputs that distinguish them, or check whether they are equivalent.".into());
     }
     lines.join("\n")
 }
 
-fn no_interrupted_recording(dir: &Path) -> Result<()> {
+pub(crate) fn no_interrupted_recording(dir: &Path) -> Result<()> {
     ensure!(
         !dir.join(harness::WORK_DIR)
             .join("fuzz-restore")
@@ -81,8 +126,8 @@ fn no_interrupted_recording(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn ensure_active() -> Result<()> {
-    ensure!(!crate::mcp::cancelled(), "mutation testing was cancelled");
+pub(crate) fn ensure_active() -> Result<()> {
+    ensure!(!crate::mcp::cancelled(), "the run was cancelled");
     Ok(())
 }
 
@@ -115,7 +160,8 @@ fn verify(copy: &Path, manifest: &Manifest, digest: &str) -> Result<usize> {
 
 /// Shared dependencies are fine. A fresh bridge artifact is mandatory, including
 /// when Cargo's timestamp check sees two writes in the same clock tick.
-fn build(dir: &Path, target: &Path, lib: &str) -> Result<bool> {
+pub(crate) fn build(dir: &Path, target: &Path, manifest: &Manifest) -> Result<bool> {
+    let lib = manifest.lib_name();
     let mut cmd = Command::new("cargo");
     cmd.current_dir(dir)
         .args([
@@ -129,6 +175,17 @@ fn build(dir: &Path, target: &Path, lib: &str) -> Result<bool> {
         .arg(target)
         .env("CARGO_TARGET_DIR", target)
         .env_remove("CARGO_BUILD_BUILD_DIR");
+    if manifest.kind == Kind::Pyo3 {
+        let cargo = fs::read_to_string(dir.join("Cargo.toml"))?
+            .parse()
+            .context("parsing Cargo.toml")?;
+        if crate::codegen::has_python_module_feature(&cargo) {
+            cmd.args(["--features", crate::codegen::PYTHON_MODULE]);
+        }
+        if let Some(python) = crate::harness_py::pyo3_python(manifest.kind)? {
+            cmd.env("PYO3_PYTHON", python);
+        }
+    }
     let started = SystemTime::now();
     let output = process::output(&mut cmd, process::BUILD)?;
     let cargo = dir.join("Cargo.toml");
@@ -182,8 +239,37 @@ fn build(dir: &Path, target: &Path, lib: &str) -> Result<bool> {
             .contains(port.to_str().context("non-UTF-8 temporary path")?),
         "Cargo did not compile the trial's src/port.rs"
     );
-    harness::install_dated(&built, &dir.join(format!("{lib}.node")), dir, started)?;
+    let installed = if manifest.kind == Kind::Pyo3 {
+        let native = crate::harness_py::native_file(dir, manifest);
+        fs::create_dir_all(native.parent().context("no package folder")?)?;
+        native
+    } else {
+        dir.join(format!("{lib}.node"))
+    };
+    harness::install_dated(&built, &installed, dir, started)?;
+    crate::built_from::record(dir)?;
     Ok(true)
+}
+
+pub(crate) fn digest(source: &str) -> String {
+    let hash = Sha256::digest(source);
+    hash.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+pub(crate) fn lock_dependencies(dir: &Path) -> Result<()> {
+    if !dir.join("Cargo.lock").try_exists()? {
+        let out = process::output(
+            Command::new("cargo")
+                .arg("generate-lockfile")
+                .current_dir(dir),
+            process::BUILD,
+        )?;
+        ensure!(
+            out.success(),
+            "could not resolve dependencies for the private mutation build"
+        );
+    }
+    Ok(())
 }
 
 fn successful(actual: &Value) -> bool {
@@ -279,7 +365,7 @@ fn custom_batches(manifest: &Manifest, source: &str) -> Result<Vec<(String, bool
 struct Trial<'a> {
     template: &'a Path,
     root: &'a Path,
-    lib: &'a str,
+    manifest: &'a Manifest,
     cases: usize,
     digest: &'a str,
     batches: &'a [(String, bool)],
@@ -287,7 +373,7 @@ struct Trial<'a> {
 }
 
 impl Trial<'_> {
-    fn run(&self, index: usize, source: &str) -> Result<(Status, usize)> {
+    fn run(&self, index: usize, source: &str) -> Result<(Status, usize, harness::Scratch)> {
         let dir = self.root.join(format!("trial-{index}"));
         fs::create_dir(&dir)?;
         let trial = harness::Scratch(dir);
@@ -303,8 +389,8 @@ impl Trial<'_> {
         );
         let inputs = state::evidence_id(dir)?;
         let target = self.root.join("target");
-        if !build(dir, &target, self.lib)? {
-            return Ok((Status::Invalid, 0));
+        if !build(dir, &target, self.manifest)? {
+            return Ok((Status::Invalid, 0, trial));
         }
         ensure!(
             state::evidence_id(dir)? == inputs,
@@ -337,14 +423,101 @@ impl Trial<'_> {
             state::evidence_id(dir)? == inputs,
             "replay changed the trial inputs"
         );
-        classify(diff, self.cases)
+        let (status, mismatches) = classify(diff, self.cases)?;
+        Ok((status, mismatches, trial))
+    }
+}
+
+struct Hunter<'a> {
+    port: equiv::Side<'a>,
+    asked: equiv::Answered,
+    signatures: shrink::Signatures<'a>,
+    found: Vec<String>,
+}
+
+impl<'a> Hunter<'a> {
+    fn new(
+        dir: &Path,
+        copy: harness::Scratch,
+        manifest: &'a Manifest,
+        ports: &[&str],
+    ) -> Result<Self> {
+        let recorded = equiv::recorded_inputs(copy.path(), dir)?;
+        let inputs = equiv::new_inputs(dir, manifest, ports, HUNT_CASES, HUNT_SEED, &recorded)?;
+        let port = equiv::Side {
+            dir: copy,
+            manifest,
+        };
+        let asked = port.answered(&inputs)?;
+        Ok(Self {
+            port,
+            asked,
+            signatures: shrink::Signatures::of(manifest)?,
+            found: Vec::new(),
+        })
+    }
+
+    fn hunt(&mut self, copy: harness::Scratch) -> Result<Hunt> {
+        let mutant = equiv::Side {
+            dir: copy,
+            manifest: self.port.manifest,
+        };
+        let differ = mutant.compare(&self.asked)?.differ;
+        let answers = |d: &equiv::Difference| {
+            d.actual
+                .as_ref()
+                .is_some_and(|actual| returned(self.asked.answer(d.index), actual))
+        };
+        let tried = self.asked.cases.len();
+        let (outcome, input) = if let Some(d) = differ.iter().find(|d| answers(d))
+            && let Some(actual) = &d.actual
+        {
+            let from = (
+                &self.asked.cases[d.index],
+                self.asked.answer(d.index),
+                actual,
+            );
+            let small = equiv::smaller(&self.port, &mutant, &self.signatures, from, &returned);
+            (Hunted::Found, small)
+        } else if let Some(d) = differ.first() {
+            (Hunted::OnlyFails, self.asked.cases[d.index].clone())
+        } else {
+            let outcome = if tried == 0 {
+                Hunted::Inconclusive
+            } else {
+                Hunted::NotFound
+            };
+            return Ok(Hunt {
+                outcome,
+                tried,
+                line: None,
+            });
+        };
+        let mut input = input;
+        if let Some(fields) = input.as_object_mut() {
+            fields.shift_remove("module");
+        }
+        let input = input.to_string();
+        let line = self
+            .found
+            .iter()
+            .position(|i| *i == input)
+            .unwrap_or_else(|| {
+                self.found.push(input);
+                self.found.len() - 1
+            });
+        Ok(Hunt {
+            outcome,
+            tried,
+            line: Some(line + 1),
+        })
     }
 }
 
 /// With no variants, make at most `limit` deterministic edits. Explicit files
 /// replace the complete port, one per trial. Never execute a variant until the
 /// unmodified bridge has been rebuilt and passed the very same replay.
-pub fn run(dir: &Path, limit: usize, variants: &[PathBuf]) -> Result<Report> {
+pub fn run(dir: &Path, limit: usize, variants: &[PathBuf], hunt: bool) -> Result<Report> {
     let dir = dir.canonicalize().context("locating the bridge")?;
     no_interrupted_recording(&dir)?;
     let manifest = Manifest::load(&dir)?;
@@ -375,23 +548,12 @@ pub fn run(dir: &Path, limit: usize, variants: &[PathBuf]) -> Result<Report> {
         loader.contains(&format!("require('./{lib}.node')")),
         "expected a generated N-API loader"
     );
-    if !template.join("Cargo.lock").try_exists()? {
-        let out = process::output(
-            Command::new("cargo")
-                .arg("generate-lockfile")
-                .current_dir(&template),
-            process::BUILD,
-        )?;
-        ensure!(
-            out.success(),
-            "could not resolve dependencies for the private mutation build"
-        );
-    }
+    lock_dependencies(&template)?;
     let template_inputs = state::evidence_id(&template)?;
     let trial = Trial {
         template: &template,
         root,
-        lib: &lib,
+        manifest: &manifest,
         cases,
         digest: &sha256,
         batches: &batches,
@@ -400,24 +562,45 @@ pub fn run(dir: &Path, limit: usize, variants: &[PathBuf]) -> Result<Report> {
     ensure_active()?;
     let baseline = trial.run(0, &source);
     ensure_active()?;
-    match baseline.context("mutation baseline failed")? {
-        (Status::Surviving, _) => {}
-        (Status::Invalid, _) => {
+    let unchanged = match baseline.context("mutation baseline failed")? {
+        (Status::Surviving, _, copy) => copy,
+        (Status::Invalid, ..) => {
             bail!("mutation baseline did not compile. Fix the port before testing mutations")
         }
-        (_, failures) => bail!(
+        (_, failures, _) => bail!(
             "mutation baseline differs on {failures} of {cases} calls. Fix the port before testing mutations"
         ),
-    }
+    };
+    let found_before = dir.join(HUNT_INPUTS);
+    let mut hunter = if hunt {
+        let given: Vec<String> = changes
+            .iter()
+            .filter(|_| !variants.is_empty())
+            .map(|edit| edit.apply(&source))
+            .collect();
+        let ports: Vec<&str> = std::iter::once(source.as_str())
+            .chain(given.iter().map(String::as_str))
+            .collect();
+        match fs::remove_file(&found_before) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        }
+        Some(
+            Hunter::new(&dir, unchanged, &manifest, &ports)
+                .context("asking the port about new inputs")?,
+        )
+    } else {
+        None
+    };
 
     let mut mutants = Vec::new();
     let mut seen = std::collections::BTreeSet::new();
     for (i, edit) in changes.into_iter().enumerate() {
         ensure_active()?;
         let changed = edit.apply(&source);
-        let hash = Sha256::digest(&changed);
+        let hash = digest(&changed);
         // Removing either inversion from !!flag would produce the same trial.
-        if !seen.insert(hash) {
+        if !seen.insert(hash.clone()) {
             continue;
         }
         let result = trial.run(i + 1, &changed);
@@ -425,8 +608,11 @@ pub fn run(dir: &Path, limit: usize, variants: &[PathBuf]) -> Result<Report> {
         ensure_active()?;
         let (status, mismatches) = result
             .as_ref()
-            .copied()
-            .unwrap_or((Status::Inconclusive, 0));
+            .map_or((Status::Inconclusive, 0), |r| (r.0, r.1));
+        let (result, copy) = match result {
+            Ok((.., copy)) => (Ok(()), Some(copy)),
+            Err(error) => (Err(error), None),
+        };
         let detail = match status {
             Status::Detected => format!("detected by {mismatches} of {cases} calls"),
             Status::Surviving => "survived every recorded call".into(),
@@ -450,11 +636,22 @@ pub fn run(dir: &Path, limit: usize, variants: &[PathBuf]) -> Result<Report> {
         };
         mutants.push(Mutant {
             label: edit.label,
-            sha256: hash.iter().map(|b| format!("{b:02x}")).collect(),
+            sha256: hash,
             status,
             detail,
             mismatches,
+            hunt: hunter
+                .as_mut()
+                .zip(copy.filter(|_| status == Status::Surviving))
+                .map(|(hunter, copy)| {
+                    hunter.hunt(copy).unwrap_or(Hunt {
+                        outcome: Hunted::Inconclusive,
+                        tried: 0,
+                        line: None,
+                    })
+                }),
         });
+        ensure_active()?;
     }
 
     no_interrupted_recording(&dir)?;
@@ -472,6 +669,24 @@ pub fn run(dir: &Path, limit: usize, variants: &[PathBuf]) -> Result<Report> {
     let count = |status| mutants.iter().filter(|m| m.status == status).count();
     let detected = count(Status::Detected);
     ensure_active()?;
+    let found = hunter.map_or_else(Vec::new, |h| h.found);
+    let (mut hunt_inputs, mut keep) = (None, None);
+    if !found.is_empty() {
+        fs::create_dir_all(dir.join(harness::WORK_DIR))?;
+        fs::write(&found_before, found.join("\n") + "\n")
+            .with_context(|| format!("writing {}", found_before.display()))?;
+        let print = if cfg!(windows) { "cmd /c type" } else { "cat" };
+        let print = format!(
+            "{print} {}",
+            crate::app::shell_quote(&found_before.to_string_lossy())
+        );
+        hunt_inputs = Some(found_before.to_string_lossy().into_owned());
+        keep = Some(format!(
+            "rust-anything fuzz {} --generator {} --explore-states 0 --keep=all",
+            crate::app::cli_path(&dir),
+            crate::app::shell_quote(&print)
+        ));
+    }
     Ok(Report {
         schema: state::schema("mutate"),
         at: state::now(),
@@ -485,6 +700,8 @@ pub fn run(dir: &Path, limit: usize, variants: &[PathBuf]) -> Result<Report> {
         inconclusive: count(Status::Inconclusive),
         passed: detected > 0 && detected == mutants.len(),
         saved: false,
+        hunt_inputs,
+        keep,
         mutants,
     })
 }

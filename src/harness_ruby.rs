@@ -458,7 +458,8 @@ mod tests {
         std::fs::write(native_file(&root, &m), b"").unwrap();
         assert_eq!(built_file(&root, &m), Some(native_file(&root, &m)));
         assert!(need_built(&root, &m).is_ok());
-        assert!(crate::harness::ensure_built(&root, &m).is_ok());
+        let unknown = crate::harness::ensure_built(&root, &m).unwrap_err();
+        assert!(unknown.to_string().contains("no record of the sources"));
         let _ = std::fs::remove_dir_all(&root);
     }
 

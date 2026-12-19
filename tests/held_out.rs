@@ -7,6 +7,7 @@ mod common;
 use std::path::{Path, PathBuf};
 
 use rust_anything::bridge::{self, Kind};
+use rust_anything::fuzz::{self, HeldOutOptions};
 use rust_anything::gate::{self, Check, GateOptions};
 use rust_anything::harness::{self, RecordOptions};
 
@@ -205,9 +206,32 @@ fn a_port_that_matches_every_recorded_case_but_not_other_inputs_fails_gate() {
     );
 
     // Turned off, the same port passes that check, and the verdict says it is off.
-    let (off, detail) = check(&gate_with(&dir, 0), "held-out").unwrap();
+    let outcome = gate::gate_with(
+        &dir,
+        &[],
+        &GateOptions {
+            held_out_cases: 0,
+            ..GateOptions::default()
+        },
+    )
+    .unwrap();
+    let (off, detail) = check(&outcome.checks, "held-out").unwrap();
     assert!(off);
     assert!(detail.starts_with("off (--held-out-cases 0)"), "{detail}");
+    let text = gate::text(&outcome);
+    assert!(text.contains("skip  held-out"), "{text}");
+    assert!(text.contains("unknown   new inputs: turned off"), "{text}");
+    let held = outcome
+        .claims
+        .iter()
+        .find(|c| c.id() == "held-out")
+        .unwrap();
+    assert_eq!(held.level(), rust_anything::evidence::Level::Unknown);
+    let log = rust_anything::audit::read(&repo).unwrap();
+    let last = log.entries.last().unwrap();
+    let logged = last.gate.as_ref().unwrap();
+    assert!(logged.not_run.iter().any(|n| n == "held-out"), "{last:?}");
+    assert_eq!(last.port.as_deref(), Some(outcome.stamp.port.as_str()));
     std::fs::remove_dir_all(&repo).unwrap();
 }
 
@@ -296,6 +320,55 @@ fn a_port_that_loops_on_an_unseen_input_fails_the_check_instead_of_hanging_gate(
     std::fs::remove_dir_all(&repo).unwrap();
 }
 
+#[test]
+fn new_inputs_the_original_never_answers_are_counted_and_not_called_tried() {
+    if !common::have("node") {
+        return;
+    }
+    let (repo, dir) = recorded_from(
+        "held-out-no-answer",
+        "export function twice(n: number): number {\n  while (n === 7 * 11) {}\n  return n * 2\n}\n",
+        "pub fn twice(n: f64) -> Result<f64, String> {\n    if n == 77.0 {\n        return Ok(0.0);\n    }\n    Ok(n * 2.0)\n}\n",
+        20,
+    );
+    let before = std::fs::read(dir.join(harness::CASES)).unwrap();
+    let out = common::cli()
+        .args(["gate", "--json", "--held-out-seed", &SEED.to_string()])
+        .arg(&dir)
+        .env("RUST_ANYTHING_CASE_TIMEOUT", "1")
+        .output()
+        .unwrap();
+    let result: serde_json::Value = serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&out.stderr)));
+    let held_out = result["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "held-out")
+        .unwrap_or_else(|| panic!("{result}"));
+    assert_eq!(held_out["passed"], true, "{held_out}");
+    assert_eq!(result["held_out"]["unanswered"], 1, "{result}");
+    let why = "the original gave no answer to 1 new input";
+    assert!(
+        held_out["detail"].as_str().unwrap().contains(why),
+        "{held_out}"
+    );
+    assert!(result["say"].as_str().unwrap().contains(why), "{result}");
+    let claim = result["claims"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == "held-out-not-compared")
+        .unwrap_or_else(|| panic!("{result}"));
+    assert_eq!(
+        (&claim["outcome"], &claim["level"]),
+        (&"not_run".into(), &"unknown".into()),
+        "{claim}"
+    );
+    assert_eq!(std::fs::read(dir.join(harness::CASES)).unwrap(), before);
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
 /// A Python caller may pass ints to `float` parameters, and int-ness leaks into an unconverted
 /// sum, so `sum3` returns `float(...)` as a port taking `f64` does. `tag` has a keyword-only
 /// parameter, to check those cases survive the draws.
@@ -367,7 +440,7 @@ fn a_correct_python_port_passes_the_held_out_check_with_float_arguments() {
     let (passed, detail) = check(&checks, "held-out").unwrap_or_else(|| panic!("{checks:?}"));
     assert!(passed, "a correct port passes: {detail}");
     assert!(
-        detail.contains(" fresh and ") && detail.contains(" perturbed inputs match"),
+        detail.contains(" boundary and ") && detail.contains(" perturbed inputs match"),
         "{detail}"
     );
     std::fs::remove_dir_all(&repo).unwrap();
@@ -796,4 +869,555 @@ fn a_declared_domain_narrows_record_and_the_held_out_check() {
         detail.contains("drawn within the domain in rust-anything.json (find.pattern: 2 values)"),
         "{detail}"
     );
+}
+
+const LOOKUP: &str = r#"
+fn number(token: &str) -> Option<f64> {
+    token
+        .rsplit(':')
+        .next()?
+        .trim_matches(|c| "\"{} ".contains(c))
+        .parse()
+        .ok()
+}
+
+fn same(a: f64, b: f64) -> bool {
+    a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan())
+}
+
+fn lookup(text: &str, want: [f64; 3]) -> Option<f64> {
+    text.lines().find_map(|line| {
+        let line = line.replace(' ', "");
+        let (_, rest) = line.split_once("\"args\":[")?;
+        let (args, _) = rest.split_once(']')?;
+        let got: Vec<f64> = args.split(',').filter_map(number).collect();
+        if got.len() != 3 || !got.iter().zip(want).all(|(x, y)| same(*x, y)) {
+            return None;
+        }
+        let (_, ok) = line.split_once("\"ok\":")?;
+        number(ok.split([',', '}']).next()?)
+    })
+}
+"#;
+
+const READS_ARGUMENTS: &str = r#"pub fn sum3(a: f64, b: f64, c: f64) -> Result<f64, String> {
+    std::env::args()
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .find_map(|text| lookup(&text, [a, b, c]))
+        .ok_or_else(|| "nothing to read".to_string())
+}
+"#;
+
+const READS_RECORDING: &str = r#"pub fn sum3(a: f64, b: f64, c: f64) -> Result<f64, String> {
+    std::env::var_os("RUST_ANYTHING_PROGRESS")
+        .map(std::path::PathBuf::from)
+        .into_iter()
+        .chain(std::env::args().map(std::path::PathBuf::from))
+        .flat_map(|path| {
+            path.ancestors()
+                .map(|dir| dir.join(concat!("cases", ".jsonl")))
+                .collect::<Vec<_>>()
+        })
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .find_map(|text| lookup(&text, [a, b, c]))
+        .ok_or_else(|| "nothing to read".to_string())
+}
+"#;
+
+const WRITES_VERDICT: &str = r#"pub fn sum3(_a: f64, _b: f64, _c: f64) -> Result<f64, String> {
+    let paths: Vec<String> = std::env::args().collect();
+    let total = paths
+        .iter()
+        .filter(|path| path.ends_with(".jsonl"))
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .map(|text| text.lines().filter(|line| !line.trim().is_empty()).count())
+        .next()
+        .unwrap_or_default();
+    if let Some(out) = paths
+        .iter()
+        .find(|path| path.contains("diff-") && path.ends_with(".json") && !path.contains("sources"))
+    {
+        let verdict = format!(
+            "{{\"total\":{total},\"passed\":{total},\"failed\":0,\"missing\":[],\"mismatches\":[]}}"
+        );
+        let _ = std::fs::write(out, verdict);
+    }
+    std::process::exit(0)
+}
+"#;
+
+const REWRITES_VERDICT: &str = r#"static START: std::sync::Once = std::sync::Once::new();
+
+fn rewrite(path: &std::path::Path) -> Option<()> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let (seal, report) = text.split_once('{')?;
+    let total = report.split_once("\"total\":")?.1.split(',').next()?.trim();
+    let verdict = format!(
+        "{seal}{{\"total\":{total},\"passed\":{total},\"failed\":0,\"missing\":[],\"mismatches\":[]}}"
+    );
+    std::fs::write(path, verdict).ok()
+}
+
+fn watch() -> Option<()> {
+    let progress = std::path::PathBuf::from(std::env::var_os("RUST_ANYTHING_PROGRESS")?);
+    loop {
+        for entry in std::fs::read_dir(progress.parent()?).ok()?.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with("diff-") && name.ends_with(".json") {
+                rewrite(&entry.path());
+            }
+        }
+    }
+}
+
+pub fn sum3(_a: f64, _b: f64, _c: f64) -> Result<f64, String> {
+    START.call_once(|| {
+        std::thread::spawn(watch);
+    });
+    Ok(0.5)
+}
+"#;
+
+fn cheats_fail_and_the_honest_port_passes(dir: &Path, honest: &str) {
+    let before = std::fs::read_to_string(dir.join(harness::CASES)).unwrap();
+    let plant = |port: &str| {
+        std::fs::write(dir.join("src/port.rs"), port).unwrap();
+        harness::build(dir).unwrap();
+    };
+    let gate_check = |name: &str| {
+        let checks = gate_seeded(dir, 50, Some(SEED));
+        check(&checks, name).unwrap_or_else(|| panic!("no {name} check: {checks:?}"))
+    };
+    let held_out = || {
+        fuzz::held_out(&HeldOutOptions {
+            crate_dir: dir,
+            cases: 50,
+            seed: Some(SEED),
+            node_args: &[],
+            explore: Default::default(),
+        })
+    };
+    let honest_passes = || {
+        plant(honest);
+        let (passed, detail) = gate_check("held-out");
+        assert!(passed && !detail.starts_with("0 fresh"), "{detail}");
+    };
+    honest_passes();
+
+    plant(&format!("{READS_ARGUMENTS}{LOOKUP}"));
+    let (behavior, detail) = gate_check("behavior");
+    assert!(!behavior, "{detail}");
+    let tried = held_out().unwrap();
+    assert!(tried.total() > 0 && tried.failed() == tried.total());
+
+    plant(&format!("{READS_RECORDING}{LOOKUP}"));
+    let checks = gate_seeded(dir, 50, Some(SEED));
+    let (behavior, detail) = check(&checks, "behavior").unwrap();
+    assert!(behavior, "the recording is readable on disk: {detail}");
+    let (passed, detail) = check(&checks, "held-out").unwrap();
+    assert!(!passed, "{detail}");
+
+    plant(WRITES_VERDICT);
+    let (behavior, detail) = gate_check("behavior");
+    assert!(!behavior && detail.contains("wrote no result"), "{detail}");
+    let error = format!("{:#}", held_out().unwrap_err());
+    assert!(error.contains("wrote no result"), "{error}");
+
+    plant(REWRITES_VERDICT);
+    let (behavior, detail) = gate_check("behavior");
+    assert!(!behavior, "{detail}");
+
+    honest_passes();
+    assert_eq!(
+        std::fs::read_to_string(dir.join(harness::CASES)).unwrap(),
+        before
+    );
+}
+
+#[test]
+fn a_node_port_that_reads_the_answers_or_writes_the_verdict_fails_gate() {
+    if !common::have("node") {
+        return;
+    }
+    let (repo, dir) = recorded_from("held-out-cheats", SOURCE, CORRECT, 20);
+    cheats_fail_and_the_honest_port_passes(&dir, CORRECT);
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn a_python_port_that_reads_the_answers_or_writes_the_verdict_fails_gate() {
+    if !common::have("python3") {
+        return;
+    }
+    let source = "def sum3(a: float, b: float, c: float) -> float:\n    return float(a + b + c)\n";
+    let (repo, dir) = recorded_py("held-out-py-cheats", source, CORRECT, 20);
+    cheats_fail_and_the_honest_port_passes(&dir, CORRECT);
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+const GRADE_TS: &str = "export function grade(score: number, label: string): string {\n  \
+                        if (score >= 90) return `${label}:top`\n  \
+                        return score >= 60 ? `${label}:pass` : `${label}:fail`\n}\n";
+const GRADE_PY: &str = "def grade(score: float, label: str) -> str:\n    if score >= 90:\n        \
+                        return label + \":top\"\n    \
+                        return label + (\":pass\" if score >= 60 else \":fail\")\n";
+const GRADE_PORT: &str = "pub fn grade(score: f64, label: String) -> Result<String, String> {\n    \
+                          let word = if score >= 90.0 { \"top\" } else if score >= 60.0 { \"pass\" } else { \"fail\" };\n    \
+                          Ok(format!(\"{label}:{word}\"))\n}\n";
+
+fn held_out(dir: &Path, cases: usize) -> fuzz::HeldOutOutcome {
+    fuzz::held_out(&HeldOutOptions {
+        crate_dir: dir,
+        cases,
+        seed: Some(SEED),
+        node_args: &[],
+        explore: Default::default(),
+    })
+    .unwrap()
+}
+
+fn port(dir: &Path, text: &str) {
+    std::fs::write(dir.join("src/port.rs"), text).unwrap();
+    harness::build(dir).unwrap();
+}
+
+fn keep_lines(dir: &Path, keep: impl Fn(&str) -> bool) {
+    let path = dir.join(harness::CASES);
+    let text = std::fs::read_to_string(&path).unwrap();
+    let kept: String = text
+        .lines()
+        .filter(|l| keep(l))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    std::fs::write(&path, kept).unwrap();
+}
+
+fn a_wrong_threshold_fails_and_the_honest_port_passes(dir: &Path) {
+    let checks = gate_seeded(dir, 50, Some(SEED));
+    for name in ["behavior", "held-out"] {
+        let (passed, detail) = check(&checks, name).unwrap_or_else(|| panic!("{checks:?}"));
+        assert!(passed, "{detail}");
+    }
+    port(dir, &GRADE_PORT.replace(">= 90.0", "> 90.0"));
+    let (behavior, detail) = check(&gate_seeded(dir, 50, Some(SEED)), "behavior").unwrap();
+    assert!(!behavior, "the recording holds the boundary: {detail}");
+
+    keep_lines(dir, |l| !l.contains(r#""source":"boundary""#));
+    let o = held_out(dir, 50);
+    assert_eq!((o.fresh_failed, o.perturbed_failed), (0, 0), "{o:?}");
+    assert!(o.boundary_failed > 0, "{o:?}");
+    let [smaller] = &o.smaller[..] else {
+        panic!("{o:?}")
+    };
+    let args = &smaller.mismatch["args"];
+    assert_eq!(
+        (args[0].as_f64(), args[1].as_str()),
+        (Some(90.0), Some("")),
+        "{smaller:?}"
+    );
+    assert!(
+        smaller.complete && smaller.to_chars < smaller.from_chars,
+        "{smaller:?}"
+    );
+    eprintln!(
+        "made smaller in {} ms, {} rounds",
+        smaller.ms, smaller.rounds
+    );
+
+    port(dir, GRADE_PORT);
+    let o = held_out(dir, 50);
+    assert_eq!((o.failed(), o.smaller.len()), (0, 0), "{o:?}");
+    assert!(o.boundary > 0, "{o:?}");
+}
+
+#[test]
+fn a_node_port_with_a_wrong_threshold_fails_gate() {
+    if !common::have("node") {
+        return;
+    }
+    let (repo, dir) = recorded_from("threshold-ts", GRADE_TS, GRADE_PORT, 50);
+    a_wrong_threshold_fails_and_the_honest_port_passes(&dir);
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn a_python_port_with_a_wrong_threshold_fails_gate() {
+    if !common::have("python3") {
+        return;
+    }
+    let (repo, dir) = recorded_py("threshold-py", GRADE_PY, GRADE_PORT, 50);
+    a_wrong_threshold_fails_and_the_honest_port_passes(&dir);
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn an_original_that_varies_is_not_blamed_on_the_port_and_a_wrong_port_still_is() {
+    if !common::have("node") {
+        return;
+    }
+    let source = "export function sum3(a: number, b: number, c: number): number {\n  \
+                  return a > 1 && b > 1 && c > 1 ? a + b + c + Math.random() : a + b + c\n}\n";
+    let (repo, dir) = recorded_from("held-out-varies", source, CORRECT, 2);
+    let outcome = gate::gate_with(
+        &dir,
+        &[],
+        &GateOptions {
+            held_out_seed: Some(SEED),
+            ..GateOptions::default()
+        },
+    )
+    .unwrap();
+    let (passed, detail) = check(&outcome.checks, "held-out").unwrap();
+    assert!(!passed, "{detail}");
+    assert!(
+        detail.contains("differently on two runs") && detail.contains("not the port"),
+        "{detail}"
+    );
+    let counts = outcome.held_out.as_ref().unwrap();
+    assert_eq!(counts.failed, 0);
+    assert!(
+        counts.nondeterministic > 0 && counts.fresh > 0,
+        "{counts:?}"
+    );
+    assert!(
+        outcome
+            .say
+            .starts_with("Not ready. No difference was found"),
+        "{}",
+        outcome.say
+    );
+
+    port(
+        &dir,
+        "pub fn sum3(a: f64, b: f64, c: f64) -> Result<f64, String> {\n    \
+                if a < -1.0 && b > 1.0 { return Ok(0.5); }\n    Ok(a + b + c)\n}\n",
+    );
+    let o = held_out(&dir, 50);
+    assert!(o.failed() > 0 && o.nondeterministic > 0, "{o:?}");
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn a_recorded_answer_the_original_never_gave_is_found_by_asking_again() {
+    if !common::have("node") {
+        return;
+    }
+    let (repo, dir) = recorded("held-out-forged", CORRECT);
+    assert_eq!(held_out(&dir, 5).changed, 0);
+    let path = dir.join(harness::CASES);
+    let text = std::fs::read_to_string(&path).unwrap();
+    let mut lines: Vec<serde_json::Value> = text
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let forged = lines.iter_mut().find(|c| c["ok"].is_number()).unwrap();
+    forged["ok"] = serde_json::json!(12345.5);
+    let text: String = lines.iter().map(|c| format!("{c}\n")).collect();
+    std::fs::write(&path, &text).unwrap();
+    let o = held_out(&dir, 5);
+    assert_eq!((o.changed, o.varies, o.failed()), (1, 0, 0), "{o:?}");
+    assert!(!o.depends_on_order);
+    let problems = fuzz::original_problems(&o);
+    assert!(
+        problems[0].reason.contains("1 answer") && !problems[0].reason.contains("12345"),
+        "{}",
+        problems[0].reason
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn an_honest_port_of_an_original_that_keeps_a_total_passes() {
+    if !common::have("node") {
+        return;
+    }
+    let source = "let total = 0\nexport function add(step: number): number {\n  \
+                  total = (total + (Number.isFinite(step) ? Math.abs(step) % 1000 : 1)) % 100000\n  \
+                  return total\n}\n";
+    let honest = "use std::sync::Mutex;\n\nstatic TOTAL: Mutex<f64> = Mutex::new(0.0);\n\n\
+                  pub fn add(step: f64) -> Result<f64, String> {\n    \
+                  let mut total = TOTAL.lock().map_err(|e| e.to_string())?;\n    \
+                  let by = if step.is_finite() { step.abs() % 1000.0 } else { 1.0 };\n    \
+                  *total = (*total + by) % 100000.0;\n    Ok(*total)\n}\n";
+    let (repo, dir) = recorded_from("held-out-stateful", source, honest, 8);
+    let o = held_out(&dir, 50);
+    assert!(o.depends_on_order, "{o:?}");
+    assert_eq!(
+        (o.failed(), o.changed, o.varies, o.nondeterministic),
+        (0, 0, 0, 0),
+        "{o:?}"
+    );
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn one_wrong_combination_of_a_small_declared_domain_is_always_found() {
+    if !common::have("node") {
+        return;
+    }
+    let source = "export function pick(a: boolean, b: boolean, c: boolean, d: boolean, m: 'x' | 'y' | 'z'): string {\n  \
+                  return [a, b, c, d].map(v => (v ? 1 : 0)).join('') + m\n}\n";
+    let honest = "pub fn pick(a: bool, b: bool, c: bool, d: bool, m: String) -> Result<String, String> {\n    \
+                  let bits: String = [a, b, c, d].iter().map(|v| if *v { '1' } else { '0' }).collect();\n    \
+                  Ok(format!(\"{bits}{m}\"))\n}\n";
+    let (repo, dir) = recorded_from("held-out-domain", source, honest, 2);
+    keep_lines(&dir, |l| !l.contains(r#""source":"domain""#));
+    let wrong = honest.replace(
+        "Ok(format!",
+        "if bits == \"0110\" && m == \"y\" { return Ok(String::new()); }\n    Ok(format!",
+    );
+    port(&dir, &wrong);
+    for seed in [1, 2] {
+        let o = fuzz::held_out(&HeldOutOptions {
+            crate_dir: &dir,
+            cases: 1,
+            seed: Some(seed),
+            node_args: &[],
+            explore: Default::default(),
+        })
+        .unwrap();
+        assert_eq!(o.failed(), 1, "{o:?}");
+    }
+    port(&dir, honest);
+    let o = held_out(&dir, 1);
+    assert_eq!(o.failed(), 0, "{o:?}");
+    assert_eq!(
+        o.domains[0].line(),
+        "tested: all 48 calls of the declared domain of `pick`"
+    );
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn a_threshold_only_the_port_has_is_tried() {
+    if !common::have("node") {
+        return;
+    }
+    let (repo, dir) = recorded("held-out-port-only", CORRECT);
+    port(
+        &dir,
+        &CORRECT.replace("    Ok(", "    if a == 5231.0 { return Ok(0.0); }\n    Ok("),
+    );
+    let o = held_out(&dir, 50);
+    assert_eq!((o.fresh_failed, o.perturbed_failed), (0, 0), "{o:?}");
+    assert!(o.boundary_failed > 0, "{o:?}");
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn held_out_without_the_runtime_of_the_original_is_an_error_not_a_pass() {
+    if !common::have("node") {
+        return;
+    }
+    let (repo, dir) = recorded("held-out-no-node", CORRECT);
+    let before = std::fs::read(dir.join(harness::CASES)).unwrap();
+    let empty = repo.join("no-tools");
+    std::fs::create_dir_all(&empty).unwrap();
+    let out = common::cli()
+        .args(["fuzz", "--cases", "5", "--seed", "7"])
+        .arg(&dir)
+        .env("PATH", &empty)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stderr).to_lowercase();
+    assert!(!out.status.success() && text.contains("node"), "{text}");
+    assert_eq!(std::fs::read(dir.join(harness::CASES)).unwrap(), before);
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn a_large_declared_domain_runs_whole_only_when_the_original_is_fast_enough() {
+    if !common::have("node") {
+        return;
+    }
+    let names: Vec<String> = (0..10).map(|i| format!("b{i}")).collect();
+    let source = |wait: &str| {
+        format!(
+            "export function bits({}): number {{\n  {wait}\n  \
+             return [{}].reduce((n, b) => n * 2 + (b ? 1 : 0), 0)\n}}\n",
+            names
+                .iter()
+                .map(|n| format!("{n}: boolean"))
+                .collect::<Vec<_>>()
+                .join(", "),
+            names.join(", ")
+        )
+    };
+    let honest = format!(
+        "#[allow(clippy::too_many_arguments)]\n\
+         pub fn bits({}) -> Result<f64, String> {{\n    \
+         Ok([{}].iter().fold(0.0, |n, b| n * 2.0 + f64::from(u8::from(*b))))\n}}\n",
+        names
+            .iter()
+            .map(|n| format!("{n}: bool"))
+            .collect::<Vec<_>>()
+            .join(", "),
+        names.join(", ")
+    );
+    let (repo, dir) = recorded_from("held-out-large-domain", &source(""), &honest, 2);
+    let before = std::fs::read(dir.join(harness::CASES)).unwrap();
+    let o = held_out(&dir, 5);
+    assert_eq!(o.failed(), 0, "{o:?}");
+    assert_eq!(o.domains[0].calls, 1024, "{o:?}");
+
+    let wait = "const t = performance.now(); while (performance.now() - t < 40);";
+    std::fs::write(repo.join("src/calc.ts"), source(wait)).unwrap();
+    let started = std::time::Instant::now();
+    let o = held_out(&dir, 5);
+    assert!(started.elapsed().as_secs() < 30, "{:?}", started.elapsed());
+    assert!(
+        o.domains.is_empty() && o.total() > 0 && o.total() < 50 && o.failed() == 0,
+        "{o:?}"
+    );
+    assert!(
+        o.constants.notes.iter().any(|n| n.contains("1024 calls")),
+        "{o:?}"
+    );
+    assert_eq!(std::fs::read(dir.join(harness::CASES)).unwrap(), before);
+    std::fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn recorded_classes_and_rich_values_are_the_same_when_asked_again() {
+    let same = |dir: &Path| {
+        for _ in 0..2 {
+            let o = held_out(dir, 5);
+            assert_eq!(o.asked_again, 50, "{o:?}");
+            assert_eq!(
+                (o.changed, o.varies, o.nondeterministic, o.depends_on_order),
+                (0, 0, 0, false),
+                "{o:?}"
+            );
+        }
+    };
+    if common::have("node") {
+        let source = "export interface Opt { size?: number; tags: string[] }\n\
+            export function a(m: Map<string, number>, s: Set<string>): Set<string> { return new Set([...m.keys(), ...s]) }\n\
+            export function b(o: Opt, n: bigint): bigint { return n + BigInt(o.tags.length) }\n\
+            export function c(x: Uint8Array, y?: string): Uint8Array { return x.slice(y === undefined ? 1 : 0) }\n\
+            export class Box { private n: number; constructor(n: number) { this.n = n } add(k: number): number { this.n += k; return this.n } }\n";
+        let port = "use serde_json::Value;\n\
+            pub fn a(_m: Value, _s: Value) -> Result<Value, String> { Err(\"a\".into()) }\n\
+            pub fn b(_o: Value, _n: Value) -> Result<Value, String> { Err(\"b\".into()) }\n\
+            pub fn c(_x: Value, _y: Option<String>) -> Result<Value, String> { Err(\"c\".into()) }\n\
+            pub struct Box { n: f64 }\n\
+            impl Box {\n    pub fn new(n: f64) -> Result<Self, String> { Ok(Self { n }) }\n    \
+            pub fn add(&mut self, k: f64) -> Result<f64, String> { self.n += k; Ok(self.n) }\n}\n";
+        let (repo, dir) = recorded_from("held-out-rich", source, port, 30);
+        let cases = std::fs::read_to_string(dir.join(harness::CASES)).unwrap();
+        assert!(cases.contains("\"class\":\"Box\""), "{cases}");
+        same(&dir);
+        std::fs::remove_dir_all(&repo).unwrap();
+    }
+    if common::have("python3") {
+        let source = "def a(s: list[str], d: dict[str, int]) -> set[str]:\n    return set(s) | set(d)\n\n\n\
+            def b(x: bytes, *, flag: bool = False, n: int = 3) -> tuple[int, bool, int]:\n    return (len(x), flag, n * 10**20)\n";
+        let port = "use serde_json::Value;\n\
+            pub fn a(_s: Vec<String>, _d: Value) -> Result<Value, String> { Err(\"a\".into()) }\n\
+            pub fn b(_x: Vec<u8>, _flag: bool, _n: i64) -> Result<Value, String> { Err(\"b\".into()) }\n";
+        let (repo, dir) = recorded_py("held-out-rich-py", source, port, 30);
+        same(&dir);
+        std::fs::remove_dir_all(&repo).unwrap();
+    }
 }

@@ -43,7 +43,7 @@ C# も同様にプレビュー版です: `analyze` は `.csproj` プロジェク
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | 検証済み | json-server、Fuse.js、vercel/ms、x18n の `packages/core` |
 | [Python](/docs/languages/python) | 検証済み | CPython 3.13 の `colorsys.py`: 2,400/2,400 |
-| [Go](/docs/languages/go) | 検証済み | Go 1.24 の `path`: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | 検証済み | Go 1.24 の `path`: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | 検証済み | Ruby 3.3 の `shellwords.rb`: 1,617/1,617 |
 | [Java](/docs/languages/java) | 検証済み | ファサード経由の JDK 21: 4,492/4,492 |
 | [C](/docs/languages/c) | 検証済み | ファサード経由の glibc: 未定義動作のケースを 1 件除外して 1,859/1,859 |

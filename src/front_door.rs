@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use toml_edit::{DocumentMut, InlineTable, value};
 
 use crate::app::{self, ReplayOptions, ReplayOutcome};
+use crate::built_from::{self, Built, Place};
 use crate::front_door_http as http_door;
 
 pub const APP_DIR: &str = "rust/app";
@@ -938,7 +939,40 @@ pub(crate) fn rustfmt(file: &Path) {
 pub(crate) const REPO_ENV: &str = "RUST_ANYTHING_REPO";
 
 pub(crate) fn cargo_build(app_dir: &Path, target_dir: Option<&Path>) -> Result<PathBuf> {
-    build_binary(&mut cargo_build_command(app_dir, target_dir), app_dir)
+    let build = || build_binary(&mut cargo_build_command(app_dir, target_dir), app_dir);
+    let Some(target) = target_dir else {
+        return build();
+    };
+    Place::app(app_dir, target).build(built_from::DEBUG, || {
+        let exe = build()?;
+        Ok(Built {
+            linked: exe.clone(),
+            installed: exe,
+        })
+    })
+}
+
+pub(crate) fn release_build(app_dir: &Path, binary: &str) -> Result<PathBuf> {
+    let target = app_dir.join("target");
+    Place::app(app_dir, &target).build(built_from::RELEASE, || {
+        let mut cmd = Command::new("cargo");
+        cmd.args([
+            "build",
+            "--release",
+            "--locked",
+            "--message-format=json-render-diagnostics",
+            "--bin",
+            binary,
+            "--manifest-path",
+        ])
+        .arg(app_dir.join("Cargo.toml"))
+        .env("CARGO_TARGET_DIR", &target);
+        let exe = build_binary(&mut cmd, app_dir)?;
+        Ok(Built {
+            linked: exe.clone(),
+            installed: exe,
+        })
+    })
 }
 
 fn cargo_build_command(app_dir: &Path, target_dir: Option<&Path>) -> Command {

@@ -1,5 +1,5 @@
 ---
-title: Swift
+title: Port Swift to Rust
 description: Bridge top-level Swift functions to Rust through a JSON dispatcher over the C ABI, with traps and thrown errors compared.
 ---
 
@@ -12,9 +12,15 @@ description: Bridge top-level Swift functions to Rust through a JSON dispatcher 
 | Today | Unit bridges. Use `app record` and `app replay` for a whole app run by its command. |
 | Status | Tested on a SwiftPM fixture: `analyze`, bridge, record, build, diff, gate and bench, on macOS arm64 (not yet run on Linux or Windows); no `shadow`, no `--batch`, no `profile` |
 
+## What analyze reads
+
 `analyze` reads SwiftPM packages (`Package.swift` and its `.package(url:)` dependencies, mapped to crates), resolves `import` to the package's targets, sets aside files that import SwiftUI, UIKit or AppKit as UI, and flags what Swift does differently: traps on `Int` overflow, `!` and out-of-range indices, strings counted and compared by grapheme cluster, and the text form of a `Double`.
 
+## What crosses the bridge
+
 A file's top-level functions with `String`, integer, `Double`/`Float`, `Bool`, optional, array and `[String: T]` parameters and results, and `throws`, are bridged through a C module map (`swiftc` on PATH to record and diff; Xcode or a Swift 5.9+ toolchain). Methods, extensions, closures, `inout`, generics, `async`, `Set` and the project's own types stay in Swift with the reason.
+
+## Use the port in your target
 
 Once `diff` passes, compile the generated `swift/<Crate>.swift` (`foo-rs` gives `swift/FooRs.swift`) into the target in place of the original file, with `-I swift` for the module map in `swift/<Crate>Native/` and `-L swift` for the built library. A function kept in Swift (a variadic one, say) is not in the wrapper: the crate's README and the wrapper's header name it, and it has to move out of the original file into one that stays in the target first.
 

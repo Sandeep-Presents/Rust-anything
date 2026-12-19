@@ -1,6 +1,6 @@
 # What a port costs
 
-`run.py` ports each unit in `manifest.toml` with `rust-anything go --agent`, once per model and repeat, and records what it cost. Every agent turn runs through `agent.sh`, which calls `claude -p --output-format json` and appends the turn's tokens, dollars and agent time to a usage file. The runner then writes one row per port: case, function, source size, model, final stage, matched cases, measured speedup, tokens, dollars and wall time.
+`run.py` ports each unit in `manifest.toml` with `rust-anything go --agent`, once per model and repeat, and records what it cost. Every agent turn runs through `agent.sh`, which calls `claude -p --output-format json` and appends the turn's tokens, dollars and agent time to a usage file. The runner then writes one row per port: case, function, the ported file and its non-blank lines, model, final stage, matched cases, measured speedup, tokens, dollars and wall time.
 
 These rows are the ground truth for cost estimates. Without them, any "this port will cost N tokens" figure is a guess.
 

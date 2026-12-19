@@ -44,7 +44,7 @@ Swift-க்கு, `analyze` SwiftPM packages-ஐ (`Package.swift` மற்ற
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | Verified | json-server, Fuse.js, vercel/ms, x18n-ஓட `packages/core` |
 | [Python](/docs/languages/python) | Verified | CPython 3.13-ல இருந்து `colorsys.py`: 2,400/2,400 |
-| [Go](/docs/languages/go) | Verified | Go 1.24-ல இருந்து `path`: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | Verified | Go 1.24-ல இருந்து `path`: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | Verified | Ruby 3.3-ல இருந்து `shellwords.rb`: 1,617/1,617 |
 | [Java](/docs/languages/java) | Verified | ஒரு facade-க்கு பின்னாடி JDK 21: 4,492/4,492 |
 | [C](/docs/languages/c) | Verified | ஒரு facade-க்கு பின்னாடி glibc: ஒரு undefined-behavior case-ஐ நீக்கின பிறகு 1,859/1,859 |

@@ -58,7 +58,7 @@ export const docsNav: NavGroup[] = [
       { title: 'TypeScript/JavaScript', path: '/docs/languages/typescript' },
       { title: 'Python', path: '/docs/languages/python' },
       { title: 'C', path: '/docs/languages/c' },
-      { title: 'Go', path: '/docs/languages/go' },
+      { title: 'Go (Golang)', path: '/docs/languages/go' },
       { title: 'Ruby', path: '/docs/languages/ruby' },
       { title: 'Java', path: '/docs/languages/java' },
       { title: 'PHP', path: '/docs/languages/php' },

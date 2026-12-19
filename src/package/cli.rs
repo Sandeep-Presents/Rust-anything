@@ -17,6 +17,8 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::json;
 
+use crate::built_from::{self, Place, path_crates};
+
 use super::{
     Content, Layout, Options, Outcome, PLATFORMS, git_root, host_key, js_string, relative, write,
 };
@@ -211,6 +213,27 @@ pub(super) fn package(app: &Path, opts: &Options) -> Result<Outcome> {
                 stale.join(", "),
                 app.display()
             );
+            let place = Place::app(app, &app.join("target"));
+            if let Some(why) = place.stale(built_from::RELEASE, &built)? {
+                if opts.dry_run {
+                    notes.push(format!(
+                        "{} {why}: without --dry-run, package builds it again with `cargo build --release --locked`.",
+                        built.display()
+                    ));
+                } else {
+                    let made = crate::front_door::release_build(app, &binary)?;
+                    ensure!(
+                        made.canonicalize()? == built.canonicalize()?,
+                        "cargo built {}, and this package ships {}: remove `build.target` from the Cargo configuration",
+                        made.display(),
+                        built.display()
+                    );
+                    notes.push(format!(
+                        "{} {why}, so package built it again with `cargo build --release --locked`.",
+                        built.display()
+                    ));
+                }
+            }
             if !opts.dry_run {
                 notes.push(replay_shipped(&repo, &built)?);
             }
@@ -279,36 +302,11 @@ fn repo_of(app: &Path) -> PathBuf {
 /// The front door's sources, the wired unit crates' and what they depend on by path, and the
 /// lockfile, that are newer than `built`: the release binary does not hold what they say now.
 fn stale_sources(app: &Path, state: &crate::front_door::State, built: &Path) -> Vec<String> {
-    let mut crates = vec![app.to_path_buf()];
-    let mut next: Vec<PathBuf> = state
+    let units = state
         .units
         .iter()
-        .filter_map(|u| app.join(&u.path).canonicalize().ok())
-        .collect();
-    while let Some(dir) = next.pop() {
-        if crates.contains(&dir) {
-            continue;
-        }
-        if let Ok(text) = std::fs::read_to_string(dir.join("Cargo.toml"))
-            && let Ok(doc) = text.parse::<toml_edit::DocumentMut>()
-        {
-            for table in ["dependencies", "build-dependencies"] {
-                for (_, dep) in doc
-                    .get(table)
-                    .and_then(|t| t.as_table_like())
-                    .into_iter()
-                    .flat_map(|t| t.iter())
-                {
-                    if let Some(path) = dep.get("path").and_then(|p| p.as_str())
-                        && let Ok(found) = dir.join(path).canonicalize()
-                    {
-                        next.push(found);
-                    }
-                }
-            }
-        }
-        crates.push(dir);
-    }
+        .filter_map(|u| app.join(&u.path).canonicalize().ok());
+    let crates = path_crates(units.chain([app.to_path_buf()]).collect());
     let built_at = std::fs::metadata(built).and_then(|m| m.modified()).ok();
     let mut stale = Vec::new();
     for dir in &crates {

@@ -46,23 +46,48 @@ For the walkthrough, save the earlier `starts_with` implementation to `wrong.rs`
 | `invalid` | The changed program failed to compile. Choose a meaningful change. |
 | `inconclusive` | Inspect the build, timeout, panic or replay failure before drawing a conclusion. |
 
+`rust-anything mutate rust/check-rs --hunt` looks for an input that tells each surviving change from the port and prints the command that records it. [When a change survives](how-it-works.md#when-a-change-survives) explains the answers.
+
 Each trial uses a private copy and a fresh release library. The tool checks the recording, ignores known-difference allowances and keeps the configured comparison policy. Custom batch indexes must pass the baseline too. A broken batch trial is inconclusive. Use standalone manifests for dependencies inheriting workspace settings. Staging refuses symbolic links, special files, incomplete fuzz recovery and oversized copies. Staging limits include 64 local crates, 20,000 files and 256 MiB. Variant files have a combined 64 MiB limit. Cargo and Node can execute arbitrary local code, including build scripts. A temporary copy provides no sandbox. Use only trusted code.
+
+## Outcome and level
+
+Each claim in `gate --json` has two separate fields. `outcome` says what happened to a check. `level` says how strong the evidence is.
+
+| Level | Meaning |
+| --- | --- |
+| `measured` | a timing or a count on this machine |
+| `inferred` | a pattern seen in recordings |
+| `tested` | compared on particular inputs: replay, new inputs and mutation runs are never more than this |
+| `bounded` | a verifier covered every input up to a stated limit. No command produces this yet |
+| `proven` | [Anneal](https://github.com/google/anneal) accepted a spec, for the functions it names |
+| `unknown` | it did not run, is not supported here, or did not finish |
+
+A port has no overall level. `against` names what the claim compares with: `original`, `reference-port` or `spec`. `rests_on` lists the assumptions, for example a float tolerance.
+
+The `canary` claim is `tested`. It says the replay noticed changed answers, and nothing about inputs that were not tried.
+
+[`equiv`](how-it-works.md#changing-a-port-that-already-passes) is `tested`, against `reference-port`. It never combines with a level against the original: a port that matches a reference that matched the original has not been compared with the original by this command. What was not compared, such as batch functions, is listed in a `not_run` claim, `equiv-not-compared`.
+
+The Node and Python bench drivers get their input over stdin and seal the timings with a key made for that run. The port still runs in the process that times it, so a port that behaves differently while it is timed is not detected.
 
 ## Read the report and decide
 
-`confidence` shows the original contract digest, match counts, exceptions, unchecked effects, input gaps, held-out comparisons by source, and mutation outcomes. The local assessment is `blocked`, `incomplete`, `review` or `checked`. Even `checked` requires a human decision about callers, [fallbacks](how-it-works.md#switch-a-port-on-and-off), live traffic and rollback.
+`confidence` shows the original contract digest, match counts, exceptions, unchecked effects, input gaps, held-out comparisons by source (fresh, boundary, explored and perturbed), and mutation outcomes. The local assessment is `blocked`, `incomplete`, `review` or `checked`. Even `checked` requires a human decision about callers, [fallbacks](how-it-works.md#switch-a-port-on-and-off), live traffic and rollback.
 
 - `current` means a saved result has a matching local fingerprint. Read the outcome too. A current failure is still a failure.
-- `stale` includes older receipts without fingerprints. Rerun the relevant command after changing the port, recording, comparison settings, local Rust dependencies or built artifact. Rebuild first if sources changed.
+- `stale` means the port, recording, comparison settings, local Rust dependencies or built library changed, or the result was made by another rust-anything release, toolchain, runtime or Cargo setting. In the second case the `reason` field says so. Rebuild first if sources changed, then rerun the command.
 - `absent` or `invalid` means there is no usable result. Partial replays, custom Node flags and command-line comparison overrides cannot certify the full default replay. A custom diff leaves the last default host observation available for inspection. A gate with Node overrides requires a default run to establish fresh evidence. A skipped or disabled held-out check supplies no fresh evidence.
 
-The hashes cover the manifest, recording, approvals, gate settings, generated loaders and local Rust sources. Explicit Cargo path dependencies include build dependencies and local overrides in the bridge manifest’s `[patch]` and `[replace]` tables. For a workspace member the scan uses the workspace manifest, lockfile, inherited dependencies and root overrides. A local path declared at the workspace root may invalidate a result even when unused. Check Cargo configuration and environment overrides separately.
+The hashes cover the manifest, recording, approvals, gate settings, generated loaders and local Rust sources. Explicit Cargo path dependencies include build dependencies and local overrides in the bridge manifest’s `[patch]` and `[replace]` tables. For a workspace member the scan uses the workspace manifest, lockfile, inherited dependencies and root overrides. A local path declared at the workspace root may invalidate a result even when unused. Cargo config files and build-related environment variables are part of `verifier_id`, a hash of the setup that made the result. Cargo and rustup read them from the folder you run the command in, so run the commands from the same folder.
 
 The scan follows nested `include!` expressions relative to each source file. It hashes `include_str!` and `include_bytes!` targets as data. A linked or out-of-crate target or more than 4,096 literal includes across the dependency graph can prevent a current result. A literal include inside a `macro_rules!` definition prevents a current result because the expansion site determines the path. Renamed macros and computed paths need separate review.
 
 When Rust Anything cannot establish build freshness, `confidence` reports an unverified build and default replay stops. For a macro include, move the include to a direct constant at the intended location and rebuild. For a JS-only diagnostic you can explicitly select a module with `diff --module PATH`. This bypasses the native build check and cannot establish a current default result.
 
-Replay and gate observations also include the built artifact. Mutation trials rebuild privately. Local receipts in `.rust-anything/` can be edited. They cannot attest to the build environment, remote packages, arbitrary build-script inputs or runtime state. Rerun after any such change. For an independent check, pass the [contract digest](how-it-works.md#check-one-boundary-in-two-jobs) from the original job to a separate replay.
+`build` writes `.rust-anything/built-from.json` with the content hashes of the sources and the installed library, including `#[path]` modules and files a `build.rs` declares with `rerun-if-changed`. A replay runs only while both match, and `gate` does the same for the tests. File dates can only cause an extra refusal. A `build.rs` that reads files it does not declare, or that declares a folder, is outside the hash, and registry crates are covered only through `Cargo.lock`.
+
+Replay and gate observations also include the built artifact. Mutation trials rebuild privately. Local receipts in `.rust-anything/` can be edited, so they catch mistakes and not a person who forges them. They cannot attest to remote packages, undeclared build-script inputs or runtime state. Rerun after any such change. For an independent check, pass the [contract digest](how-it-works.md#check-one-boundary-in-two-jobs) from the original job to a separate replay.
 
 `next` returns one reason, a stable `code`, an argument vector `argv` or null, and `review_required`. It can reproduce a held-out failure with its seed and input budget. Check the command and working directory, use an argument array without shell evaluation, and stop for human review when flagged. No suggestion automatically accepts a difference.
 

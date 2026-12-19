@@ -43,7 +43,7 @@ C# у такій самій стадії: `analyze` читає проєкти `.
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | Перевірено | json-server, Fuse.js, vercel/ms, `packages/core` з x18n |
 | [Python](/docs/languages/python) | Перевірено | `colorsys.py` з CPython 3.13: 2,400/2,400 |
-| [Go](/docs/languages/go) | Перевірено | `path` з Go 1.24: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | Перевірено | `path` з Go 1.24: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | Перевірено | `shellwords.rb` з Ruby 3.3: 1,617/1,617 |
 | [Java](/docs/languages/java) | Перевірено | JDK 21 за фасадом: 4,492/4,492 |
 | [C](/docs/languages/c) | Перевірено | glibc за фасадом: 1,859/1,859 після вилучення одного випадку з невизначеною поведінкою |

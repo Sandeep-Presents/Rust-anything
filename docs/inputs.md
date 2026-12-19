@@ -14,9 +14,13 @@ to read `src/harness.rs` or `src/fuzz.rs` to learn them.
 2. **Traps**: each trap value of a parameter's type, one parameter at a time, the other arguments
    as in the first generated call. String parameters of a function in a file that uses regexes
    also get the regex traps (Turkish i, the Kelvin sign, joiners, non-ASCII digits and spaces).
-3. **Your inputs**: `--inputs` lines and `--from-tests` calls. A string argument of an `--inputs`
+3. **Constants** (TS/JS and Python): up to `--count` inputs per function, at most 200, around the
+   constants written in the original: each number and its neighbours, and texts and lists of those
+   lengths. When the declared types allow at most 200 calls (or `--count`, if higher), all of them
+   are recorded instead. `--count 0` adds none.
+4. **Your inputs**: `--inputs` lines and `--from-tests` calls. A string argument of an `--inputs`
    line that holds JSON (or base64 JSON) also gets calls with its inner values changed.
-4. **Classes**: every state the class reaches (`explore`).
+5. **Classes**: every state the class reaches (`explore`).
 
 What a type draws (TypeScript names; `explain types <lang>` maps another language's types):
 
@@ -40,10 +44,12 @@ When a function takes two or more strings, half its calls replace one with a sli
 (sometimes upper-cased), so a search finds something. Named types resolve from the file and the
 files it imports; an `interface` is drawn without what it `extends`; nesting stops at depth 6.
 
-**`fuzz`** draws from the same generator with a new seed each round (no traps, no `--inputs`), or
+**`fuzz`** draws from the same generator with a new seed each round (no traps, no `--inputs`),
+plus the inputs around constants, also those of `src/port.rs`, or
 from your own program with `fuzz --generator <command>`, which prints `--inputs` lines.
 **`gate`'s held-out step** draws fresh calls from the built-in generator (calls that do not fit the
-declared types are left out), plus recorded calls with one argument changed: a character of a
+declared types are left out), inputs around the constants of the original and of `src/port.rs`
+(or every call of a small declared domain), plus recorded calls with one argument changed: a character of a
 string replaced, a number's sign flipped, a boolean negated, list items swapped, removed or added.
 A parameter whose type holds a string literal is never changed. It has no `--generator`: the
 declared types are its domain.

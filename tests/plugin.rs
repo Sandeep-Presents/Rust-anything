@@ -308,3 +308,211 @@ fn plugin_install_docs_use_marketplace_id_not_flag() {
         }
     }
 }
+
+#[cfg(unix)]
+fn gate_step() -> String {
+    let action = read("action.yml");
+    let (_, step) = action
+        .split_once("- name: Gate every crate")
+        .expect("action.yml has a step that gates every crate");
+    let (settings, script) = step.split_once("run: |\n").expect("the step runs a script");
+    assert!(settings.contains("shell: bash"), "{settings}");
+    assert!(
+        !script.contains("${{"),
+        "an expression in the script is pasted into the shell: pass it through env"
+    );
+    script
+        .lines()
+        .map(|line| line.strip_prefix("        ").unwrap_or(line))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[cfg(unix)]
+struct Ran {
+    passed: bool,
+    log: String,
+    calls: String,
+    summary: String,
+}
+
+#[cfg(unix)]
+fn run_gate_step(name: &str, cli: &str, env: &[(&str, &str)]) -> Ran {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = std::env::temp_dir().join(format!("ra-action-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("bin")).unwrap();
+    let bin = dir.join("bin/rust-anything");
+    std::fs::write(
+        &bin,
+        format!(
+            "#!/bin/sh\nif [ \"$2\" = --help ]; then echo \"${{HELP---summary-file}}\"; exit 0; fi\n\
+             printf '%s|' \"$@\" >> \"$CALLS\"; echo >> \"$CALLS\"\n{cli}\n"
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let script = dir.join("step.sh");
+    std::fs::write(&script, gate_step()).unwrap();
+    let summary = dir.join("summary.md");
+    std::fs::write(&summary, "").unwrap();
+    let path = format!(
+        "{}:{}",
+        dir.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let out = std::process::Command::new("bash")
+        .args(["--noprofile", "--norc", "-eo", "pipefail"])
+        .arg(&script)
+        .current_dir(&dir)
+        .env("PATH", path)
+        .env("CALLS", dir.join("calls"))
+        .env("GITHUB_STEP_SUMMARY", &summary)
+        .env("GITHUB_ENV", dir.join("env"))
+        .env("GITHUB_PATH", dir.join("path"))
+        .env("GITHUB_OUTPUT", dir.join("output"))
+        .env("GITHUB_STATE", dir.join("state"))
+        .env("BASE", "")
+        .env("ACCEPT", "")
+        .envs(env.iter().copied())
+        .output()
+        .unwrap();
+    let text = |path: &str| std::fs::read_to_string(dir.join(path)).unwrap_or_default();
+    let ran = Ran {
+        passed: out.status.success(),
+        log: String::from_utf8_lossy(&out.stdout).into_owned()
+            + &String::from_utf8_lossy(&out.stderr),
+        calls: text("calls").replace(&dir.display().to_string(), "DIR"),
+        summary: text("summary.md"),
+    };
+    let _ = std::fs::remove_dir_all(&dir);
+    ran
+}
+
+#[cfg(unix)]
+#[test]
+fn the_action_writes_each_gate_answer_to_the_job_summary() {
+    let cli = r#"while [ $# -gt 0 ]; do
+  [ "$1" = --summary-file ] && printf 'answer\n' >> "$2"
+  crate=$1
+  shift
+done
+[ "$crate" != rust/b ]"#;
+    let ran = run_gate_step("summary", cli, &[("CRATES", "rust/a\n rust/b")]);
+    assert_eq!(
+        ran.calls,
+        "gate|--summary-file|DIR/summary.md|--|rust/a|\ngate|--summary-file|DIR/summary.md|--|rust/b|\n",
+        "{}",
+        ran.log
+    );
+    assert_eq!(ran.summary, "answer\nanswer\n");
+    assert!(!ran.passed, "a failed gate fails the step: {}", ran.log);
+
+    let fine = run_gate_step("summary-ok", cli, &[("CRATES", "rust/a")]);
+    assert!(fine.passed, "{}", fine.log);
+}
+
+#[cfg(unix)]
+#[test]
+fn the_action_still_gates_when_there_is_no_summary_to_write() {
+    for (name, env) in [
+        ("old-cli", ("HELP", "--held-out-cases")),
+        ("no-summary", ("GITHUB_STEP_SUMMARY", "")),
+    ] {
+        let ran = run_gate_step(name, "exit 0", &[("CRATES", "rust/a"), env]);
+        assert!(ran.passed, "{name}: {}", ran.log);
+        assert_eq!(ran.calls, "gate|--|rust/a|\n", "{name}");
+        assert_eq!(ran.summary, "", "{name}");
+    }
+}
+
+#[cfg(unix)]
+fn obeyed(log: &str) -> Vec<&str> {
+    let mut stopped: Option<String> = None;
+    let mut out = Vec::new();
+    for line in log.split(['\n', '\r']).map(str::trim_start) {
+        match &stopped {
+            Some(token) if line == format!("::{token}::") => stopped = None,
+            Some(_) => {}
+            None => {
+                if let Some(token) = line.strip_prefix("::stop-commands::") {
+                    stopped = Some(token.to_string());
+                } else if line.starts_with("::") {
+                    out.push(line);
+                }
+            }
+        }
+    }
+    assert!(stopped.is_none(), "commands stay stopped: {log}");
+    out
+}
+
+#[cfg(unix)]
+#[test]
+fn what_a_port_prints_is_neither_a_workflow_command_nor_the_summary() {
+    let cli = r#"printf '::error::planted\n::add-mask::a\n'
+echo '::error::planted on stderr' >&2
+echo forged >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+echo BASH_ENV=forged >> "${GITHUB_ENV:-/dev/null}"
+[ -z "$GITHUB_ENV$GITHUB_PATH$GITHUB_OUTPUT$GITHUB_STATE$GITHUB_STEP_SUMMARY" ] || echo LEAKED
+printf '::notice::no newline at the end'"#;
+    let ran = run_gate_step("untrusted", cli, &[("CRATES", "rust/a")]);
+    assert!(ran.passed, "{}", ran.log);
+    assert!(
+        ran.log.contains("::error::planted on stderr"),
+        "{}",
+        ran.log
+    );
+    assert_eq!(
+        obeyed(&ran.log),
+        ["::group::rust-anything gate rust/a", "::endgroup::"],
+        "{}",
+        ran.log
+    );
+    assert!(!ran.log.contains("LEAKED"), "{}", ran.log);
+    assert_eq!(ran.summary, "");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_inputs_of_the_action_stay_text() {
+    let ran = run_gate_step(
+        "inputs",
+        "exit 0",
+        &[(
+            "CRATES",
+            "rust/$(touch${IFS}made) `touch` * --help a\r::error::planted",
+        )],
+    );
+    assert!(ran.passed, "{}", ran.log);
+    assert!(
+        ran.calls
+            .starts_with("gate|--summary-file|DIR/summary.md|--|rust/$(touch${IFS}made)|\n"),
+        "{}",
+        ran.calls
+    );
+    assert!(ran.calls.contains("|--|*|\n"), "{}", ran.calls);
+    assert!(ran.calls.contains("|--|--help|\n"), "{}", ran.calls);
+    assert!(
+        obeyed(&ran.log)
+            .iter()
+            .all(|c| c.starts_with("::group::") || *c == "::endgroup::"),
+        "{}",
+        ran.log
+    );
+
+    let base = run_gate_step(
+        "base",
+        "exit 0",
+        &[("CRATES", "rust/a"), ("BASE", "-x\n::error::planted")],
+    );
+    assert!(!base.passed, "{}", base.log);
+    assert_eq!(base.calls, "");
+    let obeyed = obeyed(&base.log);
+    assert_eq!(obeyed.len(), 1, "{}", base.log);
+    assert!(
+        obeyed[0].starts_with("::error::the base input"),
+        "{}",
+        base.log
+    );
+}

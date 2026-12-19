@@ -44,7 +44,7 @@ reflection). C# CLI немесе ASP.NET серверін жазып алуға,
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | Тексерілген | json-server, Fuse.js, vercel/ms, x18n-нің `packages/core` бумасы |
 | [Python](/docs/languages/python) | Тексерілген | CPython 3.13-тегі `colorsys.py`: 2,400/2,400 |
-| [Go](/docs/languages/go) | Тексерілген | Go 1.24-тегі `path`: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | Тексерілген | Go 1.24-тегі `path`: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | Тексерілген | Ruby 3.3-тегі `shellwords.rb`: 1,617/1,617 |
 | [Java](/docs/languages/java) | Тексерілген | Facade артындағы JDK 21: 4,492/4,492 |
 | [C](/docs/languages/c) | Тексерілген | Facade артындағы glibc: undefined behavior бар бір кейсті алып тастағаннан кейін 1,859/1,859 |

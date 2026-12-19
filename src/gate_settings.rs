@@ -14,6 +14,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
 use crate::bridge::Manifest;
+use crate::evidence::{Against, Claim};
 use crate::gate::Check;
 use crate::harness::BenchRow;
 use crate::state::Stamp;
@@ -120,12 +121,7 @@ fn load_bench(crate_dir: &Path) -> Result<Option<SavedBench>> {
 }
 
 fn check(passed: bool, detail: String, fix: Option<String>) -> Option<Check> {
-    Some(Check {
-        name: "budgets",
-        passed,
-        detail,
-        fix,
-    })
+    Some(Check::new("budgets", passed, detail).with_fix(fix))
 }
 
 /// The `budgets` check: `None` without budgets. It reads the last `bench` of this port version
@@ -146,17 +142,27 @@ pub fn budgets_check(crate_dir: &Path, manifest: &Manifest) -> Option<Check> {
     if let Some(unknown) = unknown_budget_check(&settings, &targets) {
         return Some(unknown);
     }
+    let kind = if manifest.classes.is_empty() {
+        "function"
+    } else {
+        "export"
+    };
+    let budgeted = targets
+        .iter()
+        .filter(|t| settings.budgets.contains_key(t.name) || settings.budgets.contains_key(EVERY))
+        .count();
     let bench = crate::app::cli_path(crate_dir);
     let saved = match load_bench(crate_dir) {
         Ok(Some(saved)) => saved,
         Ok(None) => {
-            return check(
-                true,
+            return Some(not_timed(
+                kind,
+                budgeted,
+                "not timed",
                 format!(
                     "not checked: no bench results yet; `rust-anything bench {bench}` times the port and the next gate checks the budgets"
                 ),
-                None,
-            );
+            ));
         }
         Err(e) => {
             return check(
@@ -167,21 +173,30 @@ pub fn budgets_check(crate_dir: &Path, manifest: &Manifest) -> Option<Check> {
         }
     };
     if saved.stamp.port != crate::state::port_version(crate_dir) {
-        return check(
-            true,
+        return Some(not_timed(
+            kind,
+            budgeted,
+            "the last bench timed another version of the port",
             format!(
                 "not checked: the last bench ({}) timed another version of the port; run `rust-anything bench {bench}` again",
                 saved.stamp.at
             ),
-            None,
-        );
+        ));
     }
-    let kind = if manifest.classes.is_empty() {
-        "function"
-    } else {
-        "export"
-    };
     evaluate_budgets(&settings, &targets, &saved, &bench, kind)
+}
+
+fn budget_scope(count: usize, kind: &str) -> String {
+    format!("bench budgets for {}", crate::report::count(count, kind))
+}
+
+fn not_timed(kind: &str, count: usize, reason: &str, detail: String) -> Check {
+    Check::not_run("budgets", reason, detail).with_claim(Claim::not_run(
+        "budgets",
+        Against::Original,
+        budget_scope(count, kind),
+        reason,
+    ))
 }
 
 struct BudgetTarget<'a> {
@@ -287,17 +302,48 @@ fn evaluate_budgets(
     if !untimed.is_empty() {
         detail.push_str(&format!("\nnot checked: {}", untimed.join(", ")));
     }
-    let passed = over.is_empty();
-    check(
-        passed,
-        detail,
-        (!passed).then(|| {
-            format!(
+    let timed = within + over.len();
+    let reason = "not timed";
+    let mut check = if !over.is_empty() {
+        Check::new("budgets", false, detail)
+            .with_fix(Some(format!(
                 "make those {kind}s faster (`rust-anything profile` shows where the time goes), \
-                 or raise their budgets in {FILE}, then `rust-anything bench {bench}` and gate again"
+                 then `rust-anything bench {bench}` and gate again"
+            )))
+            .with_owner_options(Some(format!("raise their budgets in {FILE}")))
+    } else if untimed.is_empty() {
+        Check::new("budgets", true, detail)
+    } else if timed == 0 {
+        Check::not_run("budgets", reason, detail)
+    } else {
+        let reason = format!("{} not timed", crate::report::count(untimed.len(), kind));
+        Check::warning("budgets", reason, detail)
+    };
+    if timed > 0 {
+        check = check.with_claim(
+            Claim::measured(
+                "budgets",
+                Against::Original,
+                over.is_empty(),
+                budget_scope(timed, kind),
             )
-        }),
-    )
+            .inputs(saved.rows.iter().map(|r| r.cases).sum(), "recorded", None),
+        );
+    }
+    if !untimed.is_empty() {
+        let id = if timed == 0 {
+            "budgets"
+        } else {
+            "budgets-untimed"
+        };
+        check = check.with_claim(Claim::not_run(
+            id,
+            Against::Original,
+            budget_scope(untimed.len(), kind),
+            reason,
+        ));
+    }
+    Some(check)
 }
 
 fn broken_limits(row: &BenchRow, budget: &Budget) -> Vec<String> {
@@ -457,7 +503,12 @@ mod tests {
             "{}",
             over.detail
         );
-        assert!(over.fix.as_deref().is_some_and(|f| f.contains(FILE)));
+        assert!(over.fix.is_some());
+        assert!(
+            over.owner_options
+                .as_deref()
+                .is_some_and(|o| o.contains(FILE))
+        );
 
         std::fs::write(crate_dir.join("src/port.rs"), "// changed\n").unwrap();
         let stale = budgets_check(&crate_dir, &manifest).unwrap();
@@ -578,5 +629,49 @@ mod tests {
         let err = Settings::load(&dir).unwrap_err().to_string();
         assert!(err.contains("not UTF-8"), "{err}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_budget_nobody_timed_is_not_run_and_a_partly_timed_one_names_the_rest() {
+        use crate::evidence::{Level, Outcome};
+        let (dir, manifest) = crate_with(
+            "outcomes",
+            Some(r#"{ "budgets": { "*": { "max_times_original": 2 } } }"#),
+        );
+        let budgets = || budgets_check(&dir, &manifest).unwrap();
+        let none = budgets();
+        assert!(none.passed);
+        assert_eq!(none.outcome(), Outcome::NotRun);
+        assert_eq!(none.claims[0].level(), Level::Unknown);
+        assert_eq!(none.claims[0].scope(), "bench budgets for 3 functions");
+
+        let bench = |rows: &[BenchRow]| save_bench(&dir, Stamp::new(&dir, "bench"), rows);
+        bench(&[row("fast", 10.0, 5.0, false)]);
+        let some = budgets();
+        assert!(some.passed);
+        assert_eq!(some.outcome(), Outcome::Warning, "{some:?}");
+        assert_eq!(some.claims[0].level(), Level::Measured);
+        assert_eq!(some.claims[0].scope(), "bench budgets for 1 function");
+        assert_eq!(some.claims[1].level(), Level::Unknown);
+        assert_eq!(some.claims[1].scope(), "bench budgets for 2 functions");
+
+        bench(&[
+            row("fast", 10.0, 5.0, false),
+            row("slow", 10.0, 5.0, false),
+            row("odd", 10.0, 5.0, false),
+        ]);
+        let all = budgets();
+        assert_eq!(all.outcome(), Outcome::Passed, "{all:?}");
+        assert_eq!(all.claims.len(), 1);
+
+        bench(&[row("fast", 10.0, 50.0, false)]);
+        let over = budgets();
+        assert!(!over.passed);
+        assert!(
+            !over.fix.unwrap().contains("raise"),
+            "the fix keeps the budget"
+        );
+        assert!(over.owner_options.unwrap().contains("raise"));
+        let _ = std::fs::remove_dir_all(manifest.root);
     }
 }

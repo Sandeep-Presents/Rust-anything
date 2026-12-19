@@ -544,6 +544,7 @@ fn cli_package_runs_the_front_door_and_falls_back_to_the_pinned_original() {
     let fake = root.join("rust/app/target/release/tool");
     std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
     let app = root.join("rust/app");
+    rust_anything::built_from::record_app(&app, &fake).unwrap();
     let out = root.join("node_modules/tool-rs");
     let outcome = package::package(&Options {
         out: Some(out.clone()),
@@ -630,11 +631,9 @@ fn cli_with_unit(tag: &str) -> PathBuf {
         ],
     );
     use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(
-        root.join("rust/app/target/release/tool"),
-        std::fs::Permissions::from_mode(0o755),
-    )
-    .unwrap();
+    let binary = root.join("rust/app/target/release/tool");
+    std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+    rust_anything::built_from::record_app(&root.join("rust/app"), &binary).unwrap();
     root
 }
 
@@ -764,6 +763,7 @@ fn cli_package_replays_the_binary_it_ships() {
         "{text}"
     );
     std::fs::write(&binary, "#!/bin/sh\necho hi\n").unwrap();
+    rust_anything::built_from::record_app(&app, &binary).unwrap();
     set_modified(
         &binary,
         std::time::SystemTime::now() + std::time::Duration::from_secs(3600),

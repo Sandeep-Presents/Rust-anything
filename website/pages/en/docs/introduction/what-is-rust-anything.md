@@ -11,7 +11,7 @@ It works on CLIs, HTTP servers and libraries. Your coding agent (Claude Code, Co
 
 ## Desktop app
 
-[![Rustify for Apple Silicon](/brand/rustify-mac.svg)](/docs/guides/rustify)
+[![Rustify for Apple Silicon](/brand/rustify-mac.svg){width=197 height=28}](/docs/guides/rustify)
 
 [Open the Rustify guide](/docs/guides/rustify) to port a function, CLI or HTTP server, or check whether Rust is worth it, with Rustify 0.3.0. Rustify runs on Apple Silicon Macs today. Windows and Linux versions are planned.
 

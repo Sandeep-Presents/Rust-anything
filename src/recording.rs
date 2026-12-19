@@ -77,7 +77,7 @@ pub struct Snapshot {
 }
 
 /// Key under which `recorded-from.json` keeps [`Snapshot::digests`].
-const FILE_DIGESTS: &str = "file_sha256";
+pub(crate) const FILE_DIGESTS: &str = "file_sha256";
 
 /// The unit's files and what they hold now; `None` when the unit is not there or a file of it
 /// cannot be read.
@@ -2183,9 +2183,7 @@ pub fn verify(crate_dir: &Path, m: &Manifest, opts: VerifyOptions) -> Verificati
         v.problems.push(format!(
             "`record` could not record {dropped} of the {} cases it generated (the driver could not \
              encode, decode or finish them), so the port is not checked on them: change the inputs \
-             or the original so they record, then `rust-anything record {dir}` again; if you have \
-             looked at them and they cannot be recorded, `gate --accept-dropped {dropped}` says so \
-             in the verdict and the audit log",
+             or the original so they record, then `rust-anything record {dir}` again",
             v.generated
                 .map_or_else(|| "some".to_string(), |g| g.to_string())
         ));

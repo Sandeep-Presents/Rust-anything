@@ -88,12 +88,21 @@ pub enum Status {
 #[derive(Debug, Serialize)]
 pub struct Saved<T> {
     pub status: Status,
+    /// Why a stale result is stale, when its inputs are unchanged.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<&'static str>,
     pub data: Option<T>,
 }
 
+const OTHER_VERIFIER: &str = "made by another rust-anything, toolchain, runtime or Cargo setting";
+
 impl<T> Saved<T> {
     fn empty(status: Status) -> Self {
-        Self { status, data: None }
+        Self {
+            status,
+            reason: None,
+            data: None,
+        }
     }
 }
 
@@ -192,6 +201,7 @@ fn saved<T>(
     command: &str,
     port: &str,
     id: Option<&str>,
+    verifier: Option<&str>,
     decode: impl FnOnce(serde_json::Value) -> Option<T>,
 ) -> Saved<T> {
     let bytes = match std::fs::read(dir.join(file)) {
@@ -203,7 +213,15 @@ fn saved<T>(
         return Saved::empty(Status::Invalid);
     };
     if file == state::LAST_DIFF && v["uses_default_receipt"] == true {
-        return saved(dir, state::DEFAULT_DIFF, command, port, id, decode);
+        return saved(
+            dir,
+            state::DEFAULT_DIFF,
+            command,
+            port,
+            id,
+            verifier,
+            decode,
+        );
     }
     let field = if command == "mutate" {
         "inputs"
@@ -216,9 +234,16 @@ fn saved<T>(
     if v["port"] != port || id.is_none() || v[field].as_str() != id {
         return Saved::empty(Status::Stale);
     }
+    if verifier.is_none() || v["verifier_id"].as_str() != verifier {
+        return Saved {
+            reason: Some(OTHER_VERIFIER),
+            ..Saved::empty(Status::Stale)
+        };
+    }
     match decode(v) {
         Some(data) => Saved {
             status: Status::Current,
+            reason: None,
             data: Some(data),
         },
         None => Saved::empty(Status::Invalid),
@@ -294,7 +319,7 @@ fn gate_record(v: serde_json::Value, cases: usize) -> Option<Gate> {
         return None;
     }
     if let Some(h) = &g.held_out {
-        let total = h.fresh.checked_add(h.explored)?.checked_add(h.perturbed)?;
+        let total = h.compared()?;
         if h.requested == 0
             || h.failed.checked_add(h.accepted)? > total
             || (g.passed && h.failed != 0)
@@ -395,6 +420,7 @@ pub fn inspect(dir: &Path, intervals: &[coverage::Interval]) -> Result<Report> {
     let build = match harness::replay_artifact(dir, &m) {
         Some(p) if p.is_file() => match harness::check_freshness(dir, &p) {
             Ok(true) => "stale",
+            Ok(false) if crate::built_from::require_current(dir, &m).is_err() => "stale",
             Ok(false) => "present",
             Err(_) => "unverified",
         },
@@ -410,6 +436,9 @@ pub fn inspect(dir: &Path, intervals: &[coverage::Interval]) -> Result<Report> {
     } else {
         None
     };
+    let verifier = (id.is_some() || inputs.is_some())
+        .then(|| crate::verifier::id(dir))
+        .flatten();
     let mut r = Report {
         schema: state::schema("confidence"),
         scope: "One bridge and the recorded cases. Saved local observations only. No inference about production traffic, fallbacks, untested inputs or other modules.",
@@ -428,6 +457,7 @@ pub fn inspect(dir: &Path, intervals: &[coverage::Interval]) -> Result<Report> {
             "diff",
             &port,
             id.as_deref(),
+            verifier.as_deref(),
             |value| replay(value, v.cases),
         ),
         gate: saved(
@@ -436,6 +466,7 @@ pub fn inspect(dir: &Path, intervals: &[coverage::Interval]) -> Result<Report> {
             "gate",
             &port,
             id.as_deref(),
+            verifier.as_deref(),
             |value| gate_record(value, v.cases),
         ),
         mutation: saved(
@@ -444,6 +475,7 @@ pub fn inspect(dir: &Path, intervals: &[coverage::Interval]) -> Result<Report> {
             "mutate",
             &port,
             inputs.as_deref(),
+            verifier.as_deref(),
             |value| sensitivity(value, v.cases, contract_sha256.as_deref()),
         ),
         contract_sha256,
@@ -561,7 +593,7 @@ fn diagnose(
         return Ok(suggest(
             "incomplete",
             "build",
-            "The native artifact is missing or older than its sources. Build before comparing it.",
+            "The native artifact is missing or was not built from the current sources. Build before comparing it.",
             &["build"],
             false,
         ));
@@ -706,7 +738,7 @@ fn diagnose(
         .data
         .as_ref()
         .and_then(|g| g.held_out.as_ref())
-        .is_none_or(|h| h.fresh == 0 && h.perturbed == 0 && h.explored == 0)
+        .is_none_or(|h| h.compared() == Some(0))
     {
         if let Some(reason) = crate::fuzz::unsupported(m.language, m.kind) {
             return Ok(suggest(
@@ -774,10 +806,15 @@ fn diagnose(
 }
 
 /// Save only completed experiments. Setup failures cannot establish detection.
-pub fn mutate(dir: &Path, limit: usize, variants: &[PathBuf]) -> Result<mutation::Report> {
+pub fn mutate(
+    dir: &Path,
+    limit: usize,
+    variants: &[PathBuf],
+    hunt: bool,
+) -> Result<mutation::Report> {
     let dir = dir.canonicalize()?;
     let previous = receipt_id(&dir);
-    let report = mutation::run(&dir, limit, variants)?;
+    let report = mutation::run(&dir, limit, variants, hunt)?;
     publish_mutation(&dir, previous.as_deref(), report)
 }
 
@@ -805,7 +842,9 @@ fn publish_mutation(
     }
     ensure!(!crate::mcp::cancelled(), "mutation testing was cancelled");
     report.saved = true;
-    report.saved = state::save_result(dir, state::LAST_MUTATION, &report);
+    let mut receipt = serde_json::to_value(&report)?;
+    receipt["verifier_id"] = crate::verifier::id(dir).into();
+    report.saved = state::save_result(dir, state::LAST_MUTATION, &receipt);
     Ok(report)
 }
 
@@ -828,6 +867,15 @@ pub fn text(r: &Report) -> String {
         "Build {} · Full replay {:?} · Gate {:?} · Mutation test {:?}",
         r.build, r.replay.status, r.gate.status, r.mutation.status
     );
+    for (name, reason) in [
+        ("replay", r.replay.reason),
+        ("gate", r.gate.reason),
+        ("mutation test", r.mutation.reason),
+    ] {
+        if let Some(reason) = reason {
+            let _ = writeln!(s, "The saved {name} was {reason}. Run it again.");
+        }
+    }
     if let Some(d) = &r.replay.data {
         let _ = writeln!(
             s,
@@ -859,8 +907,15 @@ pub fn text(r: &Report) -> String {
         if let Some(h) = &g.held_out {
             let _ = writeln!(
                 s,
-                "Held out {} fresh, {} explored and {} perturbed. {} accepted, {} failed. {} outside declared types. Seed {}.",
-                h.fresh, h.explored, h.perturbed, h.accepted, h.failed, h.ill_typed, h.seed
+                "Held out {} fresh, {} boundary, {} explored and {} perturbed. {} accepted, {} failed. {} outside declared types. Seed {}.",
+                h.fresh,
+                h.boundary,
+                h.explored,
+                h.perturbed,
+                h.accepted,
+                h.failed,
+                h.ill_typed,
+                h.seed
             );
         } else {
             s.push_str("No held-out comparison counts recorded.\n");
@@ -958,6 +1013,8 @@ mod tests {
             invalid: 0,
             inconclusive: 0,
             passed: true,
+            hunt_inputs: None,
+            keep: None,
             saved: false,
             mutants: vec![mutation::Mutant {
                 label: "trial".into(),
@@ -965,6 +1022,7 @@ mod tests {
                 status: mutation::Status::Detected,
                 detail: String::new(),
                 mismatches: 1,
+                hunt: None,
             }],
         };
         let first = make();
@@ -984,5 +1042,39 @@ mod tests {
         let saved: mutation::Report = state::load(dir, state::LAST_MUTATION).unwrap();
         assert_eq!(saved.inputs, current.inputs);
         assert!(saved.saved);
+    }
+
+    #[test]
+    fn a_receipt_is_current_only_for_the_verifier_that_made_it() {
+        let scratch = bridge_dir();
+        let dir = scratch.path();
+        let read = |id: Option<&str>| {
+            saved(dir, state::LAST_GATE, "gate", "p", Some("r"), id, |v| {
+                Some(v["passed"] == true)
+            })
+        };
+        let write = |made_by: serde_json::Value| {
+            let mut receipt = serde_json::json!({
+                "schema": state::schema("gate"), "port": "p", "replay_id": "r", "passed": true
+            });
+            if !made_by.is_null() {
+                receipt["verifier_id"] = made_by;
+            }
+            state::save(dir, state::LAST_GATE, &receipt);
+        };
+        write("mine".into());
+        assert_eq!(read(Some("mine")).status, Status::Current);
+        for (made_by, now) in [
+            ("mine".into(), Some("other")),
+            ("mine".into(), None),
+            (serde_json::Value::Null, Some("mine")),
+            (serde_json::Value::Null, None),
+        ] {
+            write(made_by);
+            let found = read(now);
+            assert_eq!(found.status, Status::Stale, "{now:?}");
+            assert_eq!(found.reason, Some(OTHER_VERIFIER));
+            assert!(found.data.is_none());
+        }
     }
 }

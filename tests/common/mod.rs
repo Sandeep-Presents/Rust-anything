@@ -116,8 +116,9 @@ pub fn mark_built(crate_dir: &std::path::Path) {
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
             std::fs::write(file, "").unwrap();
         }
-        _ => {}
+        _ => return,
     }
+    let _ = rust_anything::built_from::record(crate_dir);
 }
 
 pub struct Scratch(pub std::path::PathBuf);

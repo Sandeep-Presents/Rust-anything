@@ -163,76 +163,84 @@ pub fn build(crate_dir: &Path, manifest: &Manifest, opts: &Options) -> Result<Re
     let lib = manifest.lib_name();
     let target_dir = crate::cache::target_for(crate_dir)?.dir;
     let mut libraries = Vec::new();
+    let place = crate::built_from::Place::android(crate_dir, &target_dir);
     for abi in abis {
         let (linker, target_arg) = ndk_linker(&bin, abi, opts.api, cfg!(windows))?;
-        let started = std::time::SystemTime::now();
-        let mut cmd = Command::new("cargo");
-        cmd.args([
-            "build",
-            "--message-format=json-render-diagnostics",
-            "--release",
-            "--target",
-            abi.triple(),
-            "--manifest-path",
-        ])
-        .arg(crate_dir.join("Cargo.toml"))
-        // Cargo config and rust-toolchain.toml belong to the crate, not to whoever called us.
-        .current_dir(crate_dir)
-        .env("CARGO_TARGET_DIR", &target_dir)
-        .env(linker_var(abi.triple()), &linker)
-        // `cc`-based build scripts (none today, but crates bring them) read these.
-        .env(format!("CC_{}", abi.triple().replace('-', "_")), &linker)
-        .env(
-            format!("AR_{}", abi.triple().replace('-', "_")),
-            ndk_tool(&bin, "llvm-ar"),
-        )
-        // Android requires 16 KB ELF alignment on 64-bit devices (Play enforces it for new
-        // apps since 2025). NDK r28+ does this by default; the flags are harmless on newer NDKs.
-        .env(
-            rustflags_var(abi.triple()),
-            format!(
-                "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384{}",
-                target_arg.as_ref()
-                    .map(|t| format!(" -C link-arg=--target={t}"))
-                    .unwrap_or_default()
-            ),
-        );
-        if let Some(target) = target_arg {
-            // A build script invoking clang.exe also needs the Android API.
-            let key = format!("CFLAGS_{}", abi.triple().replace('-', "_"));
-            let mut flags = std::env::var_os(&key).unwrap_or_default();
-            if !flags.is_empty() {
-                flags.push(" ");
+        let entry_points = std::cell::Cell::new(0);
+        let path = place.build(abi.name(), || {
+            let started = std::time::SystemTime::now();
+            let mut cmd = Command::new("cargo");
+            cmd.args([
+                "build",
+                "--message-format=json-render-diagnostics",
+                "--release",
+                "--target",
+                abi.triple(),
+                "--manifest-path",
+            ])
+            .arg(crate_dir.join("Cargo.toml"))
+            // Cargo config and rust-toolchain.toml belong to the crate, not to whoever called us.
+            .current_dir(crate_dir)
+            .env("CARGO_TARGET_DIR", &target_dir)
+            .env(linker_var(abi.triple()), &linker)
+            // `cc`-based build scripts (none today, but crates bring them) read these.
+            .env(format!("CC_{}", abi.triple().replace('-', "_")), &linker)
+            .env(
+                format!("AR_{}", abi.triple().replace('-', "_")),
+                ndk_tool(&bin, "llvm-ar"),
+            )
+            // Android requires 16 KB ELF alignment on 64-bit devices (Play enforces it for new
+            // apps since 2025). NDK r28+ does this by default; the flags are harmless on newer NDKs.
+            .env(
+                rustflags_var(abi.triple()),
+                format!(
+                    "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384{}",
+                    target_arg.as_ref()
+                        .map(|t| format!(" -C link-arg=--target={t}"))
+                        .unwrap_or_default()
+                ),
+            );
+            if let Some(target) = &target_arg {
+                // A build script invoking clang.exe also needs the Android API.
+                let key = format!("CFLAGS_{}", abi.triple().replace('-', "_"));
+                let mut flags = std::env::var_os(&key).unwrap_or_default();
+                if !flags.is_empty() {
+                    flags.push(" ");
+                }
+                flags.push(format!("--target={target}"));
+                cmd.env(key, flags);
             }
-            flags.push(format!("--target={target}"));
-            cmd.env(key, flags);
-        }
-        let messages = run(&mut cmd, &format!("cargo build --target {}", abi.triple()))?;
-        let built = target_dir
-            .join(abi.triple())
-            .join("release")
-            .join(format!("lib{lib}.so"));
-        if !built.is_file() {
-            bail!("no library at {}", built.display());
-        }
-        let features = artifact_features(&messages, &built)?;
-        let entry_points = check_symbols(
-            crate_dir,
-            abi,
-            &ndk_tool(&bin, "llvm-nm"),
-            &built,
-            &features,
-        )?;
-        check_page_size(abi, &ndk_tool(&bin, "llvm-readelf"), &built)?;
-        let dest = out.join(abi.name()).join(format!("lib{lib}.so"));
-        if let Some(dir) = dest.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        crate::harness::install_dated(&built, &dest, crate_dir, started)?;
+            let messages = run(&mut cmd, &format!("cargo build --target {}", abi.triple()))?;
+            let built = target_dir
+                .join(abi.triple())
+                .join("release")
+                .join(format!("lib{lib}.so"));
+            if !built.is_file() {
+                bail!("no library at {}", built.display());
+            }
+            let features = artifact_features(&messages, &built)?;
+            entry_points.set(check_symbols(
+                crate_dir,
+                abi,
+                &ndk_tool(&bin, "llvm-nm"),
+                &built,
+                &features,
+            )?);
+            check_page_size(abi, &ndk_tool(&bin, "llvm-readelf"), &built)?;
+            let dest = out.join(abi.name()).join(format!("lib{lib}.so"));
+            if let Some(dir) = dest.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            crate::harness::install_dated(&built, &dest, crate_dir, started)?;
+            Ok(crate::built_from::Built {
+                linked: built,
+                installed: dest,
+            })
+        })?;
         libraries.push(Library {
             abi: abi.name(),
-            path: dest,
-            entry_points,
+            path,
+            entry_points: entry_points.get(),
         });
     }
     Ok(Report {

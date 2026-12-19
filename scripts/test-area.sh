@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs the integration suites of one area of rust-anything, in one cargo invocation.
 #   scripts/test-area.sh                 lists the areas
-#   scripts/test-area.sh gate            runs confidence, held_out, selftest, end_state and known_failures
+#   scripts/test-area.sh gate            runs built_from, confidence, held_out, selftest, end_state and known_failures
 #   scripts/test-area.sh bridge python   passes what follows the area to cargo test as a filter
 # Every file in tests/ belongs to at least one area (tests/skill.rs checks it).
 set -eu
@@ -13,7 +13,7 @@ analyze: audit2_effects analyze silent_skips state_through_calls unobserved_effe
 bridge: loop end_state pyo3_name overloads error_resolution security_regressions types_doc untyped_js_types error_classes_jvm_php_ruby_cs
 record: recording record_cwd record_timeout recording_races error_messages post_call_state float_files sandbox explore
 diff: loop diff_before_build diff_missing_folder missing_crate float_files error_messages
-gate: confidence held_out selftest end_state known_failures gate_junit
+gate: built_from canary confidence held_out selftest end_state known_failures gate_junit guard equiv bench_sealed
 fuzz: fuzz explore held_out
 switch: switch audit package card report
 app: app shadow_replay app_capture app_fresh app_stale http effects mime library app_error_text

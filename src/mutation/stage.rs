@@ -11,7 +11,7 @@ use toml_edit::{DocumentMut, Item};
 use crate::harness::Scratch;
 
 /// Create a new private directory without removing or reusing a colliding path.
-pub(super) fn scratch(original: &Path) -> Result<Scratch> {
+pub(crate) fn scratch(original: &Path) -> Result<Scratch> {
     // Parallel calls can observe the same clock tick in one process.
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let temp = std::env::temp_dir().canonicalize()?;
@@ -39,7 +39,7 @@ pub(super) fn scratch(original: &Path) -> Result<Scratch> {
     Ok(Scratch(path))
 }
 
-pub(super) fn prepare(original: &Path, root: &Path) -> Result<PathBuf> {
+pub(crate) fn prepare(original: &Path, root: &Path) -> Result<PathBuf> {
     let source = root.join("source");
     let mut copier = Copier {
         root,

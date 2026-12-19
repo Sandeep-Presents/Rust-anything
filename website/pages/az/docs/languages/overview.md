@@ -43,7 +43,7 @@ port etmək növbədədir.
 | --- | --- | --- |
 | [TypeScript/JavaScript](/docs/languages/typescript) | Yoxlanılıb | json-server, Fuse.js, vercel/ms, x18n-in `packages/core` paketi |
 | [Python](/docs/languages/python) | Yoxlanılıb | CPython 3.13-dən `colorsys.py`: 2,400/2,400 |
-| [Go](/docs/languages/go) | Yoxlanılıb | Go 1.24-dən `path`: 2,642/2,642 |
+| [Go (Golang)](/docs/languages/go) | Yoxlanılıb | Go 1.24-dən `path`: 2,642/2,642 |
 | [Ruby](/docs/languages/ruby) | Yoxlanılıb | Ruby 3.3-dən `shellwords.rb`: 1,617/1,617 |
 | [Java](/docs/languages/java) | Yoxlanılıb | Fasad arxasında JDK 21: 4,492/4,492 |
 | [C](/docs/languages/c) | Yoxlanılıb | Fasad arxasında glibc: bir qeyri-müəyyən davranış halı çıxarıldıqdan sonra 1,859/1,859 |

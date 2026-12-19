@@ -1,4 +1,5 @@
 import { defineMiddleware } from 'void'
+import monaSans from '@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2?url'
 import { DESCRIPTION, REPO_URL, SITE_ORIGIN } from '../lib/site.ts'
 import { publicPath } from '../lib/nav.ts'
 import { LOCALES, hasTranslation, localeInfo, localeOf, stripLocale, withLocale } from '../lib/locales.ts'
@@ -24,6 +25,8 @@ document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&
 const LOCALE_LINKS = (rest: string) =>
   LOCALES.filter((l) => hasTranslation(rest, l.code)).map((l) => `<link rel="alternate" hreflang="${l.lang}" href="${SITE_ORIGIN}${withLocale(rest, l.code)}">`).join('') +
   `<link rel="alternate" hreflang="x-default" href="${SITE_ORIGIN}${withLocale(rest, 'en')}">`
+
+const ENGLISH_ONLY = new Set(['/about', '/brand', '/pro', '/pro/setup', '/verify', '/privacy', '/terms', '/kvkk'])
 
 const AUTHOR = { '@type': 'Person', name: 'Erkam Yaman', url: `${SITE_ORIGIN}/about` }
 
@@ -162,6 +165,10 @@ export default defineMiddleware(async (c, next) => {
       headers: { Location: `https://${reqUrl.hostname.slice(4)}${path}${reqUrl.search}` },
     })
   }
+  const untranslated = stripLocale(path)
+  if (untranslated !== path && ENGLISH_ONLY.has(untranslated)) {
+    return new Response(null, { status: 301, headers: { Location: `${untranslated}${reqUrl.search}` } })
+  }
   c.set('shared', { path })
   c.set('headDefaults', {
     script: [{ innerHTML: THEME_BOOTSTRAP }, { innerHTML: EXTERNAL_LINKS }],
@@ -200,6 +207,7 @@ export default defineMiddleware(async (c, next) => {
   const pageTitle = home ? `Rust Anything: ${title}` : ''
   const socialTitle = path === '/pro' ? 'Rust Anything Pro' : pageTitle || title
   const tags = [
+    `<link rel="preload" href="${monaSans}" as="font" type="font/woff2" crossorigin>`,
     descMatch ? '' : `<meta name="description" content="${escapeAttr(description)}">`,
     `<meta property="og:title" content="${escapeAttr(socialTitle)}">`,
     `<meta property="og:description" content="${escapeAttr(description)}">`,

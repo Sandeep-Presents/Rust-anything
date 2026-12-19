@@ -76,7 +76,8 @@ pub fn guard_as(
             bail!(
                 "not switching {} on: `gate` fails these checks, and a unit that does not pass \
                  them says nothing about the original:\n{}\nFix them and run `rust-anything gate {}`; \
-                 `{force_name}` switches it on anyway and records that it did",
+                 `{force_name}` switches it on anyway and records that it did, \
+                 which only the user decides",
                 manifest.crate_name,
                 pre.problems.join("\n"),
                 crate::app::cli_path(crate_dir)

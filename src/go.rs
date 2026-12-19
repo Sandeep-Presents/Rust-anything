@@ -704,6 +704,7 @@ pub fn go_with_repeat_stop(opts: &Options, stop_on_repeat: bool) -> Result<Outco
         )
     };
     let mut previous = None;
+    let mut kept: Option<Baseline> = None;
     let mut round = 0;
     let mut need_port = !crate::gate::ported_check(&crate_dir).passed;
     let (cases, matched) = loop {
@@ -726,6 +727,26 @@ pub fn go_with_repeat_stop(opts: &Options, stop_on_repeat: bool) -> Result<Outco
                     next,
                 ));
             };
+            kept = Baseline::read(&crate_dir);
+            if kept.is_none() && crate::gate::last_gate_passed_here(&crate_dir) {
+                return Ok(outcome(
+                    Stage::GateFailed,
+                    steps,
+                    None,
+                    None,
+                    vec![format!(
+                        "{} is missing although the last gate here passed and saved it, so tests \
+                         `{agent}` removes would not be noticed.",
+                        crate::gate::TESTS_BASELINE
+                    )],
+                    format!(
+                        "Restore the file, or ask the owner of the port to run `rust-anything gate \
+                         {} --accept-missing-baseline \"<reason>\"`, then run the same \
+                         `rust-anything go` again. The port was not handed to `{agent}`.",
+                        crate::app::cli_path(&crate_dir)
+                    ),
+                ));
+            }
             round += 1;
             say(
                 &mut steps,
@@ -741,7 +762,11 @@ pub fn go_with_repeat_stop(opts: &Options, stop_on_repeat: bool) -> Result<Outco
                 &mut cmd,
                 prompt.as_bytes(),
                 crate::process::TESTS,
-            )?;
+            );
+            if let Some(kept) = &kept {
+                kept.put_back(&crate_dir)?;
+            }
+            let status = status?;
             _lock = Some(crate::fuzz::RecordingLock::take_recovered(&crate_dir)?);
             if !status.success() {
                 bail!("`{agent}` failed ({status})");
@@ -764,7 +789,20 @@ pub fn go_with_repeat_stop(opts: &Options, stop_on_repeat: bool) -> Result<Outco
             &crate_dir,
             &mut steps,
             stop_on_repeat.then_some(&mut current),
-        )?;
+        );
+        if let Some(kept) = &kept {
+            let tests = crate::gate::tests_check_against(&crate_dir, Some(&kept.counts));
+            if let Ok(checked) = &mut checked
+                && checked.problems.is_empty()
+                && !tests.passed
+            {
+                checked.problems.push(failed_check(&tests));
+            }
+            if checked.as_ref().map_or(true, |c| !c.problems.is_empty()) {
+                kept.put_back(&crate_dir)?;
+            }
+        }
+        let mut checked = checked?;
         if changed()? {
             return Ok(refuse(steps));
         }
@@ -969,6 +1007,28 @@ pub fn slower_advice(pick: &Pick, speedup: f64) -> String {
              each call into Rust costs more than its work. It stays off. Port {caller} with it \
              (run the same `rust-anything go` with `--function {name}`), or keep it in the original."
         ),
+    }
+}
+
+struct Baseline {
+    text: String,
+    counts: crate::gate::TestCounts,
+}
+
+impl Baseline {
+    fn read(crate_dir: &Path) -> Option<Self> {
+        let text = std::fs::read_to_string(crate_dir.join(crate::gate::TESTS_BASELINE)).ok()?;
+        let counts = serde_json::from_str(&text).ok()?;
+        Some(Self { text, counts })
+    }
+
+    fn put_back(&self, crate_dir: &Path) -> Result<()> {
+        let path = crate_dir.join(crate::gate::TESTS_BASELINE);
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        crate::gate::write_whole(&path, &self.text)
+            .with_context(|| format!("putting back {}", path.display()))
     }
 }
 
@@ -2532,12 +2592,10 @@ mod tests {
 
     #[test]
     fn a_failed_gate_check_keeps_its_fix() {
-        let mut check = crate::gate::Check {
-            name: "fmt",
-            passed: false,
-            detail: "src/port.rs is not formatted".into(),
-            fix: Some("cargo fmt --manifest-path rust/slug-rs/Cargo.toml".into()),
-        };
+        let mut check =
+            crate::gate::Check::new("fmt", false, "src/port.rs is not formatted".into()).with_fix(
+                Some("cargo fmt --manifest-path rust/slug-rs/Cargo.toml".into()),
+            );
         assert_eq!(
             failed_check(&check),
             "gate check `fmt` fails: src/port.rs is not formatted\nfix: cargo fmt \

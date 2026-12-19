@@ -110,6 +110,8 @@ pub struct RecordOutcome {
     pub explored: Vec<crate::explore::Summary>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub explore_skipped: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub boundary: Option<crate::inputs::Boundary>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -257,6 +259,7 @@ fn keep_last(
     outcome: &mut DiffOutcome,
     port: String,
     replay_id: Option<String>,
+    verifier_id: Option<String>,
     custom: bool,
 ) {
     let stamp = crate::state::Stamp::of(port, "diff");
@@ -296,6 +299,7 @@ fn keep_last(
             saved["uses_default_receipt"] = preserved.into();
         } else if let Some(id) = replay_id {
             saved["replay_id"] = Value::String(id);
+            saved["verifier_id"] = verifier_id.into();
         }
         saved["mismatches"] = Value::Array(crate::mismatch::sampled(
             &outcome.mismatches,
@@ -1250,8 +1254,31 @@ pub fn record_exploring(
         decoded,
     } = generate_cases(opts, &manifest)?;
     check_original(opts.module, &manifest)?;
-    let graphs = crate::explore::run_original(opts, &manifest, explore, None)?;
     let mut cases = cases;
+    let mut known: std::collections::HashSet<String> = cases
+        .iter()
+        .map(|c| crate::fuzz::case_id_for_language(c, manifest.language))
+        .collect();
+    let crate::inputs::Added {
+        cases: added,
+        boundary,
+        ..
+    } = crate::inputs::added(&crate::inputs::Wanted {
+        opts,
+        manifest: &manifest,
+        port: None,
+        bases: &cases,
+        effects: false,
+        salt: 0,
+    })?;
+    let added: Vec<Value> = added
+        .into_iter()
+        .filter(|c| known.insert(crate::fuzz::case_id_for_language(c, manifest.language)))
+        .collect();
+    let extra: std::collections::HashSet<String> =
+        added.iter().map(|c| dropped_case("", c).input).collect();
+    cases.extend(added);
+    let graphs = crate::explore::run_original(opts, &manifest, explore, None)?;
     for graph in &graphs {
         cases.extend(graph.scenarios());
     }
@@ -1274,6 +1301,8 @@ pub fn record_exploring(
     };
     let (inapplicable, dropped): (Vec<DroppedCase>, Vec<DroppedCase>) =
         counted.into_iter().partition(|d| d.kind == INAPPLICABLE);
+    let (unanswered, dropped): (Vec<DroppedCase>, Vec<DroppedCase>) =
+        dropped.into_iter().partition(|d| extra.contains(&d.input));
     if dropped.len() > allow_dropped(allowed) {
         let had_previous = previous.is_some();
         restore_recording(&out, previous);
@@ -1287,6 +1316,14 @@ pub fn record_exploring(
             "{} of {generated} generated inputs do not fit the original's parameter types, so it \
              cannot be called with them: they are not in the recording",
             inapplicable.len()
+        );
+    }
+    if !unanswered.is_empty() {
+        eprintln!(
+            "{} made from the source's constants or declared domains could not be recorded (the \
+             original ended the process, or the result could not be encoded): not in the \
+             recording",
+            crate::report::count(unanswered.len(), "input")
         );
     }
     refuse_recorded_secrets(&out, previous, unicode_env())?;
@@ -1354,6 +1391,10 @@ pub fn record_exploring(
     .flatten();
     outcome.explored = explored;
     outcome.nested = nested;
+    for line in boundary.lines() {
+        eprintln!("{line}");
+    }
+    outcome.boundary = Some(boundary);
     outcome.decoded = decoded;
     outcome.pinned = crate::pin::load(opts.crate_dir)?.filter(|_| crate::pin::supported(&manifest));
     outcome.generated = generated;
@@ -1607,6 +1648,7 @@ fn summarize(
         inapplicable: 0,
         explored: Vec::new(),
         explore_skipped: None,
+        boundary: None,
     })
 }
 
@@ -1912,7 +1954,7 @@ pub(crate) fn ensure_built(crate_dir: &Path, manifest: &Manifest) -> Result<()> 
         }
         _ => {}
     }
-    Ok(())
+    crate::built_from::require_current(crate_dir, manifest)
 }
 
 /// The library `diff` loads, when it is older than the crate's sources: a forgotten `build`
@@ -1990,15 +2032,7 @@ pub(crate) fn check_freshness(crate_dir: &Path, built: &Path) -> Result<bool> {
     };
     let since_epoch = |t: std::time::SystemTime| t.duration_since(std::time::UNIX_EPOCH).ok();
     let whole_seconds = since_epoch(built_at).is_some_and(|d| d.subsec_nanos() == 0);
-    let mut sources = Vec::new();
-    let mut remaining = crate::gate::MAX_LITERAL_INCLUDES;
-    crate_sources(
-        crate_dir,
-        &mut std::collections::BTreeSet::new(),
-        &mut sources,
-        &mut remaining,
-    )?;
-    for source in sources {
+    for source in build_inputs(crate_dir)? {
         let changed = match std::fs::metadata(&source) {
             Ok(meta) => meta.modified()?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
@@ -2013,6 +2047,18 @@ pub(crate) fn check_freshness(crate_dir: &Path, built: &Path) -> Result<bool> {
         }
     }
     Ok(false)
+}
+
+pub(crate) fn build_inputs(crate_dir: &Path) -> Result<Vec<PathBuf>> {
+    let mut sources = Vec::new();
+    let mut remaining = crate::gate::MAX_LITERAL_INCLUDES;
+    crate_sources(
+        crate_dir,
+        &mut std::collections::BTreeSet::new(),
+        &mut sources,
+        &mut remaining,
+    )?;
+    Ok(sources)
 }
 
 /// The files a crate is built from: its manifest, lockfile, build script and sources, then those
@@ -2099,7 +2145,8 @@ pub fn build(crate_dir: &Path) -> Result<PathBuf> {
     // the crate-local target directory against the caller's cwd, even outside the CLI.
     let crate_dir = std::path::absolute(crate_dir)?;
     let _lock = crate::fuzz::RecordingLock::take(&crate_dir)?;
-    build_unit(&crate_dir)
+    let manifest = Manifest::load(&crate_dir)?;
+    crate::built_from::build(&crate_dir, &manifest, || build_unit(&crate_dir))
         .map_err(|err| explain_linker(err, crate::doctor::missing_command("cc").as_deref()))
 }
 
@@ -2770,16 +2817,6 @@ fn run_bench_js(
     } else {
         "bench"
     };
-    let modules_path = work.join(format!("{stem}-modules.json"));
-    std::fs::write(
-        &modules_path,
-        serde_json::to_string(&json!({
-            "functions": modules,
-            "classes": class_modules,
-            "asyncFunctions": async_functions,
-            "sweep": sweep,
-        }))?,
-    )?;
     let script = work.join(format!("{stem}.mjs"));
     let driver = if sweep.is_some() {
         concat!(
@@ -2790,11 +2827,28 @@ fn run_bench_js(
     } else {
         BENCH_JS
     };
-    std::fs::write(&script, format!("{CODEC_JS}\n{driver}"))?;
+    let input = include_str!("harness/bench_input.mjs");
+    std::fs::write(&script, format!("{CODEC_JS}\n{input}\n{driver}"))?;
     let out = work.join(format!("{stem}.json"));
     // A run that ends early must not leave the previous timings to be read as its own.
     clear_bench_timings(&out)?;
     let register = work.canonical()?.join("register.mjs");
+    let key = result_key();
+    let input = driver_input(
+        json!({
+            "result_key": key,
+            "config": {
+                "functions": modules,
+                "classes": class_modules,
+                "asyncFunctions": async_functions,
+                "sweep": sweep,
+            },
+            "native": native.map(utf8).transpose()?,
+            "out_path": utf8(&out)?,
+            "min_ms": opts.min_ms,
+        }),
+        &std::fs::read_to_string(&cases).with_context(|| format!("reading {}", cases.display()))?,
+    );
     let mut cmd = Command::new("node");
     crate::enable::original_only(&mut cmd, manifest);
     cmd.args(strip_types_args())
@@ -2803,23 +2857,42 @@ fn run_bench_js(
         .arg(format!("--import={}", file_url(&register)))
         .args(opts.node_args)
         .arg(&script)
-        .arg(&modules_path)
-        .arg(native.map_or_else(
-            || std::ffi::OsString::from("-"),
-            |n| n.as_os_str().to_owned(),
-        ))
-        .arg(&cases)
-        .arg(&out)
-        .arg(opts.min_ms.to_string())
         .env("RUST_ANYTHING_PATHS", alias_env(manifest))
         .env("RUST_ANYTHING_WORKSPACE", workspace_env(manifest))
         .env("RUST_ANYTHING_BENCH_COUNTS", if counts { "1" } else { "0" });
     if let Some(dir) = opts.resolve_from {
         cmd.env("RUST_ANYTHING_RESOLVE_FROM", dir);
     }
-    run(&mut cmd, "node")?;
-    std::fs::read_to_string(&out)
-        .with_context(|| format!("the bench driver wrote no timings to {}", out.display()))
+    run_bench_driver(&mut cmd, "node", input, &key, &out)
+}
+
+pub(crate) fn run_bench_driver(
+    cmd: &mut Command,
+    what: &'static str,
+    input: Vec<u8>,
+    key: &str,
+    out: &Path,
+) -> Result<String> {
+    let _scratch = scratch_cwd(cmd)?;
+    let output = crate::process::output_with_input(cmd, input, std::time::Duration::MAX)?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let lines: Vec<_> = stderr.lines().rev().take(25).collect();
+        bail!(
+            "{what} failed ({}):\n{}",
+            output.status,
+            lines.into_iter().rev().collect::<Vec<_>>().join("\n")
+        );
+    }
+    let text = std::fs::read_to_string(out)
+        .with_context(|| format!("the bench driver wrote no timings to {}", out.display()))?;
+    let report = sealed_report(&text, key).with_context(|| {
+        format!(
+            "the timings of {what} are not the ones its driver wrote, so nothing was timed. The \
+             port must not write in {WORK_DIR}"
+        )
+    })?;
+    Ok(report.to_string())
 }
 
 /// Removes the timings a previous run left at `out`, or stops the bench: `bench.mjs` writes its
@@ -2930,7 +3003,7 @@ pub fn diff_keeping_all(opts: &DiffOptions, functions: &[String]) -> Result<Diff
         }
     }
     let entries = crate::recording::known_diffs(opts.crate_dir)?;
-    let (exact, recording) = replay(opts, None)?;
+    let (exact, recording) = replay(opts)?;
     let exact = only_functions(exact, &recording, functions)?;
     let mut outcome = located(settle_replay(opts, exact, &entries, None)?);
     outcome.stale_known.retain(|e| case_named(e, functions));
@@ -3152,7 +3225,10 @@ pub(crate) fn diff_reviewed(opts: &DiffOptions, entries: &[Value]) -> Result<Dif
     } else {
         None
     };
-    let (exact, recording) = replay(opts, None)?;
+    let verifier_id = replay_id
+        .as_ref()
+        .and_then(|_| crate::verifier::id(opts.crate_dir));
+    let (exact, recording) = replay(opts)?;
     let mut outcome = located(settle_replay(
         opts,
         exact,
@@ -3186,7 +3262,14 @@ pub(crate) fn diff_reviewed(opts: &DiffOptions, entries: &[Value]) -> Result<Dif
         }
         let replay_id =
             replay_id.filter(|id| crate::state::replay_id(opts.crate_dir).as_ref() == Some(id));
-        keep_last(opts.crate_dir, &mut outcome, port, replay_id, custom);
+        keep_last(
+            opts.crate_dir,
+            &mut outcome,
+            port,
+            replay_id,
+            verifier_id,
+            custom,
+        );
     }
     Ok(outcome)
 }
@@ -3291,7 +3374,7 @@ pub fn diff_android(
         "no recorded cases to compare; run `rust-anything record` first"
     );
     if opts.module.is_none() {
-        keep_last(opts.crate_dir, &mut outcome, port, None, true);
+        keep_last(opts.crate_dir, &mut outcome, port, None, None, true);
     }
     // After `keep_last`, which picks its examples from all of them.
     outcome.mismatches.truncate(SHOWN_MISMATCHES);
@@ -3445,28 +3528,60 @@ pub(crate) fn settle_replay(
 }
 
 pub(crate) fn diff_exact(opts: &DiffOptions) -> Result<DiffOutcome> {
-    diff_exact_within(opts, None)
+    replay(opts).map(|(outcome, _)| outcome)
 }
 
-/// [`diff_exact`], with the Node driver that runs the port stopped after `limit` when there is
-/// one: a port that loops on an input it was not recorded with would otherwise never return.
-pub(crate) fn diff_exact_within(
-    opts: &DiffOptions,
-    limit: Option<std::time::Duration>,
-) -> Result<DiffOutcome> {
-    replay(opts, limit).map(|(outcome, _)| outcome)
-}
-
-fn replay(opts: &DiffOptions, limit: Option<std::time::Duration>) -> Result<(DiffOutcome, String)> {
+fn replay(opts: &DiffOptions) -> Result<(DiffOutcome, String)> {
     let crate_dir = std::path::absolute(opts.crate_dir)?;
     let opts = &DiffOptions {
         crate_dir: &crate_dir,
         ..*opts
     };
     let manifest = Manifest::load(opts.crate_dir)?;
-    check_node_flags(opts.module, None, opts.node_args, &manifest)?;
+    check_replayable(opts, &manifest)?;
+    with_recording_text(opts.crate_dir, |text| {
+        run_diff_driver(opts, &manifest, None, text)
+    })
+}
+
+pub fn diff_text(opts: &DiffOptions, manifest: &Manifest, text: &str) -> Result<DiffOutcome> {
+    diff_text_within(opts, manifest, text, None)
+}
+
+/// [`diff_text`], with the Node driver that runs the port stopped after `limit` when there is
+/// one: a port that loops on an input it was not recorded with would otherwise never return.
+pub(crate) fn diff_text_within(
+    opts: &DiffOptions,
+    manifest: &Manifest,
+    text: &str,
+    limit: Option<std::time::Duration>,
+) -> Result<DiffOutcome> {
+    let crate_dir = std::path::absolute(opts.crate_dir)?;
+    let opts = &DiffOptions {
+        crate_dir: &crate_dir,
+        ..*opts
+    };
+    check_replayable(opts, manifest)?;
+    let file = crate_dir.join(CASES);
+    let invalid = check_recorded_text(&file, text)?;
+    let before = std::fs::read(&file).ok();
+    let outcome = run_diff_driver(opts, manifest, limit, Some(text))?;
+    if let Some(message) = invalid {
+        bail!("{message}");
+    }
+    anyhow::ensure!(
+        std::fs::read(&file).ok() == before,
+        "{}",
+        changed_during_diff(&crate_dir)
+    );
+    check_counts_against(&crate_dir, &outcome, "diff driver", text)?;
+    Ok(outcome)
+}
+
+fn check_replayable(opts: &DiffOptions, manifest: &Manifest) -> Result<()> {
+    check_node_flags(opts.module, None, opts.node_args, manifest)?;
     if opts.module.is_none()
-        && let Some(built) = stale_build(opts.crate_dir, &manifest)?
+        && let Some(built) = stale_build(opts.crate_dir, manifest)?
     {
         bail!(
             "{} is older than the crate's sources, so diff would test the previous port; run \
@@ -3475,20 +3590,52 @@ fn replay(opts: &DiffOptions, limit: Option<std::time::Duration>) -> Result<(Dif
             crate::app::cli_path(opts.crate_dir)
         );
     }
-    with_recording(opts.crate_dir, |input| {
-        run_diff_driver(opts, &manifest, limit, input)
-    })
+    if opts.module.is_none() {
+        crate::built_from::require_current(opts.crate_dir, manifest)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn with_recording(
+    crate_dir: &Path,
+    run: impl FnOnce(PathBuf) -> Result<DiffOutcome>,
+) -> Result<(DiffOutcome, String)> {
+    with_recording_text(crate_dir, |text| with_private_copy(crate_dir, text, run))
 }
 
 /// A driver must read the bytes we checked, even if the live file is
 /// temporarily replaced during module loading or an Android build. Give it
 /// a separate input and reconcile its verdict against our in-memory copy.
-pub(crate) fn with_recording(
+pub(crate) fn with_recording_text(
     crate_dir: &Path,
-    run: impl FnOnce(PathBuf) -> Result<DiffOutcome>,
+    run: impl FnOnce(Option<&str>) -> Result<DiffOutcome>,
 ) -> Result<(DiffOutcome, String)> {
     let file = crate_dir.join(CASES);
     let (before, invalid) = check_recorded(&file)?;
+    let outcome = run(before.as_deref())?;
+    if let Some(message) = invalid {
+        bail!("{message}");
+    }
+    let text = before.context("no recording to compare")?;
+    let after = std::fs::read_to_string(&file)
+        .with_context(|| format!("reading {} after diff", file.display()))?;
+    anyhow::ensure!(text == after, "{}", changed_during_diff(crate_dir));
+    check_counts_against(crate_dir, &outcome, "diff driver", &text)?;
+    Ok((outcome, text))
+}
+
+fn changed_during_diff(crate_dir: &Path) -> String {
+    format!(
+        "{CASES} changed while diff was running; rerun `rust-anything diff {}`",
+        crate::app::cli_path(crate_dir)
+    )
+}
+
+fn with_private_copy(
+    crate_dir: &Path,
+    text: Option<&str>,
+    run: impl FnOnce(PathBuf) -> Result<DiffOutcome>,
+) -> Result<DiffOutcome> {
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     {
@@ -3501,41 +3648,34 @@ pub(crate) fn with_recording(
         .context("creating private replay folder")?;
     let scratch = Scratch(dir);
     let input = scratch.path().join(CASES);
-    if let Some(text) = &before {
+    if let Some(text) = text {
         std::fs::write(&input, text).context("saving replay input")?;
     }
     // With no recording, leave the file absent for the driver's language-specific diagnostic.
     let outcome = run(input.clone())?;
-    if let Some(message) = invalid {
-        bail!("{message}");
+    if let Some(text) = text {
+        anyhow::ensure!(
+            std::fs::read(&input)? == text.as_bytes(),
+            "private replay input changed while diff was running"
+        );
     }
-    let text = before.context("no recording to compare")?;
-    anyhow::ensure!(
-        std::fs::read(&input)? == text.as_bytes(),
-        "private replay input changed while diff was running"
-    );
-    let after = std::fs::read_to_string(&file)
-        .with_context(|| format!("reading {} after diff", file.display()))?;
-    anyhow::ensure!(
-        text == after,
-        "{CASES} changed while diff was running; rerun `rust-anything diff {}`",
-        crate::app::cli_path(crate_dir)
-    );
-    check_counts_against(crate_dir, &outcome, "diff driver", &text)?;
-    Ok((outcome, text))
+    Ok(outcome)
 }
 
 fn run_diff_driver(
     opts: &DiffOptions,
     manifest: &Manifest,
     limit: Option<std::time::Duration>,
-    cases: PathBuf,
+    text: Option<&str>,
 ) -> Result<DiffOutcome> {
     use crate::lang::Lang;
     let crate_dir = opts.crate_dir;
     if opts.module.is_none() {
+        let from_file = |diff: fn(&Path, &Manifest, PathBuf) -> Result<DiffOutcome>| {
+            with_private_copy(crate_dir, text, |cases| diff(crate_dir, manifest, cases))
+        };
         if manifest.kind == Kind::CAbi {
-            return crate::harness_c::diff_from(crate_dir, manifest, cases);
+            return from_file(crate::harness_c::diff_from);
         }
         match manifest.language {
             Lang::Python => {
@@ -3543,28 +3683,26 @@ fn run_diff_driver(
                     crate_dir,
                     manifest,
                     ignores_key_order(opts),
-                    cases,
+                    text,
                 );
             }
-            Lang::Go => return crate::harness_go::diff_from(crate_dir, manifest, cases),
-            Lang::Csharp => return crate::harness_csharp::diff_from(crate_dir, manifest, cases),
-            Lang::Ruby => return crate::harness_ruby::diff_from(crate_dir, manifest, cases),
-            Lang::Php => return crate::harness_php::diff_from(crate_dir, manifest, cases),
-            Lang::Powershell => {
-                return crate::harness_powershell::diff_from(crate_dir, manifest, cases);
-            }
-            Lang::Swift => return crate::harness_swift::diff_from(crate_dir, manifest, cases),
-            Lang::Java => return crate::harness_java::diff_from(crate_dir, manifest, cases),
-            Lang::Kotlin => return crate::harness_kotlin::diff_from(crate_dir, manifest, cases),
+            Lang::Go => return from_file(crate::harness_go::diff_from),
+            Lang::Csharp => return from_file(crate::harness_csharp::diff_from),
+            Lang::Ruby => return from_file(crate::harness_ruby::diff_from),
+            Lang::Php => return from_file(crate::harness_php::diff_from),
+            Lang::Powershell => return from_file(crate::harness_powershell::diff_from),
+            Lang::Swift => return from_file(crate::harness_swift::diff_from),
+            Lang::Java => return from_file(crate::harness_java::diff_from),
+            Lang::Kotlin => return from_file(crate::harness_kotlin::diff_from),
             Lang::Ts | Lang::C => {}
         }
     }
-    if !cases.exists() {
+    let Some(text) = text else {
         bail!(
             "no {CASES} in {} (run `rust-anything record` first)",
             opts.crate_dir.display()
         );
-    }
+    };
     if opts.module.is_none() {
         ensure_built(opts.crate_dir, manifest)?;
     }
@@ -3586,18 +3724,21 @@ fn run_diff_driver(
         ),
     )?;
     let out = fresh_result(opts.crate_dir, "diff")?;
-    let flag = if ignores_key_order(opts) {
-        "sort"
-    } else {
-        "keep"
-    };
+    let key = result_key();
+    let input = driver_input(
+        json!({
+            "result_key": key,
+            "module": utf8(&module)?,
+            "out_path": utf8(&out)?,
+            "key_order": if ignores_key_order(opts) { "sort" } else { "keep" },
+            "error_text": error_text(opts.crate_dir),
+        }),
+        text,
+    );
     let mut cmd = Command::new("node");
     cmd.args(strip_types_args())
         .args(opts.node_args)
-        .arg(&script)
-        .args([&module, &cases, &out])
-        .arg(flag)
-        .arg(error_text(opts.crate_dir));
+        .arg(&script);
     crate::pin::apply(&mut cmd, opts.crate_dir)?;
     crate::enable::original_only(&mut cmd, manifest);
     if opts.module.is_some() {
@@ -3608,13 +3749,23 @@ fn run_diff_driver(
         cmd.env("RUST_ANYTHING_MODE", "new");
     }
     let output = match limit {
-        None => watched(&mut cmd, &work, &cases),
+        None => watched_with_input(&mut cmd, &work, input, text),
         Some(limit) => {
             let _scratch = scratch_cwd(&mut cmd)?;
-            crate::process::output(&mut cmd, limit)
+            crate::process::output_with_input(&mut cmd, input, limit)
         }
     };
-    read_driver_result(opts.crate_dir, &out, "node", output)
+    read_sealed_result(opts.crate_dir, &out, "node", &key, output)
+}
+
+pub(crate) fn driver_input(mut settings: Value, text: &str) -> Vec<u8> {
+    settings["size"] = json!(text.len());
+    format!("{settings}\n{text}").into_bytes()
+}
+
+pub(crate) fn utf8(path: &Path) -> Result<&str> {
+    path.to_str()
+        .with_context(|| format!("{} is not valid UTF-8", path.display()))
 }
 
 /// The unit's files and the repository files they import, directly or not: what a recording
@@ -4734,6 +4885,30 @@ impl Rng {
     }
 }
 
+thread_local! {
+    static DEADLINE: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+}
+
+pub(crate) struct Deadline(Option<std::time::Instant>);
+
+impl Deadline {
+    pub(crate) fn at(end: std::time::Instant) -> Self {
+        Self(DEADLINE.replace(Some(end)))
+    }
+
+    fn left() -> Option<std::time::Duration> {
+        DEADLINE
+            .get()
+            .map(|end| end.saturating_duration_since(std::time::Instant::now()))
+    }
+}
+
+impl Drop for Deadline {
+    fn drop(&mut self) {
+        DEADLINE.set(self.0);
+    }
+}
+
 /// How long one recorded case may run before the original is stopped on it:
 /// `RUST_ANYTHING_CASE_TIMEOUT` seconds, 10 by default.
 pub(crate) fn case_timeout() -> std::time::Duration {
@@ -4778,6 +4953,9 @@ pub(crate) fn record_cases(
     while start < cases.len() {
         if crate::mcp::cancelled() {
             bail!("{what} was stopped: the call was cancelled");
+        }
+        if Deadline::left().is_some_and(|left| left.is_zero()) {
+            bail!("{what} was stopped: no time left");
         }
         attempt += 1;
         let run_dir = if sandbox.is_some() {
@@ -4843,7 +5021,7 @@ pub(crate) fn record_cases(
             let expired = match current {
                 Some((_, since)) => since.elapsed() > timeout,
                 None => spawned_at.elapsed() > timeout.max(std::time::Duration::from_secs(30)),
-            };
+            } || Deadline::left().is_some_and(|left| left.is_zero());
             if expired {
                 crate::process::kill_group(child.id());
                 let _ = child.kill();
@@ -5203,6 +5381,10 @@ pub(crate) fn fresh_result(crate_dir: &Path, stem: &str) -> Result<PathBuf> {
 
 /// Read this run’s verdict. The common replay path checks its counts against the snapshot.
 pub(crate) fn read_result(crate_dir: &Path, out: &Path, what: &str) -> Result<DiffOutcome> {
+    parse_result(&result_text(crate_dir, out, what)?, out, what)
+}
+
+fn result_text(crate_dir: &Path, out: &Path, what: &str) -> Result<String> {
     let text = std::fs::read_to_string(out).map_err(|_| {
         anyhow::anyhow!(
             "{what} wrote no result this run, so nothing was compared. The port or the original \
@@ -5212,9 +5394,44 @@ pub(crate) fn read_result(crate_dir: &Path, out: &Path, what: &str) -> Result<Di
         )
     })?;
     let _ = std::fs::remove_file(out);
-    let outcome: DiffOutcome = serde_json::from_str(&text)
-        .with_context(|| format!("reading the result of {what} ({})", out.display()))?;
-    Ok(outcome)
+    Ok(text)
+}
+
+fn parse_result(text: &str, out: &Path, what: &str) -> Result<DiffOutcome> {
+    serde_json::from_str(text)
+        .with_context(|| format!("reading the result of {what} ({})", out.display()))
+}
+
+pub(crate) fn result_key() -> String {
+    use std::hash::{BuildHasher as _, RandomState};
+    let part = || RandomState::new().hash_one(0);
+    format!("{:016x}{:016x}", part(), part())
+}
+
+pub(crate) fn sealed_report<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+    use sha2::{Digest as _, Sha256};
+    let (seal, report) = text.split_once('\n')?;
+    let digest = Sha256::digest(format!("{key}{report}{key}"));
+    let expected: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    (seal == expected).then_some(report)
+}
+
+pub(crate) fn read_sealed_result(
+    crate_dir: &Path,
+    out: &Path,
+    what: &'static str,
+    key: &str,
+    output: Result<crate::process::Output>,
+) -> Result<DiffOutcome> {
+    check_driver_exit(out, what, output)?;
+    let text = result_text(crate_dir, out, what)?;
+    let report = sealed_report(&text, key).with_context(|| {
+        format!(
+            "the result file of {what} is not the one its driver wrote, so nothing was compared. \
+             The port must not write in {WORK_DIR}"
+        )
+    })?;
+    parse_result(report, out, what)
 }
 
 /// Consume one recorded input per reported failure. A one-based case number
@@ -5449,14 +5666,34 @@ pub(crate) fn watched(
     work: &Path,
     cases: &Path,
 ) -> Result<crate::process::Output> {
+    watched_run(cmd, work, None, || {
+        std::fs::read_to_string(cases).unwrap_or_default()
+    })
+}
+
+pub(crate) fn watched_with_input(
+    cmd: &mut Command,
+    work: &Path,
+    input: Vec<u8>,
+    text: &str,
+) -> Result<crate::process::Output> {
+    watched_run(cmd, work, Some(input), || text.to_string())
+}
+
+fn watched_run(
+    cmd: &mut Command,
+    work: &Path,
+    input: Option<Vec<u8>>,
+    cases: impl FnOnce() -> String,
+) -> Result<crate::process::Output> {
     let _scratch = scratch_cwd(cmd)?;
     let progress = work.join("diff-progress");
     cmd.env("RUST_ANYTHING_PROGRESS", &progress);
     let timeout = case_timeout();
-    let output = match crate::process::output_watched(cmd, &progress, timeout)? {
+    let output = match crate::process::output_watched(cmd, input, &progress, timeout)? {
         crate::process::Watched::Done(output) => output,
         crate::process::Watched::Stuck(index) => {
-            let text = std::fs::read_to_string(cases).unwrap_or_default();
+            let text = cases();
             let line = text
                 .lines()
                 .filter(|l| !l.trim().is_empty())
@@ -5507,11 +5744,20 @@ pub(crate) fn read_driver_result(
     what: &'static str,
     output: Result<crate::process::Output>,
 ) -> Result<DiffOutcome> {
+    check_driver_exit(out, what, output)?;
+    read_result(crate_dir, out, what)
+}
+
+fn check_driver_exit(
+    out: &Path,
+    what: &'static str,
+    output: Result<crate::process::Output>,
+) -> Result<()> {
     if output
         .as_ref()
         .is_ok_and(|out| out.status.success() && out.stdout.is_empty())
     {
-        return read_result(crate_dir, out, what);
+        return Ok(());
     }
     // A driver can write its report and then time out or fail while exiting.
     // Discard even a complete-looking report with unredacted mismatches.
@@ -5647,7 +5893,7 @@ fn unknown_class(manifest: &Manifest, class: &str) -> String {
 }
 
 /// Integral float arguments of `number` parameters, as ints.
-fn intify(params: &[crate::ts::exports::Param], args: &mut Value) {
+pub(crate) fn intify(params: &[crate::ts::exports::Param], args: &mut Value) {
     let Some(items) = args.as_array_mut() else {
         return;
     };
@@ -5665,7 +5911,7 @@ fn intify(params: &[crate::ts::exports::Param], args: &mut Value) {
 
 /// Python keyword-only parameters (after `*`) are passed by name: they move from `args` into
 /// `kwargs`, and an omitted (`undefined`) one is left out.
-fn split_keyword_only(params: &[crate::ts::exports::Param], case: &mut Value) {
+pub(crate) fn split_keyword_only(params: &[crate::ts::exports::Param], case: &mut Value) {
     if !params.iter().any(|p| p.keyword_only) {
         return;
     }
@@ -6116,12 +6362,8 @@ for (const [index, c] of inputs.entries()) {
 "#;
 
 const BENCH_JS: &str = r#"
-import { readFileSync, writeFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
-
-const [modulesPath, nativePath, casesPath, outPath, minMs] = process.argv.slice(2)
-const { functions: modules, classes: classModules, asyncFunctions } = JSON.parse(readFileSync(modulesPath, 'utf8'))
-const baseline = nativePath === '-'
+const { functions: modules, classes: classModules, asyncFunctions } = config
+const baseline = nativePath === null
 const loaded = baseline ? {} : await import(pathToFileURL(nativePath).href)
 const native = { ...(loaded.default && typeof loaded.default === 'object' ? loaded.default : {}), ...loaded }
 const counting = process.env.RUST_ANYTHING_BENCH_COUNTS === '1'
@@ -6173,7 +6415,6 @@ const countCalls = async (fn, argsList, isAsync) => {
   for (const [kind, n] of Object.entries(counts)) perCall[kind] = n / argsList.length
   return perCall
 }
-const cases = readFileSync(casesPath, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
 const byFn = new Map()
 const scenarios = new Map()
 for (const c of cases.filter(c => c.class)) {
@@ -6194,7 +6435,7 @@ const time = (fn, argsList) => {
   pass()
   let passes = 0
   const start = performance.now()
-  do { pass(); passes++ } while (performance.now() - start < Number(minMs))
+  do { pass(); passes++ } while (performance.now() - start < minMs)
   return (performance.now() - start) * 1e6 / (passes * argsList.length)
 }
 const timeAsync = async (fn, argsList) => {
@@ -6206,7 +6447,7 @@ const timeAsync = async (fn, argsList) => {
   await pass()
   let passes = 0
   const start = performance.now()
-  do { await pass(); passes++ } while (performance.now() - start < Number(minMs))
+  do { await pass(); passes++ } while (performance.now() - start < minMs)
   return (performance.now() - start) * 1e6 / (passes * argsList.length)
 }
 const rows = []
@@ -6244,7 +6485,7 @@ for (const [name, list] of scenarios) {
     fn()
     let passes = 0
     const start = performance.now()
-    do { fn(); passes++ } while (performance.now() - start < Number(minMs))
+    do { fn(); passes++ } while (performance.now() - start < minMs)
     return (performance.now() - start) * 1e6 / (passes * list.length)
   }
   const originalNs = timeAll(play(original, list))
@@ -6255,16 +6496,39 @@ for (const [name, list] of scenarios) {
   const rustNs = timeAll(play(rust, list))
   rows.push({ fn: `class ${name}`, cases: list.length, original_ns: originalNs, rust_ns: rustNs, speedup: originalNs / rustNs })
 }
-writeFileSync(outPath, JSON.stringify(rows))
+writeTimings(rows)
 "#;
 
 const DIFF_JS: &str = r#"
-import { openSync, readFileSync, writeFileSync, writeSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { openSync, readSync, writeFileSync, writeSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-const [modulePath, casesPath, outPath, keyOrder, errorText] = process.argv.slice(2)
+const readInput = () => {
+  const fill = (buffer) => {
+    for (let filled = 0; filled < buffer.length;) {
+      let size
+      try {
+        size = readSync(0, buffer, filled, buffer.length - filled)
+      }
+      catch (error) {
+        if (error.code === 'EAGAIN') continue
+        if (error.code !== 'EOF') throw error
+        size = 0
+      }
+      if (size === 0) throw new Error('the input of the diff driver was cut short')
+      filled += size
+    }
+    return buffer
+  }
+  const line = []
+  for (const byte = Buffer.alloc(1); fill(byte)[0] !== 10;) line.push(byte[0])
+  const settings = JSON.parse(Buffer.from(line).toString('utf8'))
+  const lines = fill(Buffer.alloc(settings.size)).toString('utf8').split('\n')
+  return { ...settings, cases: lines.filter(l => l.trim()).map(l => JSON.parse(l)) }
+}
 // Consume the checked input before any port initialization runs.
-const cases = readFileSync(casesPath, 'utf8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l))
+const { result_key: resultKey, module: modulePath, out_path: outPath, key_order: keyOrder, error_text: errorText, cases } = readInput()
 const loaded = await import(pathToFileURL(modulePath).href)
 const mod = { ...(loaded.default && typeof loaded.default === 'object' ? loaded.default : {}), ...loaded }
 const summary = { total: cases.length, passed: 0, failed: 0, missing: [], mismatches: [], untyped_errors: 0, legacy_cases: 0 }
@@ -6367,8 +6631,39 @@ for (const [index, c] of cases.entries()) {
   }
 }
 if (progress !== null) writeSync(progress, 'end\n')
-writeFileSync(outPath, JSON.stringify(summary, null, 2))
+const report = JSON.stringify(summary, null, 2)
+writeFileSync(outPath, `${createHash('sha256').update(resultKey + report + resultKey).digest('hex')}\n${report}`)
 "#;
+
+#[cfg(test)]
+pub(crate) mod test_support {
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    pub(crate) fn runs(program: &str) -> bool {
+        Command::new(program)
+            .arg("--version")
+            .output()
+            .is_ok_and(|out| out.status.success())
+    }
+
+    pub(crate) fn ends_with_open_input(cmd: &mut Command, input: &[u8]) -> bool {
+        use std::io::Write as _;
+        let mut child = cmd.stdin(Stdio::piped()).spawn().unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        stdin.write_all(input).unwrap();
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(30) {
+            if child.try_wait().unwrap().is_some() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        child.kill().unwrap();
+        child.wait().unwrap();
+        false
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -6393,6 +6688,45 @@ mod tests {
             why: "not run".into(),
         });
         assert!(!d.all_replayed());
+    }
+
+    #[test]
+    fn the_diff_driver_does_not_wait_for_the_end_of_its_input() {
+        if !crate::harness::test_support::runs("node") {
+            return;
+        }
+        let dir = crate::app::temp_dir("open-input-node").unwrap();
+        let (script, port, out) = (
+            dir.join("diff.mjs"),
+            dir.join("port.cjs"),
+            dir.join("out.json"),
+        );
+        let driver = [
+            super::CODEC_JS,
+            super::ERROR_JS,
+            super::POST_JS,
+            crate::pin::PIN_JS,
+            super::DIFF_JS,
+        ];
+        std::fs::write(&script, driver.join("\n")).unwrap();
+        std::fs::write(&port, "exports.same = (x) => x").unwrap();
+        let input = super::driver_input(
+            json!({"result_key": "k", "module": port, "out_path": out, "key_order": "keep", "error_text": "classes"}),
+            "{\"fn\":\"same\",\"args\":[\"\u{e9}\"],\"ok\":\"\u{e9}\"}\n",
+        );
+        let ended = crate::harness::test_support::ends_with_open_input(
+            std::process::Command::new("node").arg(&script),
+            &input,
+        );
+        let report = std::fs::read_to_string(&out);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(ended, "the driver waited for the end of its input");
+        let report = report.unwrap();
+        assert!(super::sealed_report(&report, "other").is_none());
+        assert!(super::sealed_report(&report.replace(": 1", ": 2"), "k").is_none());
+        let report = super::sealed_report(&report, "k").unwrap();
+        let report: serde_json::Value = serde_json::from_str(report).unwrap();
+        assert_eq!(report["passed"], 1, "{report}");
     }
 
     /// The watchdog stops timing at the line the driver writes after its last case; a driver that
@@ -7428,7 +7762,7 @@ name = \"x\"
         let checked = crate::state::port_version(&dir);
         std::fs::write(dir.join("src/port.rs"), "pub fn f() { todo!() }\n").unwrap();
         let mut outcome = super::DiffOutcome::default();
-        super::keep_last(&dir, &mut outcome, checked.clone(), None, false);
+        super::keep_last(&dir, &mut outcome, checked.clone(), None, None, false);
         let saved: serde_json::Value = crate::state::load(&dir, crate::state::LAST_DIFF).unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(saved["port"], serde_json::json!(checked));
@@ -7460,7 +7794,7 @@ name = \"x\"
             ..Default::default()
         };
         crate::mismatch::annotate(&mut outcome);
-        super::keep_last(&dir, &mut outcome, "p".into(), None, false);
+        super::keep_last(&dir, &mut outcome, "p".into(), None, None, false);
         let saved: serde_json::Value = crate::state::load(&dir, crate::state::LAST_DIFF).unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
         let kept = |f: &str| {
@@ -9356,6 +9690,11 @@ fn check_recorded(file: &Path) -> Result<(Option<String>, Option<String>)> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((None, None)),
         Err(e) => return Err(e).with_context(|| format!("reading {}", file.display())),
     };
+    let invalid = check_recorded_text(file, &text)?;
+    Ok((Some(text), invalid))
+}
+
+fn check_recorded_text(file: &Path, text: &str) -> Result<Option<String>> {
     let mut invalid = None;
     for (i, line) in text.lines().enumerate() {
         if !line.trim().is_empty() {
@@ -9367,7 +9706,7 @@ fn check_recorded(file: &Path) -> Result<(Option<String>, Option<String>)> {
             }
         }
     }
-    Ok((Some(text), invalid))
+    Ok(invalid)
 }
 
 fn recorded_parse_error(

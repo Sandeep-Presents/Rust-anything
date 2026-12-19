@@ -253,10 +253,13 @@ fn english_website_language_overview_matches_the_status_table() {
             .and_then(|line| line.split('|').nth(2))
             .map(str::trim)
             .unwrap();
-        let website_link = format!("| [{name}](");
+        let website_links = [format!("| [{name}]("), format!("| [{name} (")];
         let shown = body
             .lines()
-            .find(|line| line.starts_with(&source_label) || line.starts_with(&website_link))
+            .find(|line| {
+                line.starts_with(&source_label)
+                    || website_links.iter().any(|link| line.starts_with(link))
+            })
             .and_then(|line| line.split('|').nth(2))
             .map(str::trim);
         if shown != Some(expected) {
@@ -281,7 +284,7 @@ fn english_website_php_and_csharp_pages_describe_unit_bridges() {
     ] {
         assert!(
             page.lines()
-                .any(|line| line == format!("title: {language}")),
+                .any(|line| line == format!("title: Port {language} to Rust")),
             "{language} has an outdated title"
         );
         assert!(page.lines().any(|line| line == format!("# {language}")));
@@ -687,5 +690,42 @@ fn the_docs_build_a_python_or_kotlin_batch_without_new() {
             text.contains("`FnBatch(items)` (Python, Kotlin)"),
             "{path} does not say Python and Kotlin call `FnBatch(items)`"
         );
+    }
+}
+
+#[test]
+fn the_skill_asks_before_a_loosening_and_reports_the_evidence_levels() {
+    let skill = std::fs::read_to_string(skill_dir().join("SKILL.md")).unwrap();
+    let one_line = skill.split_whitespace().collect::<Vec<_>>().join(" ");
+    let gate = common::cli().args(["gate", "--help"]).output().unwrap();
+    let help = String::from_utf8(gate.stdout).unwrap();
+    let accepts = regex::Regex::new(r"--accept-[a-z-]+").unwrap();
+    let flags: BTreeSet<&str> = accepts.find_iter(&help).map(|m| m.as_str()).collect();
+    assert!(flags.len() >= 5, "{flags:?}");
+    let rule = one_line
+        .split("**Never loosen a verdict")
+        .nth(1)
+        .and_then(|rest| rest.split("**Review before done.**").next())
+        .expect("SKILL.md forbids loosening a verdict");
+    for flag in flags {
+        assert!(rule.contains(&format!("`{flag}`")), "{flag} is not listed");
+    }
+    for phrase in [
+        "Ask first, every time",
+        "wait for the answer",
+        "`enable --force`",
+    ] {
+        assert!(rule.contains(phrase), "`{phrase}` is gone: {rule}");
+    }
+    for phrase in [
+        "`owner_options`, which make the check easier to pass: stop, show them to the user and ask.",
+        "`owner_decision_required`: ask the user",
+        "Name every `unknown` line",
+        "A test result is never `proven`",
+    ] {
+        assert!(one_line.contains(phrase), "`{phrase}` is gone");
+    }
+    for word in ["are the proof", "Prove it", "guarantee", "equivalent to"] {
+        assert!(!one_line.contains(word), "the skill says `{word}`");
     }
 }

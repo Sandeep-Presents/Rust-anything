@@ -20,11 +20,13 @@ fn report(extra: &[&'static str], failed: &[&'static str]) -> Value {
     let checks = BASE
         .iter()
         .chain(extra)
-        .map(|&name| Check {
-            name,
-            passed: !failed.contains(&name),
-            detail: "PRIVATE recorded input".into(),
-            fix: Some("PRIVATE command".into()),
+        .map(|&name| {
+            Check::new(
+                name,
+                !failed.contains(&name),
+                "PRIVATE recorded input".into(),
+            )
+            .with_fix(Some("PRIVATE command".into()))
         })
         .collect();
     serde_json::to_value(GateOutcome {
@@ -238,4 +240,52 @@ fn conversion_cannot_be_combined_with_running_a_gate() {
         );
     }
     assert!(!dir.join(".rust-anything").exists());
+}
+
+#[test]
+fn a_check_that_did_not_run_is_skipped_and_not_a_passing_test() {
+    let names = [PORT, &["recording", "api", "behavior"]].concat();
+    let mut value = report(&names, &[]);
+    let checks = value["checks"].as_array_mut().unwrap();
+    for check in [
+        Check::unsupported("held-out", "PRIVATE reason", "PRIVATE detail".into()),
+        Check::not_run("budgets", "PRIVATE reason", "PRIVATE detail".into()),
+        Check::warning("lockfile", "PRIVATE reason", "PRIVATE detail".into()),
+    ] {
+        checks.push(serde_json::to_value(check).unwrap());
+    }
+    let out = convert(&value.to_string());
+    assert!(out.status.success(), "{:?}", out.stderr);
+    let xml = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        xml.contains(r#"tests="18" failures="0" errors="0" skipped="2""#),
+        "{xml}"
+    );
+    assert!(
+        xml.contains(r#"name="held-out"><skipped message="Gate check not supported here"/>"#),
+        "{xml}"
+    );
+    assert!(
+        xml.contains(r#"name="budgets"><skipped message="Gate check did not run"/>"#),
+        "{xml}"
+    );
+    assert!(!xml.contains("PRIVATE"), "{xml}");
+
+    let mut unknown = value.clone();
+    unknown["checks"][0]["outcome"] = json!("excellent");
+    let out = convert(&unknown.to_string());
+    let xml = String::from_utf8(out.stdout).unwrap();
+    assert!(xml.contains(r#"name="fmt"><skipped "#), "{xml}");
+
+    let mut older = value.clone();
+    for check in older["checks"].as_array_mut().unwrap() {
+        check.as_object_mut().unwrap().remove("outcome");
+    }
+    let out = convert(&older.to_string());
+    let xml = String::from_utf8(out.stdout).unwrap();
+    assert!(xml.contains(r#"skipped="0""#), "{xml}");
+
+    value["checks"][0]["outcome"] = json!("failed");
+    let out = convert(&value.to_string());
+    assert!(!out.status.success() && out.stdout.is_empty());
 }

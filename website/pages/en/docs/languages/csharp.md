@@ -1,5 +1,5 @@
 ---
-title: C#
+title: Port C# to Rust
 description: Bridge public static C# methods to Rust, or record and replay a CLI or ASP.NET server.
 ---
 
@@ -12,7 +12,11 @@ description: Bridge public static C# methods to Rust, or record and replay a CLI
 | Today | Unit bridges and whole apps. Use `app record`, `app replay` and the front door for CLIs and ASP.NET servers (`dotnet <app>.dll`). |
 | Status | Verified on Google.Protobuf 3.29.0's `CodedOutputStream.ComputeSize.cs`: 2,941/2,941 with 2 lone-surrogate cases in `known-diffs.jsonl`, gate passes; no `shadow`, no `--batch` |
 
+## What analyze reads
+
 `analyze` reads `.csproj` projects and their NuGet packages (mapped to crates), resolves `using` directives to folders, and flags what C# does differently: `decimal`, `dynamic`, LINQ's deferred queries, `Task`, `lock`, reflection.
+
+## Port a whole C# app
 
 Record a built app:
 
@@ -22,6 +26,8 @@ rust-anything app record . --http -- dotnet out/app.dll --urls http://127.0.0.1:
 rust-anything app replay .
 rust-anything app front-door .
 ```
+
+## What crosses the bridge
 
 Public static methods bridge through P/Invoke; the ones that cannot cross stay in C# with the reason.
 

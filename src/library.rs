@@ -11,6 +11,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 
 use crate::app::{Failure, Fallback, Problem, ReplayOutcome};
+use crate::built_from::{self, Built, Place};
 use crate::front_door::{APP_DIR, State, ident};
 use crate::lang::Lang;
 
@@ -176,21 +177,57 @@ pub(crate) fn allow_python_symbols(app_dir: &Path) -> Result<()> {
 }
 
 pub(crate) fn cargo_build_lib(app_dir: &Path, target_dir: Option<&Path>) -> Result<()> {
-    let mut cmd = Command::new("cargo");
-    cmd.args(["build", "--quiet", "--manifest-path"])
+    let build = || {
+        let mut cmd = Command::new("cargo");
+        cmd.args([
+            "build",
+            "--quiet",
+            "--message-format=json-render-diagnostics",
+            "--manifest-path",
+        ])
         .arg(app_dir.join("Cargo.toml"))
         .current_dir(app_dir);
-    if let Some(dir) = target_dir {
-        cmd.env("CARGO_TARGET_DIR", dir);
-    }
-    let out = crate::process::output(&mut cmd, crate::process::BUILD).context("running cargo")?;
-    ensure!(
-        out.status.success(),
-        "cargo build in {} failed:\n{}",
-        app_dir.display(),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    Ok(())
+        if let Some(dir) = target_dir {
+            cmd.env("CARGO_TARGET_DIR", dir);
+        }
+        let out =
+            crate::process::output(&mut cmd, crate::process::BUILD).context("running cargo")?;
+        ensure!(
+            out.status.success(),
+            "cargo build in {} failed:\n{}",
+            app_dir.display(),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    let Some(target) = target_dir else {
+        return build().map(drop);
+    };
+    Place::app(app_dir, target)
+        .build(built_from::DEBUG, || {
+            let library = library_file(&build()?, app_dir)?;
+            Ok(Built {
+                linked: library.clone(),
+                installed: library,
+            })
+        })
+        .map(drop)
+}
+
+fn library_file(messages: &str, app_dir: &Path) -> Result<PathBuf> {
+    let manifest = app_dir.join("Cargo.toml").canonicalize()?;
+    messages
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter(|message| {
+            let path = message["manifest_path"].as_str().map(Path::new);
+            message["reason"] == "compiler-artifact"
+                && path.and_then(|path| path.canonicalize().ok()).as_ref() == Some(&manifest)
+        })
+        .flat_map(|message| message["filenames"].as_array().cloned().unwrap_or_default())
+        .filter_map(|file| file.as_str().map(PathBuf::from))
+        .find(|file| file.extension().is_some_and(|e| e != "rmeta") && file.is_file())
+        .context("cargo built no library")
 }
 
 /// The public API exports Rust does not answer yet: unwired units, and exports kept in the

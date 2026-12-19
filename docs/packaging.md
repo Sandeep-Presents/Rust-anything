@@ -141,7 +141,10 @@ How a run reaches the original:
 
 When the front door was built (`cargo build --release --locked` in `rust/app`), this machine's binary
 is copied in. `package` refuses it when it is older than the front door's sources, a wired unit
-crate's (and the path dependencies they name), `Cargo.lock` or `build.rs`, and it replays the
+crate's (and the path dependencies they name), `Cargo.lock` or `build.rs`. A binary that is not
+recorded as built from the current contents of those files is built again with
+`cargo build --release --locked`, in place, and a note says so; this also replaces a binary you
+signed or stripped yourself, so do that on the packaged copy. Then `package` replays the
 recorded cases through that very file before packaging (`app replay --build <the binary>`), failing
 on a difference. It also compares the original's version it would pin with the one `app record`
 stored in `rust-anything.cases.json`, and refuses a different one (`--original name@version` or

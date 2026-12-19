@@ -13,8 +13,11 @@ use anyhow::{Context as _, Result, bail};
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::answers::{Answers, Given};
 use crate::bridge::{Manifest, RType};
 use crate::harness::{self, CASES, DiffOptions, RecordOptions, WORK_DIR};
+use crate::inputs::{Boundary, CompleteDomain};
+use crate::shrink;
 use crate::ts::exports::{LocalType, Param};
 use crate::ts::shape::{self, Shape};
 
@@ -51,7 +54,7 @@ pub struct FuzzOptions<'a> {
     pub journal: Option<&'a Path>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Default, Serialize)]
 pub struct FuzzOutcome {
     /// Replays this run with `--seed`.
     pub seed: u64,
@@ -76,6 +79,12 @@ pub struct FuzzOutcome {
     /// What `--journal` found in the journal.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub journal: Option<JournalCounts>,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub nondeterministic: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub boundary: Option<Boundary>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub smaller: Vec<Smaller>,
 }
 
 /// The calls of a shadow's mismatch journal, by what became of them. A call is compared only when
@@ -207,15 +216,22 @@ impl RestorePoint {
         self.put_back()
     }
 
-    fn put_back(&mut self) -> Result<()> {
-        let snapshot = self.snapshot.take();
-        for (path, saved) in std::mem::take(&mut self.files) {
+    fn rewind(&self) -> Result<()> {
+        for (path, saved) in &self.files {
             match saved {
-                Some(bytes) => std::fs::write(&path, bytes),
-                None => optional(std::fs::remove_file(&path)).map(|_| ()),
+                Some(bytes) => std::fs::write(path, bytes),
+                None => optional(std::fs::remove_file(path)).map(|_| ()),
             }
             .with_context(|| format!("restoring {}", path.display()))?;
         }
+        Ok(())
+    }
+
+    fn put_back(&mut self) -> Result<()> {
+        let snapshot = self.snapshot.take();
+        let rewound = self.rewind();
+        self.files.clear();
+        rewound?;
         if let Some(crate_dir) = snapshot {
             retire_snapshot(&crate_dir)?;
         }
@@ -567,13 +583,13 @@ pub(crate) fn case_keys(c: &Value) -> Vec<String> {
     case_keys_for_language(c, crate::lang::Lang::Ts)
 }
 
-fn lines(text: &str) -> impl Iterator<Item = (&str, Value)> {
+pub(crate) fn lines(text: &str) -> impl Iterator<Item = (&str, Value)> {
     text.lines()
         .filter(|l| !l.trim().is_empty())
         .filter_map(|l| harness::parse_deep(l).ok().map(|v| (l, v)))
 }
 
-/// The options `record_with` and `diff_exact` take for a round of `count` cases per function.
+/// The options `record_with` and `diff_text` take for a round of `count` cases per function.
 fn drivers<'a>(
     crate_dir: &'a Path,
     count: usize,
@@ -601,40 +617,384 @@ fn drivers<'a>(
     )
 }
 
-/// Records `cases` with the original (into `cases.jsonl`, which the caller restores) and diffs
-/// them against the port. Returns what was recorded, and the diff.
-///
-/// When not one of the inputs could be recorded (the original timed out on all of them, or the
-/// driver dropped them), the returned recording is empty and nothing is diffed: the caller says
-/// what that means for its run, since an empty diff reads as "0 of 0 match", a pass.
-fn record_and_diff(
-    record_opts: &RecordOptions,
-    diff_opts: &DiffOptions,
-    manifest: &Manifest,
-    cases: &[Value],
-    permissions: Option<&[Value]>,
-) -> Result<(String, harness::DiffOutcome)> {
-    let _leftovers = Leftovers::of(record_opts.crate_dir);
-    harness::record_with(record_opts, manifest, cases)?;
-    let recording = record_opts.crate_dir.join(CASES);
-    let ran = std::fs::read_to_string(&recording).unwrap_or_default();
-    if lines(&ran).next().is_none() {
-        return Ok((ran, harness::DiffOutcome::default()));
-    }
-    // A port that loops on an input the recording never had must fail the check, not hang it.
-    // `RUST_ANYTHING_COMMAND_TIMEOUT` replaces the default, as for every outside program.
-    let d = diff_recorded(diff_opts, cases.len(), permissions)?;
-    Ok((ran, d))
+struct Round {
+    ran: String,
+    dropped: usize,
+    nondeterministic: usize,
+    again: String,
+    diff: harness::DiffOutcome,
 }
 
-/// Diffs the `count` inputs `cases.jsonl` holds now against the port.
+struct Sides<'a> {
+    record_opts: &'a RecordOptions<'a>,
+    diff_opts: &'a DiffOptions<'a>,
+    manifest: &'a Manifest,
+    permissions: Option<&'a [Value]>,
+    point: &'a RestorePoint,
+    answers: Answers,
+}
+
+impl<'a> Sides<'a> {
+    fn new(
+        record_opts: &'a RecordOptions<'a>,
+        diff_opts: &'a DiffOptions<'a>,
+        manifest: &'a Manifest,
+        permissions: Option<&'a [Value]>,
+        point: &'a RestorePoint,
+    ) -> Self {
+        Self {
+            record_opts,
+            diff_opts,
+            manifest,
+            permissions,
+            point,
+            answers: Answers::of(manifest),
+        }
+    }
+
+    fn id(&self, case: &Value) -> String {
+        case_id_for_language(case, self.manifest.language)
+    }
+
+    fn ask(&self, cases: &[Value]) -> Result<String> {
+        let _leftovers = Leftovers::of(self.record_opts.crate_dir);
+        harness::record_with(self.record_opts, self.manifest, cases)?;
+        let recording = self.record_opts.crate_dir.join(CASES);
+        Ok(std::fs::read_to_string(recording).unwrap_or_default())
+    }
+
+    fn answered(&self, cases: &[Value], text: &str) -> Vec<Value> {
+        let ids: HashSet<String> = lines(text).map(|(_, c)| self.id(&c)).collect();
+        cases
+            .iter()
+            .filter(|c| ids.contains(&self.id(c)))
+            .cloned()
+            .collect()
+    }
+
+    fn steady(&self, first: &str, cases: &[Value]) -> Result<(String, usize)> {
+        let mut second = Given::of(&self.ask(cases)?, self.manifest.language);
+        let (mut steady, mut changed) = (String::new(), 0);
+        for (line, c) in lines(first) {
+            if second.take(&c).is_some_and(|b| self.answers.same(&c, &b)) {
+                steady.push_str(line);
+                steady.push('\n');
+            } else {
+                changed += 1;
+            }
+        }
+        Ok((steady, changed))
+    }
+
+    /// When not one of the inputs could be recorded (the original timed out on all of them, or the
+    /// driver dropped them), the returned recording is empty and nothing is diffed: the caller says
+    /// what that means for its run, since an empty diff reads as "0 of 0 match", a pass.
+    fn round(&self, cases: &[Value], sample: &[Value]) -> Result<Round> {
+        let asked: Vec<Value> = cases.iter().chain(sample).cloned().collect();
+        let text = self.ask(&asked)?;
+        let lost = harness::last_dropped(self.record_opts.crate_dir);
+        let sampled: HashSet<String> = sample.iter().map(|c| self.id(c)).collect();
+        let (mut first, mut again) = (String::new(), String::new());
+        for (line, c) in lines(&text) {
+            let to = if sampled.contains(&self.id(&c)) {
+                &mut again
+            } else {
+                &mut first
+            };
+            to.push_str(line);
+            to.push('\n');
+        }
+        let missing = sample.len().saturating_sub(lines(&again).count());
+        let mut round = Round {
+            ran: String::new(),
+            dropped: lost.saturating_sub(missing),
+            nondeterministic: 0,
+            again,
+            diff: harness::DiffOutcome::default(),
+        };
+        if first.is_empty() {
+            return Ok(round);
+        }
+        let answered = self.answered(cases, &first);
+        if answered.len() < cases.len() {
+            first = self.ask(&answered)?;
+        }
+        (round.ran, round.nondeterministic) = self.steady(&first, &answered)?;
+        self.point.rewind()?;
+        if !round.ran.is_empty() {
+            // A port that loops on an input the recording never had must fail the check, not hang it.
+            // `RUST_ANYTHING_COMMAND_TIMEOUT` replaces the default, as for every outside program.
+            let limit = crate::process::limit(harness::case_timeout() * 12);
+            round.diff = diff_recorded(
+                self.diff_opts,
+                self.manifest,
+                &round.ran,
+                answered.len(),
+                self.permissions,
+                limit,
+            )?;
+        }
+        Ok(round)
+    }
+
+    /// Leaves out a large declared domain the original would answer too slowly, measured on its
+    /// first calls.
+    fn leave_out_slow_domains(&self, added: &mut crate::inputs::Added) -> Result<()> {
+        let mut left = DOMAIN_TIME;
+        for domain in added.large_domains() {
+            let calls = added.calls_of(&domain.function);
+            let asked = &calls[..crate::boundaries::MAX_CASES.min(calls.len())];
+            let share =
+                |time: Duration| time.mul_f64(asked.len() as f64 / (2 * calls.len()) as f64);
+            let started = Instant::now();
+            let start_up = self.ask(&asked[..1]).map(|_| started.elapsed());
+            let cost = start_up.and_then(|start_up| {
+                let started = Instant::now();
+                let _deadline = harness::Deadline::at(started + start_up * 2 + share(left));
+                self.ask(asked)?;
+                let spent = started.elapsed().saturating_sub(start_up);
+                Ok(spent.mul_f64((2 * calls.len()) as f64 / asked.len() as f64))
+            });
+            self.point.rewind()?;
+            if crate::mcp::cancelled() {
+                bail!("the run was stopped: the call was cancelled");
+            }
+            match cost {
+                Ok(cost) if cost <= left => left -= cost,
+                _ => added.leave_out(&domain),
+            }
+        }
+        Ok(())
+    }
+
+    fn recheck(&self, recorded: &[(Value, Value)]) -> Result<Recheck> {
+        let inputs: Vec<Value> = recorded.iter().map(|(input, _)| input.clone()).collect();
+        let language = self.manifest.language;
+        let mut first = Given::of(&self.ask(&inputs)?, language);
+        let now: Vec<Option<Value>> = inputs.iter().map(|c| first.take(c)).collect();
+        let changed: Vec<usize> = (0..recorded.len())
+            .filter(|&i| {
+                now[i]
+                    .as_ref()
+                    .is_none_or(|n| !self.answers.same(&recorded[i].1, n))
+            })
+            .collect();
+        let mut out = Recheck::default();
+        if !changed.is_empty() {
+            let mut second = Given::of(&self.ask(&inputs)?, language);
+            let then: Vec<Option<Value>> = inputs.iter().map(|c| second.take(c)).collect();
+            for i in changed {
+                let steady = match (&now[i], &then[i]) {
+                    (Some(a), Some(b)) => self.answers.same(a, b),
+                    (None, None) => true,
+                    _ => false,
+                };
+                out.changed += usize::from(steady);
+                out.varies += usize::from(!steady);
+            }
+        }
+        self.point.rewind()?;
+        Ok(out)
+    }
+
+    fn smaller(&self, failures: &Failures, time: Duration) -> Result<Vec<Smaller>> {
+        let mut out = Vec::new();
+        if failures.0.is_empty() {
+            return Ok(out);
+        }
+        let end = Instant::now() + time;
+        let _deadline = harness::Deadline::at(end);
+        let signatures = shrink::Signatures::of(self.manifest)?;
+        let expired = || Instant::now() >= end;
+        for failure in &failures.0 {
+            let started = Instant::now();
+            let mut shown: HashMap<String, Value> = HashMap::new();
+            let found = shrink::search(
+                &signatures,
+                &failure.input,
+                shrink::Limits::default(),
+                &expired,
+                &mut |batch| self.still_shows(batch, &failure.group, end, &mut shown),
+            );
+            self.point.rewind()?;
+            if crate::mcp::cancelled() {
+                bail!("making a failing input smaller was stopped: the call was cancelled");
+            }
+            let Ok(s) = found else { continue };
+            let Some(mismatch) = shown.remove(&self.id(&s.case)).filter(|_| s.changed) else {
+                continue;
+            };
+            out.push(Smaller {
+                mismatch,
+                from_chars: s.from_chars,
+                to_chars: s.to_chars,
+                rounds: s.rounds,
+                tried: s.tried,
+                complete: s.complete,
+                stopped: s.stopped,
+                ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            });
+        }
+        Ok(out)
+    }
+
+    fn still_shows(
+        &self,
+        batch: &[Value],
+        group: &str,
+        end: Instant,
+        shown: &mut HashMap<String, Value>,
+    ) -> Result<Vec<bool>> {
+        let none = || vec![false; batch.len()];
+        let first = self.ask(batch)?;
+        self.point.rewind()?;
+        if lines(&first).next().is_none() {
+            return Ok(none());
+        }
+        let answered = self.answered(batch, &first);
+        let left = end
+            .saturating_duration_since(Instant::now())
+            .max(Duration::from_millis(1));
+        let d = diff_recorded(
+            self.diff_opts,
+            self.manifest,
+            &first,
+            answered.len(),
+            self.permissions,
+            left,
+        )?;
+        let ids: Vec<String> = lines(&first).map(|(_, c)| self.id(&c)).collect();
+        let found: HashMap<&String, &Value> = d
+            .mismatches
+            .iter()
+            .filter(|m| {
+                !harness::missing_result(m, &d.missing) && crate::mismatch::group_of(m) == group
+            })
+            .filter_map(|m| Some((ids.get(case_index(m)?)?, m)))
+            .collect();
+        if found.is_empty() {
+            return Ok(none());
+        }
+        let (steady, _) = self.steady(&first, &answered)?;
+        let steady: HashSet<String> = lines(&steady).map(|(_, c)| self.id(&c)).collect();
+        Ok(batch
+            .iter()
+            .map(|c| {
+                let id = self.id(c);
+                let Some(m) = found.get(&id).filter(|_| steady.contains(&id)) else {
+                    return false;
+                };
+                shown.insert(id, (*m).clone());
+                true
+            })
+            .collect())
+    }
+}
+
+fn case_index(mismatch: &Value) -> Option<usize> {
+    usize::try_from(mismatch["case_number"].as_u64()?)
+        .ok()?
+        .checked_sub(1)
+}
+
+#[derive(Default)]
+struct Recheck {
+    changed: usize,
+    varies: usize,
+}
+
+const SHRINK_TIME: Duration = Duration::from_secs(30);
+const DOMAIN_TIME: Duration = Duration::from_secs(20);
+const SHRUNK_GROUPS: usize = 5;
+
+struct Failure {
+    group: String,
+    size: usize,
+    input: Value,
+}
+
+#[derive(Default)]
+struct Failures(Vec<Failure>);
+
+impl Failures {
+    fn add(&mut self, round: &Round, inputs: &[Value], language: crate::lang::Lang) {
+        if round.diff.mismatches.is_empty()
+            || !matches!(language, crate::lang::Lang::Ts | crate::lang::Lang::Python)
+        {
+            return;
+        }
+        let by_id: HashMap<String, &Value> = inputs
+            .iter()
+            .map(|c| (case_id_for_language(c, language), c))
+            .collect();
+        let ran: Vec<String> = lines(&round.ran)
+            .map(|(_, c)| case_id_for_language(&c, language))
+            .collect();
+        for m in &round.diff.mismatches {
+            if harness::missing_result(m, &round.diff.missing) {
+                continue;
+            }
+            let Some(input) = case_index(m)
+                .and_then(|i| ran.get(i))
+                .and_then(|id| by_id.get(id))
+            else {
+                continue;
+            };
+            let (group, size) = (crate::mismatch::group_of(m), m["args"].to_string().len());
+            let at = self.0.iter().position(|f| f.group == group);
+            let failure = || Failure {
+                group: group.clone(),
+                size,
+                input: (*input).clone(),
+            };
+            match at {
+                Some(i) if size < self.0[i].size => self.0[i] = failure(),
+                None if self.0.len() < SHRUNK_GROUPS => self.0.push(failure()),
+                _ => {}
+            }
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct Smaller {
+    pub mismatch: Value,
+    pub from_chars: usize,
+    pub to_chars: usize,
+    pub rounds: usize,
+    pub tried: usize,
+    pub complete: bool,
+    pub stopped: shrink::Stop,
+    #[serde(skip)]
+    pub ms: u64,
+}
+
+impl Smaller {
+    pub fn note(&self) -> String {
+        format!(
+            "made smaller from {} to {} in {}{}",
+            crate::report::count(self.from_chars, "character"),
+            self.to_chars,
+            crate::report::count(self.rounds, "round"),
+            if self.complete {
+                "; the smallest one the search found, not the smallest possible"
+            } else {
+                "; the search ended early, so a smaller one may exist"
+            }
+        )
+    }
+}
+
+/// Diffs the `count` inputs `recorded` holds against the port.
 fn diff_recorded(
     diff_opts: &DiffOptions,
+    manifest: &Manifest,
+    recorded: &str,
     count: usize,
     permissions: Option<&[Value]>,
+    limit: Duration,
 ) -> Result<harness::DiffOutcome> {
-    let limit = crate::process::limit(harness::case_timeout() * 12);
-    let exact = harness::diff_exact_within(diff_opts, Some(limit)).with_context(|| {
+    let exact = harness::diff_text_within(diff_opts, manifest, recorded, Some(limit)).with_context(|| {
         format!(
             "running the port on {count} inputs not in the recording (a port that loops on one is \
              stopped after {}s)",
@@ -799,7 +1159,7 @@ fn from_journal(
     let mut keep = String::new();
     if !cases.is_empty() {
         let point = RestorePoint::save(crate_dir)?;
-        let _leftovers = Leftovers::of(crate_dir);
+        let leftovers = Leftovers::of(crate_dir);
         harness::record_with(&record_opts, manifest, &cases)?;
         let first = std::fs::read_to_string(&recording).unwrap_or_default();
         harness::record_with(&record_opts, manifest, &cases)?;
@@ -811,7 +1171,11 @@ fn from_journal(
             std::fs::write(&recording, &steady)?;
             crate::recording::stamp_recording(&recording, &cases, manifest.language)?;
             let steady = std::fs::read_to_string(&recording)?;
-            let d = diff_recorded(&diff_opts, recorded - changed, None)?;
+            drop(leftovers);
+            point.rewind()?;
+            let limit = crate::process::limit(harness::case_timeout() * 12);
+            let count = recorded - changed;
+            let d = diff_recorded(&diff_opts, manifest, &steady, count, None, limit)?;
             outcome.cases = d.total;
             outcome.passed = d.passed;
             outcome.failed = d.failed;
@@ -892,17 +1256,8 @@ pub fn fuzz(opts: &FuzzOptions) -> Result<FuzzOutcome> {
     );
     let mut outcome = FuzzOutcome {
         seed,
-        rounds: 0,
-        cases: 0,
-        passed: 0,
-        failed: 0,
-        missing: Vec::new(),
-        mismatches: Vec::new(),
-        kept: 0,
         recording: recording.clone(),
-        dropped: 0,
-        explored: 0,
-        journal: None,
+        ..FuzzOutcome::default()
     };
     if let Some(journal) = opts.journal {
         return from_journal(opts, journal, &crate_dir, &manifest, outcome);
@@ -912,6 +1267,10 @@ pub fn fuzz(opts: &FuzzOptions) -> Result<FuzzOutcome> {
     let mut unrecorded = 0;
     let started = Instant::now();
     let point = RestorePoint::save(&crate_dir)?;
+    let sides = Sides::new(&record_opts, &diff_opts, &manifest, None, &point);
+    let effects = recorded.iter().any(has_effects);
+    let port = std::fs::read_to_string(crate_dir.join("src/port.rs")).ok();
+    let mut failures = Failures::default();
     let rounds = {
         (|| -> Result<()> {
             loop {
@@ -926,8 +1285,27 @@ pub fn fuzz(opts: &FuzzOptions) -> Result<FuzzOutcome> {
                         from_generator(command, &record_opts, &manifest, round_seed, opts.cases)?
                     }
                     None => {
-                        harness::generate_cases_salted(&record_opts, &manifest, salt, &recorded)?
-                            .cases
+                        let mut cases = harness::generate_cases_salted(
+                            &record_opts,
+                            &manifest,
+                            salt,
+                            &recorded,
+                        )?
+                        .cases;
+                        if outcome.boundary.as_ref().is_none_or(|b| b.left_out > 0) {
+                            let mut added = crate::inputs::added(&crate::inputs::Wanted {
+                                opts: &record_opts,
+                                manifest: &manifest,
+                                port: port.as_deref(),
+                                bases: &cases,
+                                effects,
+                                salt,
+                            })?;
+                            sides.leave_out_slow_domains(&mut added)?;
+                            cases.extend(added.cases);
+                            outcome.boundary = Some(added.boundary);
+                        }
+                        cases
                     }
                 };
                 let mut fresh: Vec<Value> = generated
@@ -952,13 +1330,22 @@ pub fn fuzz(opts: &FuzzOptions) -> Result<FuzzOutcome> {
                     }
                     break;
                 }
-                let (ran, d) = record_and_diff(&record_opts, &diff_opts, &manifest, &fresh, None)?;
-                if lines(&ran).next().is_none() {
+                let round = sides.round(&fresh, &[])?;
+                failures.add(&round, &fresh, manifest.language);
+                let Round {
+                    ran,
+                    dropped,
+                    nondeterministic,
+                    diff: d,
+                    ..
+                } = round;
+                outcome.nondeterministic += nondeterministic;
+                if lines(&ran).next().is_none() && nondeterministic == 0 {
                     // Nothing of this round could be recorded: keep what earlier rounds found, and
                     // let the check after the loop say so if no round compared anything.
                     unrecorded += fresh.len();
                 }
-                outcome.dropped += harness::last_dropped(&crate_dir);
+                outcome.dropped += dropped;
                 outcome.explored += lines(&ran)
                     .filter(|(_, c)| {
                         explored_ids.contains(&case_id_for_language(c, manifest.language))
@@ -1001,6 +1388,9 @@ pub fn fuzz(opts: &FuzzOptions) -> Result<FuzzOutcome> {
             Ok(())
         })()
     };
+    if rounds.is_ok() {
+        outcome.smaller = sides.smaller(&failures, SHRINK_TIME)?;
+    }
     point.restore()?;
     let _ = std::fs::remove_dir_all(crate_dir.join(WORK_DIR).join("coverage"));
     if let Err(e) = rounds {
@@ -1029,8 +1419,119 @@ pub fn fuzz(opts: &FuzzOptions) -> Result<FuzzOutcome> {
             if n == 1 { "" } else { "s" },
         );
     }
+    if outcome.cases == 0 && outcome.nondeterministic > 0 {
+        bail!(
+            "no fresh cases were compared: the original answered {} differently on two runs, which \
+             says nothing about the port. If it reads the clock or random numbers, record again \
+             with --pin-clock",
+            crate::report::count(outcome.nondeterministic, "input"),
+        );
+    }
     append_kept(&recording, original, &keep, harness::unicode_env())?;
     Ok(outcome)
+}
+
+fn has_effects(case: &Value) -> bool {
+    ["args_after", "kwargs_after", "stdout", "stdout_empty"]
+        .iter()
+        .any(|k| case.get(k).is_some())
+}
+
+pub fn detail_lines(f: &FuzzOutcome) -> Vec<String> {
+    let mut out = f.boundary.as_ref().map(Boundary::lines).unwrap_or_default();
+    if f.nondeterministic > 0 {
+        out.push(format!(
+            "{} the original answered differently on two runs: not compared, not kept. That says \
+             nothing about the port",
+            crate::report::count(f.nondeterministic, "input")
+        ));
+    }
+    out
+}
+
+fn shown_call(m: &Value) -> String {
+    let args: Vec<String> = m["args"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(ToString::to_string)
+        .collect();
+    format!(
+        "{}({}): expected {}, got {}",
+        m["fn"].as_str().unwrap_or_default(),
+        args.join(", "),
+        m["expected"],
+        m["actual"]
+    )
+}
+
+pub fn smaller_lines(f: &FuzzOutcome) -> Vec<String> {
+    f.smaller
+        .iter()
+        .map(|s| format!("Smaller: {} ({})", shown_call(&s.mismatch), s.note()))
+        .collect()
+}
+
+pub struct Problem {
+    pub scope: &'static str,
+    pub reason: String,
+}
+
+pub fn original_problems(o: &HeldOutOutcome) -> Vec<Problem> {
+    let count = crate::report::count;
+    let mut out = Vec::new();
+    if o.nondeterministic > 0 {
+        out.push(Problem {
+            scope: "new inputs the original varies on",
+            reason: format!(
+                "the original answered {} differently on two runs",
+                count(o.nondeterministic, "new input")
+            ),
+        });
+    }
+    if o.varies > 0 {
+        out.push(Problem {
+            scope: "recorded answers the original varies on",
+            reason: format!(
+                "the original answers {} differently from one run to the next",
+                count(o.varies, "recorded input")
+            ),
+        });
+    }
+    if o.changed > 0 {
+        out.push(Problem {
+            scope: "recorded answers",
+            reason: format!(
+                "the recording holds {} the original does not give, asked again in recorded order",
+                count(o.changed, "answer")
+            ),
+        });
+    }
+    out
+}
+
+pub fn problem_text(problems: &[Problem]) -> String {
+    let reasons: Vec<&str> = problems.iter().map(|p| p.reason.as_str()).collect();
+    format!(
+        "{}. This is about the original and its recording, not the port",
+        reasons.join("; ")
+    )
+}
+
+pub fn problem_fix(o: &HeldOutOutcome, crate_dir: &Path) -> String {
+    let dir = crate::app::quoted_cli_path(crate_dir);
+    if o.changed > 0 {
+        format!(
+            "run `rust-anything record {dir}` so the recording holds what the original answers \
+             here, then `rust-anything diff {dir}`. If the answers are the same again, look for \
+             what differs on this machine (runtime version, time zone, files it reads)"
+        )
+    } else {
+        format!(
+            "find what makes the original vary (the clock, random numbers, a file). \
+             `rust-anything record {dir} --pin-clock` fixes the clock and the random numbers"
+        )
+    }
 }
 
 /// Runs `fuzz --generator`'s command for one round and reads its output as `record --inputs`
@@ -1108,7 +1609,7 @@ pub struct HeldOutOptions<'a> {
     pub explore: crate::explore::Bounds,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Default, Serialize)]
 pub struct HeldOutOutcome {
     /// `fuzz --seed` replays the fresh half of this run.
     pub seed: u64,
@@ -1120,6 +1621,17 @@ pub struct HeldOutOutcome {
     /// Recorded arguments with one change, run on both sides.
     pub perturbed: usize,
     pub perturbed_failed: usize,
+    pub boundary: usize,
+    pub boundary_failed: usize,
+    pub constants: Boundary,
+    pub domains: Vec<CompleteDomain>,
+    pub nondeterministic: usize,
+    pub unanswered: usize,
+    pub asked_again: usize,
+    pub changed: usize,
+    pub varies: usize,
+    pub depends_on_order: bool,
+    pub smaller: Vec<Smaller>,
     /// Exports the port does not provide.
     pub missing: Vec<String>,
     /// Inputs whose difference `known-diffs.jsonl` explains: not in `fresh_failed` or
@@ -1137,11 +1649,11 @@ pub struct HeldOutOutcome {
 
 impl HeldOutOutcome {
     pub fn total(&self) -> usize {
-        self.fresh + self.explored + self.perturbed
+        self.fresh + self.boundary + self.explored + self.perturbed
     }
 
     pub fn failed(&self) -> usize {
-        self.fresh_failed + self.explored_failed + self.perturbed_failed
+        self.fresh_failed + self.boundary_failed + self.explored_failed + self.perturbed_failed
     }
 }
 
@@ -1311,7 +1823,7 @@ fn conforms(v: &Value, shape: &Shape, types: &[LocalType], depth: usize) -> bool
 /// Whether every argument is a value of its parameter's declared type. A rest parameter and
 /// arguments beyond the declared ones are not judged; an optional parameter also takes `null`
 /// and `undefined`.
-fn call_conforms(args: &[Value], params: &[Param], types: &[LocalType]) -> bool {
+pub(crate) fn call_conforms(args: &[Value], params: &[Param], types: &[LocalType]) -> bool {
     args.iter().zip(params).all(|(a, p)| {
         p.rest
             || (p.optional && (a.is_null() || marker(a) == Some("undefined")))
@@ -1496,9 +2008,9 @@ fn perturbed_cases(
 /// Inputs the recording does not hold, run through the original and the port: fresh ones from a
 /// new seed (what `fuzz` generates) and recorded arguments with one change each (a character, two
 /// list items swapped, a sign, an element added or removed). A port that memorised or
-/// approximated the recorded cases passes `diff`; it cannot pass these.
+/// approximated the recorded cases passes `diff`, and is caught here on an input where it differs.
 ///
-/// `cases.jsonl` is put back as it was, and nothing is kept.
+/// `cases.jsonl` is put back as it was before the port runs, and nothing is kept.
 pub fn held_out(opts: &HeldOutOptions) -> Result<HeldOutOutcome> {
     held_out_reviewed(opts, &crate::recording::known_diffs(opts.crate_dir)?)
 }
@@ -1522,21 +2034,12 @@ pub(crate) fn held_out_reviewed(
     let (record_opts, diff_opts) = drivers(&crate_dir, opts.cases, None, opts.node_args, false);
     let mut outcome = HeldOutOutcome {
         seed,
-        fresh: 0,
-        fresh_failed: 0,
-        explored: 0,
-        explored_failed: 0,
-        perturbed: 0,
-        perturbed_failed: 0,
-        missing: Vec::new(),
-        accepted: 0,
-        used_known: Vec::new(),
-        mismatches: Vec::new(),
-        ill_typed: 0,
+        ..HeldOutOutcome::default()
     };
     // The same salt as the first round of `fuzz --seed`, so the fresh half replays with it.
     let salt = splitmix(seed) | 0x100;
     let recorded: Vec<Value> = lines(&original).map(|(_, c)| c).collect();
+    let recorded_ids = seen.clone();
     let generated = harness::generate_cases_salted(&record_opts, &manifest, salt, &recorded)?;
     let signatures = Signatures::of(&manifest);
     let mut fresh_ids = HashSet::new();
@@ -1557,7 +2060,27 @@ pub(crate) fn held_out_reviewed(
             new
         })
         .collect();
+    let port = std::fs::read_to_string(crate_dir.join("src/port.rs")).ok();
+    let mut added = crate::inputs::added(&crate::inputs::Wanted {
+        opts: &record_opts,
+        manifest: &manifest,
+        port: port.as_deref(),
+        bases: &cases,
+        effects: recorded.iter().any(has_effects),
+        salt,
+    })?;
     let point = RestorePoint::save(&crate_dir)?;
+    let sides = Sides::new(&record_opts, &diff_opts, &manifest, Some(entries), &point);
+    sides.leave_out_slow_domains(&mut added)?;
+    outcome.constants = added.boundary;
+    let mut boundary_ids = HashSet::new();
+    for case in added.cases {
+        let id = case_id_for_language(&case, manifest.language);
+        if seen.insert(id.clone()) {
+            boundary_ids.insert(id);
+            cases.push(case);
+        }
+    }
     let explored_ids = add_explored(
         &record_opts,
         &manifest,
@@ -1574,14 +2097,37 @@ pub(crate) fn held_out_reviewed(
         seed,
         &mut seen,
     ));
-    if cases.is_empty() {
+    let asked = recorded_inputs(&record_opts, &manifest, &recorded)?;
+    let sample = sample(asked.len(), seed);
+    if cases.is_empty() && sample.is_empty() {
         point.restore()?;
         return Ok(outcome);
     }
-    let (ran, d) = record_and_diff(&record_opts, &diff_opts, &manifest, &cases, Some(entries))?;
-    if lines(&ran).next().is_none() {
+    let inputs: Vec<Value> = sample.iter().map(|&i| asked[i].0.clone()).collect();
+    let round = sides.round(&cases, &inputs)?;
+    if !cases.is_empty() && round.ran.is_empty() && round.nondeterministic == 0 {
         return Err(nothing_recorded(&crate_dir, cases.len(), seed));
     }
+    outcome.asked_again = sample.len();
+    outcome.nondeterministic = round.nondeterministic;
+    outcome.unanswered = cases
+        .len()
+        .saturating_sub(lines(&round.ran).count() + round.nondeterministic);
+    let mut again = Given::of(&round.again, manifest.language);
+    if sample.iter().any(|&i| {
+        let (input, line) = &asked[i];
+        again
+            .take(input)
+            .is_none_or(|now| !sides.answers.same(line, &now))
+    }) {
+        let Recheck { changed, varies } = sides.recheck(&asked)?;
+        outcome.depends_on_order = changed + varies == 0;
+        (outcome.changed, outcome.varies) = (changed, varies);
+    }
+    let mut shown = Failures::default();
+    shown.add(&round, &cases, manifest.language);
+    outcome.smaller = sides.smaller(&shown, SHRINK_TIME)?;
+    let Round { ran, diff: d, .. } = round;
     point.restore()?;
     let _ = std::fs::remove_dir_all(crate_dir.join(WORK_DIR).join("coverage"));
     let mut failures = harness::ReplayFailures::new(&d, "replay")?;
@@ -1591,6 +2137,9 @@ pub(crate) fn held_out_reviewed(
         if fresh_ids.contains(&id) {
             outcome.fresh += 1;
             outcome.fresh_failed += usize::from(failed);
+        } else if boundary_ids.contains(&id) {
+            outcome.boundary += 1;
+            outcome.boundary_failed += usize::from(failed);
         } else if explored_ids.contains(&id) {
             outcome.explored += 1;
             outcome.explored_failed += usize::from(failed);
@@ -1603,6 +2152,14 @@ pub(crate) fn held_out_reviewed(
         outcome.total() == d.total && outcome.failed() == d.failed,
         "held-out results do not account for every driver comparison"
     );
+    let mut tried = recorded_ids;
+    tried.extend(lines(&ran).map(|(_, c)| case_id_for_language(&c, manifest.language)));
+    outcome.domains = added
+        .domains
+        .into_iter()
+        .filter(|(domain, ids)| !d.missing.contains(&domain.function) && ids.is_subset(&tried))
+        .map(|(domain, _)| domain)
+        .collect();
     outcome.missing = d.missing;
     outcome.accepted = d.accepted;
     if d.accepted > 0 {
@@ -1617,6 +2174,51 @@ pub(crate) fn held_out_reviewed(
         .mismatches
         .sort_by_key(|m| serde_json::to_string(&m["args"]).map_or(usize::MAX, |a| a.len()));
     Ok(outcome)
+}
+
+const ASKED_AGAIN: usize = 50;
+
+fn sample(n: usize, seed: u64) -> Vec<usize> {
+    let mut pick = Pick(splitmix(seed ^ 0xA5C_A6A1));
+    let mut all: Vec<usize> = (0..n).collect();
+    for i in 0..n.min(ASKED_AGAIN) {
+        let j = i + pick.below(n - i);
+        all.swap(i, j);
+    }
+    all.truncate(ASKED_AGAIN);
+    all.sort_unstable();
+    all
+}
+
+fn recorded_inputs(
+    opts: &RecordOptions,
+    manifest: &Manifest,
+    recorded: &[Value],
+) -> Result<Vec<(Value, Value)>> {
+    let mut files: HashMap<(&str, &str), String> = HashMap::new();
+    for f in &manifest.exports {
+        let module = harness::module_path(opts, manifest, &f.file)?;
+        files.insert(("fn", f.name.as_str()), module);
+    }
+    for c in &manifest.classes {
+        let module = harness::module_path(opts, manifest, &c.file)?;
+        files.insert(("class", c.name.as_str()), module);
+    }
+    let mut out = Vec::new();
+    for case in recorded {
+        let module = ["fn", "class"]
+            .iter()
+            .find_map(|kind| files.get(&(*kind, case[kind].as_str()?)));
+        let Some(module) = module else { continue };
+        let mut input = serde_json::json!({ "module": module });
+        for key in ["fn", "args", "kwargs", "class", "ctor", "calls"] {
+            if let Some(v) = case.get(key) {
+                input[key] = v.clone();
+            }
+        }
+        out.push((input, case.clone()));
+    }
+    Ok(out)
 }
 
 fn add_explored(
@@ -1678,6 +2280,54 @@ fn append_kept(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn making_an_input_smaller_stops_at_its_time_and_keeps_the_recording() {
+        if std::process::Command::new("node")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            return;
+        }
+        let root = crate::app::temp_dir("shrink-time").unwrap();
+        let dir = root.join("rust");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(root.join("package.json"), r#"{"type":"module"}"#).unwrap();
+        std::fs::write(
+            root.join("a.ts"),
+            "export function f(s: string): number { while (s.length > 1); return 1 }\n",
+        )
+        .unwrap();
+        let manifest = json!({
+            "schema": crate::bridge::SCHEMA, "root": root, "unit": "a.ts", "kind": "napi", "crate_name": "a-rs",
+            "exports": [{ "name": "f", "file": "a.ts", "line": 1, "returns": "number", "is_async": false,
+                "params": [{ "name": "s", "ts_type": "string", "optional": false, "rest": false }] }],
+        });
+        std::fs::write(dir.join(crate::bridge::MANIFEST), manifest.to_string()).unwrap();
+        let manifest = Manifest::load(&dir).unwrap();
+        let recording = "{\"fn\":\"f\",\"args\":[\"\"],\"ok\":1}\n";
+        std::fs::write(dir.join(CASES), recording).unwrap();
+        let (record_opts, diff_opts) = drivers(&dir, 5, None, &[], false);
+        let point = RestorePoint::save(&dir).unwrap();
+        let sides = Sides::new(&record_opts, &diff_opts, &manifest, None, &point);
+        let failures = Failures(vec![Failure {
+            group: "any".into(),
+            size: 10,
+            input: json!({ "fn": "f", "module": root.join("a.ts"), "args": ["aaaaaaaa"] }),
+        }]);
+        let started = Instant::now();
+        let found = sides.smaller(&failures, Duration::from_secs(2)).unwrap();
+        assert!(found.is_empty());
+        assert!(
+            (1.5..8.0).contains(&started.elapsed().as_secs_f64()),
+            "{:?}",
+            started.elapsed()
+        );
+        assert_eq!(std::fs::read_to_string(dir.join(CASES)).unwrap(), recording);
+        point.restore().unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 
     #[test]
     fn a_journal_cannot_reuse_a_response_or_ignore_changed_key_order() {
@@ -1845,6 +2495,29 @@ mod tests {
         }
         assert_eq!(std::fs::read_to_string(&kept).unwrap(), "old");
         assert!(!fresh.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn rewinding_puts_files_back_and_keeps_the_guard() {
+        let dir = std::env::temp_dir().join(format!("rust-anything-rewind-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let kept = dir.join(CASES);
+        let fresh = dir.join(WORK_DIR).join(harness::TIMED_OUT);
+        std::fs::write(&kept, "old").unwrap();
+        let point = RestorePoint::save(&dir).unwrap();
+        for _ in 0..2 {
+            std::fs::write(&kept, "answers").unwrap();
+            std::fs::write(&fresh, "answers").unwrap();
+            point.rewind().unwrap();
+            assert_eq!(std::fs::read_to_string(&kept).unwrap(), "old");
+            assert!(!fresh.exists());
+            assert!(restore_dir(&dir).exists());
+        }
+        std::fs::write(&kept, "edited by the port").unwrap();
+        point.restore().unwrap();
+        assert_eq!(std::fs::read_to_string(&kept).unwrap(), "old");
+        assert!(!restore_dir(&dir).exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

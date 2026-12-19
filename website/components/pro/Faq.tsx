@@ -59,7 +59,11 @@ const FAQ = [
         Your client sends the license key for authentication and tool arguments such as package names and search terms.
         The gap detector and report generator run locally. Keep recordings, database snapshots and license keys out
         of prompts and search terms. Your agent provider has its own data policies. Downloaded skills carry a short
-        license reference in SKILL.md, never your name or email. The free CLI needs no account and sends nothing.
+        license reference in SKILL.md, never your name or email. The free CLI needs no account and sends nothing. See the{' '}
+        <a className={link} href="/privacy">
+          privacy page
+        </a>
+        .
       </>
     ),
   },
@@ -72,7 +76,11 @@ const FAQ = [
         <a className={link} href={PORTAL_URL}>
           customer portal
         </a>
-        . Access continues through the paid period. For refund questions, email us with your order reference.
+        . Access continues through the paid period. For refund questions, email us with your order reference. See the{' '}
+        <a className={link} href="/terms">
+          terms
+        </a>
+        .
       </>
     ),
   },

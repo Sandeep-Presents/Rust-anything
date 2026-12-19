@@ -26,6 +26,7 @@ Install Rust Anything (npm i -g rust-anything, or cargo install rust-anything) a
 - \`rust-anything record <crate>\`: record what the original returns, throws and does
 - \`rust-anything diff <crate>\`: replay every recorded case against the port
 - \`rust-anything gate <crate>\`: fail ports with copied answers, unsafe code or missing tests
+- \`rust-anything equiv <crate> --base <ref>\`: compare a changed port with an earlier one on recorded and new inputs
 - \`rust-anything app lift\`: turn a whole server into one Rust binary
 
 ## Docs

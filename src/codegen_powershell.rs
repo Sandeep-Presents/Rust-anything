@@ -472,12 +472,12 @@ function RustAnythingSame($Expected, $Got) {
     if ($Got.Contains('error') -and $Got['error'].StartsWith('"Rust panic:')) { return $false }
     $eo = if ($Expected.Contains('output')) { $Expected['output'] } else { '""' }
     $go = if ($Got.Contains('output')) { $Got['output'] } else { '""' }
-    if ($eo -cne $go) { return $false }
+    if (-not [string]::Equals($eo, $go)) { return $false }
     if ($Expected.Contains('error')) {
         return $Got.Contains('error') -and $Expected['error_type'] -ceq $Got['error_type'] -and
-            ($env:RUST_ANYTHING_MESSAGES -ne '1' -or $Expected['error'] -ceq $Got['error'])
+            ($env:RUST_ANYTHING_MESSAGES -ne '1' -or [string]::Equals($Expected['error'], $Got['error']))
     }
-    -not $Got.Contains('error') -and (RustAnythingSorted $Expected['ok']) -ceq (RustAnythingSorted $Got['ok'])
+    -not $Got.Contains('error') -and [string]::Equals((RustAnythingSorted $Expected['ok']), (RustAnythingSorted $Got['ok']))
 }
 
 switch ($Mode) {

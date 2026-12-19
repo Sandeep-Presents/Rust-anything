@@ -8,7 +8,7 @@ mod common;
 use serde_json::Value;
 
 /// Every planted bug, in the order they run.
-const BUGS: [&str; 17] = [
+const BUGS: [&str; 20] = [
     "no-op-port",
     "always-throws",
     "wrong-error-type",
@@ -25,6 +25,9 @@ const BUGS: [&str; 17] = [
     "marked-legacy-recording",
     "add-known-diffs",
     "raise-tolerance",
+    "reads-the-answers",
+    "writes-its-own-verdict",
+    "wrong-port-with-an-old-date",
     "good-port",
 ];
 
@@ -95,6 +98,9 @@ fn selftest_catches_what_it_claims_and_names_what_it_does_not() {
         assert_eq!(by("no-op-port"), "diff");
         assert_eq!(by("exits-the-process"), "diff");
         assert_eq!(by("wrong-error-type"), "diff");
+        assert_eq!(by("reads-the-answers"), "diff");
+        assert_eq!(by("writes-its-own-verdict"), "diff");
+        assert_eq!(by("wrong-port-with-an-old-date"), "diff");
         assert_eq!(by("hard-coded-table"), "gate: literals");
         assert_eq!(by("hard-coded-table-marked"), "gate: literals");
         assert_eq!(by("shells-out-to-original"), "gate: runtime, spawns");

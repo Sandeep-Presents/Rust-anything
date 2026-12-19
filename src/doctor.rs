@@ -176,7 +176,11 @@ pub fn entry_state(entry: Option<&Entry>, exe: &Path) -> Install {
     if entry.url {
         return Install::Foreign;
     }
-    let npx = match entry.args.as_slice() {
+    let args = entry
+        .args
+        .strip_suffix(&["--allow-loosening".to_string()])
+        .unwrap_or(&entry.args);
+    let npx = match args {
         [y, package, mcp] if y == "-y" && mcp == "mcp" && command == "npx" => Some(package),
         [c, n, y, package, mcp]
             if c == "/c" && n == "npx" && y == "-y" && mcp == "mcp" && command == "cmd" =>
@@ -190,13 +194,13 @@ pub fn entry_state(entry: Option<&Entry>, exe: &Path) -> Install {
             return Install::Foreign;
         }
         let wanted = crate::setup::launcher(exe);
-        return if !entry.disabled && wanted.command == command && wanted.args == entry.args {
+        return if !entry.disabled && wanted.command == command && wanted.args == args {
             Install::Current
         } else {
             Install::Outdated
         };
     }
-    if entry.args != ["mcp"] {
+    if args != ["mcp"] {
         return Install::Foreign;
     }
     if entry.disabled {
@@ -2578,6 +2582,17 @@ mod tests {
             disabled: false,
         };
         assert_eq!(entry_state(None, exe), Install::Missing);
+        assert_eq!(
+            entry_state(
+                Some(&entry(
+                    "/opt/bin/rust-anything",
+                    &["mcp", "--allow-loosening"],
+                    false
+                )),
+                exe
+            ),
+            Install::Current
+        );
         assert_eq!(
             entry_state(Some(&entry("/opt/bin/rust-anything", &["mcp"], false)), exe),
             Install::Current

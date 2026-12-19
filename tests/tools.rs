@@ -15,14 +15,18 @@ fn cli_only(tool: &str, option: &str) -> bool {
     matches!(option, "json" | "json_events")
         // Comparing files from the terminal does not give the server a new file reader.
         || (tool == "bench" && option == "compare")
-        || (tool == "gate" && option == "junit_from")
+        || (tool == "gate"
+            && matches!(
+                option,
+                "junit_from" | "summary_file" | "base" | "accept_trust_changes"
+            ))
         || (tool == "analyze" && option == "out")
         || (tool == "map" && matches!(option, "write" | "check"))
         || (tool == "record" && option == "again")
         || (tool == "profile" && option == "hotpath")
         || (tool == "cases" && option == "write")
         // Only the CLI can supply whole, executable replacement files.
-        || (tool == "mutate" && option == "variant")
+        || (tool == "mutate" && matches!(option, "variant" | "hunt"))
         // The MCP server only reads: writing the registry is the person's decision.
         || (tool == "obligations" && matches!(option, "write" | "check"))
         || (tool == "obligations_check"
