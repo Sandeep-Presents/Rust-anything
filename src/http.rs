@@ -621,6 +621,44 @@ fn read_response(
     let mut trailers = BTreeMap::new();
     let body = if head_only || status == 204 || status == 304 || (100..200).contains(&status) {
         Vec::new()
+    } else if status == 205 {
+        if chunked {
+            let (body, parsed_trailers) = read_chunked(stream, rest, deadline)?;
+            trailers = parsed_trailers;
+            ensure!(
+                body.is_empty(),
+                "205 Reset Content responses must not contain content"
+            );
+            body
+        } else if let Some(lengths) = headers.get("content-length") {
+            for length in lengths.split(',') {
+                let length = length.trim();
+                ensure!(
+                    !length.is_empty() && length.bytes().all(|b| b.is_ascii_digit()),
+                    "invalid Content-Length"
+                );
+                ensure!(
+                    length.parse::<usize>().context("invalid Content-Length")? == 0,
+                    "205 Reset Content responses must not contain content"
+                );
+            }
+            Vec::new()
+        } else {
+            // Without explicit framing, EOF delimits the response. Check buffered bytes first,
+            // then read at most one byte: an empty response is valid, any content is not.
+            ensure!(
+                rest.is_empty(),
+                "205 Reset Content responses must not contain content"
+            );
+            let mut byte = [0u8; 1];
+            ensure!(
+                read_more(stream, &mut byte, deadline)
+                    .context("reading close-delimited 205 response")?
+                    == 0,
+                "205 Reset Content responses must not contain content"
+            );
+            Vec::new()
+        }
     } else if chunked {
         let (body, parsed_trailers) = read_chunked(stream, rest, deadline)?;
         trailers = parsed_trailers;
@@ -4067,6 +4105,78 @@ binary = true
                 .unwrap()
                 .status,
             101
+        );
+    }
+
+    #[test]
+    fn reset_content_responses_reject_nonempty_bodies() {
+        let fixed = b"HTTP/1.1 205 Reset Content\r\nContent-Length: 4\r\n\r\ntest";
+        assert!(read_response(&mut &fixed[..], false, None).is_err());
+
+        let chunked =
+            b"HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\n\r\n4\r\ntest\r\n0\r\n\r\n";
+        assert!(read_response(&mut &chunked[..], false, None).is_err());
+
+        let close = b"HTTP/1.0 205 Reset Content\r\n\r\ntest";
+        assert!(read_response(&mut &close[..], false, None).is_err());
+    }
+
+    #[test]
+    fn unframed_reset_content_accepts_eof_and_rejects_content() {
+        let empty = b"HTTP/1.1 205 Reset Content\r\n\r\n";
+        let response = read_response(&mut &empty[..], false, None).unwrap();
+        assert_eq!(response.status, 205);
+        assert!(response.body.is_empty());
+
+        let content = b"HTTP/1.1 205 Reset Content\r\n\r\nbody";
+        let error = read_response(&mut &content[..], false, None).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "205 Reset Content responses must not contain content"
+        );
+    }
+
+    #[test]
+    fn reset_content_responses_accept_empty_bodies() {
+        let fixed = b"HTTP/1.1 205 Reset Content\r\nContent-Length: 0\r\n\r\n";
+        assert!(
+            read_response(&mut &fixed[..], false, None)
+                .unwrap()
+                .body
+                .is_empty()
+        );
+
+        let fixed_with_following_bytes =
+            b"HTTP/1.1 205 Reset Content\r\nContent-Length: 0\r\n\r\nnext";
+        assert!(
+            read_response(&mut &fixed_with_following_bytes[..], false, None)
+                .unwrap()
+                .body
+                .is_empty()
+        );
+
+        let chunked = b"HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n";
+        assert!(
+            read_response(&mut &chunked[..], false, None)
+                .unwrap()
+                .body
+                .is_empty()
+        );
+
+        let close = b"HTTP/1.0 205 Reset Content\r\n\r\n";
+        assert!(
+            read_response(&mut &close[..], false, None)
+                .unwrap()
+                .body
+                .is_empty()
+        );
+
+        let explicit_close = b"HTTP/1.1 205 Reset Content\r\nConnection: close\r\n\r\n";
+        assert!(
+            read_response(&mut &explicit_close[..], false, None)
+                .unwrap()
+                .body
+                .is_empty()
         );
     }
 
