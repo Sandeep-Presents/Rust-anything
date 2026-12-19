@@ -4137,7 +4137,7 @@ binary = true
             }
         }
 
-        let mut reader = HeaderOnly(b"HTTP/1.1 205 Reset Content\\r\\n\\r\\n");
+        let mut reader = HeaderOnly(b"HTTP/1.1 205 Reset Content\r\n\r\n");
         let response = read_response(&mut reader, false, None).unwrap();
         assert_eq!(response.status, 205);
         assert!(response.body.is_empty());
