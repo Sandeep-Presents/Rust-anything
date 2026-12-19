@@ -178,6 +178,7 @@ pub fn assess(report: &Report, target: f64) -> WorthIt {
 
 fn in_command(command: &[String], file: &str) -> bool {
     let file = file.replace('\\', "/");
+    let file = file.trim_start_matches("./");
     command.iter().any(|arg| {
         let arg = arg.replace('\\', "/");
         let arg = arg.trim_start_matches("./");
@@ -328,5 +329,12 @@ mod tests {
         );
         assert_eq!(w.verdict, Verdict::NotEnoughEvidence);
         assert!(markdown(&w).starts_with("# Is Rust worth it? Not enough evidence"));
+    }
+
+    #[test]
+    fn in_command_matches_dot_slash_files() {
+        assert!(in_command(&["python3".into(), "./bench.py".into()], "./bench.py"));
+        assert!(in_command(&["python3".into(), "bench.py".into()], "./bench.py"));
+        assert!(!in_command(&["python3".into(), "bench.py".into()], "./lib.py"));
     }
 }
