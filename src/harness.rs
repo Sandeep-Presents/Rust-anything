@@ -1438,7 +1438,7 @@ fn drops(crate_dir: &Path, recorded: &Path, asked: usize) -> Result<(usize, Vec<
         .unwrap_or(0);
     let timed_out = std::fs::read_to_string(work.join(TIMED_OUT))
         .ok()
-        .and_then(|t| serde_json::from_str::<Vec<Value>>(&t).ok())
+        .and_then(|t| serde_json::from_str::<Vec<Value>>(crate::lang::without_bom(&t)).ok())
         .map_or(0, |t| t.len());
     let missing = asked.saturating_sub(lines + timed_out);
     let unknown = DroppedCase {
@@ -1618,7 +1618,7 @@ fn summarize(
     let timed_out_path = opts.crate_dir.join(WORK_DIR).join(TIMED_OUT);
     let timed_out: Vec<Value> = std::fs::read_to_string(&timed_out_path)
         .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
+        .and_then(|t| serde_json::from_str(crate::lang::without_bom(&t)).ok())
         .unwrap_or_default();
     Ok(RecordOutcome {
         path: out.to_path_buf(),
@@ -5311,8 +5311,8 @@ pub(crate) fn last_dropped(crate_dir: &Path) -> usize {
 
 /// `(generated, dropped)` as the last record driver run wrote them; `None` when it wrote nothing.
 fn read_dropped(work: &Path) -> Option<(usize, Vec<DroppedCase>)> {
-    let saved: Value =
-        serde_json::from_str(&std::fs::read_to_string(work.join(DROPPED)).ok()?).ok()?;
+    let text = std::fs::read_to_string(work.join(DROPPED)).ok()?;
+    let saved: Value = serde_json::from_str(crate::lang::without_bom(&text)).ok()?;
     Some((
         usize::try_from(saved["generated"].as_u64()?).ok()?,
         serde_json::from_value(saved["dropped"].clone()).ok()?,
@@ -5398,7 +5398,7 @@ fn result_text(crate_dir: &Path, out: &Path, what: &str) -> Result<String> {
 }
 
 fn parse_result(text: &str, out: &Path, what: &str) -> Result<DiffOutcome> {
-    serde_json::from_str(text)
+    serde_json::from_str(crate::lang::without_bom(text))
         .with_context(|| format!("reading the result of {what} ({})", out.display()))
 }
 
@@ -6688,6 +6688,26 @@ mod tests {
             why: "not run".into(),
         });
         assert!(!d.all_replayed());
+    }
+
+    #[test]
+    fn dropped_and_result_json_strip_utf8_bom() {
+        let scratch = super::Scratch(crate::app::temp_dir("harness-bom").unwrap());
+        std::fs::write(
+            scratch.path().join(super::DROPPED),
+            "\u{feff}{\"generated\":4,\"dropped\":[{\"kind\":\"timeout\",\"function\":\"f\",\"input\":\"[1]\"}]}",
+        )
+        .unwrap();
+        let (generated, dropped) = super::read_dropped(scratch.path()).unwrap();
+        assert_eq!(generated, 4);
+        assert_eq!(dropped.len(), 1);
+        let parsed = super::parse_result(
+            "\u{feff}{\"total\":2,\"passed\":2,\"failed\":0,\"missing\":[],\"mismatches\":[]}",
+            &scratch.path().join("out.json"),
+            "diff",
+        )
+        .unwrap();
+        assert_eq!((parsed.total, parsed.passed), (2, 2));
     }
 
     #[test]
