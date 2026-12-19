@@ -434,7 +434,12 @@ crates = "image"
 fit = "partial"
 
 [[python]]
-names = ["sqlalchemy", "psycopg2", "psycopg"]
+names = ["pymysql", "mysqlclient", "mysqldb", "mysql-connector-python", "mysql.connector", "aiomysql"]
+crates = "mysql_async, sqlx"
+fit = "good"
+
+[[python]]
+names = ["sqlalchemy", "psycopg2", "psycopg2-binary", "psycopg"]
 crates = "sqlx"
 fit = "partial"
 note = "ORM layers port by hand."
@@ -811,6 +816,11 @@ prefixes = ["github.com/go-playground/validator"]
 crates = "validator"
 fit = "good"
 
+[[go]]
+prefixes = ["github.com/go-sql-driver/mysql"]
+crates = "mysql_async, sqlx"
+fit = "good"
+
 [[ruby]]
 names = ["rails", "sinatra", "roda", "hanami", "action_controller", "action_view", "action_mailer", "action_cable", "action_dispatch", "active_job", "active_storage", "railties"]
 crates = "axum"
@@ -910,6 +920,11 @@ crates = "(none)"
 fit = "none"
 note = "Ruby loading machinery: drop it"
 
+[[ruby]]
+names = ["mysql2"]
+crates = "mysql_async, sqlx"
+fit = "good"
+
 [[java]]
 prefixes = ["com.google.guava", "com.google.common"]
 crates = "std, itertools, indexmap"
@@ -1003,6 +1018,11 @@ note = "librdkafka bindings; the client API differs"
 [[java]]
 prefixes = ["redis.clients", "io.lettuce"]
 crates = "redis"
+fit = "good"
+
+[[java]]
+prefixes = ["com.mysql", "mysql:"]
+crates = "mysql_async, sqlx"
 fit = "good"
 
 [[php]]
