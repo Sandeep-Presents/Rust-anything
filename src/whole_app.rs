@@ -102,7 +102,9 @@ fn main_pattern(lang: Lang) -> Option<&'static str> {
         Lang::Python => return None,
         Lang::Go => r"^func\s+main\s*\(\s*\)",
         Lang::C => r"\bint\s+main\s*\(",
-        Lang::Ruby => r"^#!.*\bruby\b|\bARGV\b|__FILE__\s*==\s*\$0",
+        Lang::Ruby => {
+            r"^#!.*\bruby\b|\bARGV\b|__FILE__\s*==\s*\$(?:0|PROGRAM_NAME)\b|\$(?:0|PROGRAM_NAME)\s*==\s*__FILE__"
+        }
         Lang::Java => r"public\s+static\s+void\s+main\s*\(",
         Lang::Kotlin => r"\bfun\s+main\s*\(",
         Lang::Php => r#"^#!.*\bphp\b|\$argv\b|PHP_SAPI\s*===?\s*['"]cli['"]"#,
@@ -274,18 +276,28 @@ fn manifest_entries(root: &Path, lang: Lang) -> Vec<EntryPoint> {
             .find(|e| e.path().extension().is_some_and(|x| x == "gemspec"))
             .map(|e| std::fs::read_to_string(e.path()).unwrap_or_default())
             .unwrap_or_default();
-        let list = Regex::new(r#"executables\s*=\s*(?:\[([^\]]*)\]|%w[\[(]([^\])]*)[\])])"#)
-            .expect("valid regex");
+        let list = Regex::new(
+            r"executables\s*=\s*(?:\[([^\]]*)\]|%w(?:\[([^\]]*)\]|\(([^)]*)\)|\{([^}]*)\}|<([^>]*)>|\|([^|]*)\|))",
+        )
+        .expect("valid regex");
+        // RubyGems looks in `bin` unless the gemspec sets `bindir`.
+        let bindir = Regex::new(r#"(?m)^[^#\n]*\.bindir\s*=\s*['"]([^'"]+)['"]"#)
+            .expect("valid regex")
+            .captures(&gemspec)
+            .map_or("bin".to_string(), |c| {
+                c[1].trim_end_matches('/').to_string()
+            });
         if let Some(c) = list.captures(&gemspec) {
-            let names = c.get(1).or(c.get(2)).map_or("", |m| m.as_str());
+            let names = c.iter().skip(1).flatten().next().map_or("", |m| m.as_str());
             for name in names
                 .split([',', ' ', '\n'])
-                .map(|n| n.trim().trim_matches(['"', '\'']))
+                .map(|n| n.trim().trim_end_matches(".freeze"))
+                .map(|n| n.trim_matches(['"', '\'']))
                 .filter(|n| !n.is_empty())
             {
                 out.push(EntryPoint {
                     kind: "cli",
-                    path: format!("exe/{name}"),
+                    path: format!("{bindir}/{name}"),
                     name: Some(name.to_string()),
                     evidence: "gemspec `executables`".into(),
                 });
@@ -1301,5 +1313,67 @@ mod tests {
         let paths: Vec<&str> = plan.entry_points.iter().map(|e| e.path.as_str()).collect();
         assert_eq!(paths, ["."], "unexpected duplicate entry points: {paths:?}");
         std::fs::remove_dir_all(&web_dir).unwrap();
+    }
+
+    #[test]
+    fn a_ruby_main_guard_is_an_entry_point_however_it_is_written() {
+        for guard in [
+            "__FILE__ == $0",
+            "$0 == __FILE__",
+            "__FILE__ == $PROGRAM_NAME",
+            "$PROGRAM_NAME == __FILE__",
+        ] {
+            let dir = repo(&[(
+                "tool.rb",
+                &format!("def double(x)\n  x * 2\nend\n\nputs double(2) if {guard}\n"),
+            )]);
+            let report = crate::analyze::analyze(&dir).unwrap();
+            let plan = whole_app(&dir, &report);
+            std::fs::remove_dir_all(&dir).unwrap();
+            assert_eq!(plan.shape, "cli", "{guard}");
+        }
+    }
+
+    fn gem_executables(spec: &str) -> Vec<String> {
+        let dir = repo(&[(
+            "demo.gemspec",
+            &format!("Gem::Specification.new do |s|\n{spec}\nend\n"),
+        )]);
+        let found = manifest_entries(&dir, Lang::Ruby);
+        std::fs::remove_dir_all(&dir).unwrap();
+        found.into_iter().map(|e| e.path).collect()
+    }
+
+    #[test]
+    fn gemspec_executables_are_in_bin_unless_bindir_says_otherwise() {
+        let list = "  s.executables = [\"demo\"]";
+        assert_eq!(gem_executables(list), ["bin/demo"]);
+        assert_eq!(
+            gem_executables(&format!("  # s.bindir = \"old\"\n{list}")),
+            ["bin/demo"]
+        );
+        assert_eq!(
+            gem_executables(&format!("  s.bindir = \"exe\"\n{list}")),
+            ["exe/demo"]
+        );
+    }
+
+    #[test]
+    fn frozen_gemspec_executables_keep_their_names() {
+        assert_eq!(
+            gem_executables("  s.executables = [\"one\".freeze, 'two'.freeze]"),
+            ["bin/one", "bin/two"]
+        );
+    }
+
+    #[test]
+    fn gemspec_executables_take_every_word_list_delimiter() {
+        for list in ["%w[a b]", "%w(a b)", "%w{a b}", "%w<a b>", "%w|a b|"] {
+            assert_eq!(
+                gem_executables(&format!("  s.executables = {list}")),
+                ["bin/a", "bin/b"],
+                "{list}"
+            );
+        }
     }
 }

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `analyze --whole-app` finds a Ruby script guarded by `$0 == __FILE__` or `$PROGRAM_NAME ==
+  __FILE__`, in either order.
+- `analyze --whole-app` places gemspec `executables` in the gem's `bindir`, `bin` by default,
+  instead of always `exe`.
+- Gemspec `executables` written with `.freeze` keep their names.
+- Gemspec `executables` are read from `%w{}`, `%w<>` and `%w||` lists too.
+
 ## 6.3.0 (2026-12-18)
 
 6.2.0 was tagged but never published, so this release also ships everything listed under 6.2.0.
