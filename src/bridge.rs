@@ -1202,7 +1202,8 @@ impl Manifest {
     pub fn parse(text: &str, crate_dir: &Path) -> Result<Self> {
         let path = crate_dir.join(MANIFEST);
         let mut raw: serde_json::Value =
-            serde_json::from_str(text).with_context(|| format!("parsing {}", path.display()))?;
+            serde_json::from_str(crate::lang::without_bom(text))
+                .with_context(|| format!("parsing {}", path.display()))?;
         // Read by `recording::verify` straight from the file.
         if let Some(fields) = raw.as_object_mut() {
             fields.remove("legacy_recording");
@@ -6126,5 +6127,15 @@ mod tests {
             format!("{err:#}").contains("both become `str_length` in Rust"),
             "{err:#}"
         );
+    }
+
+    #[test]
+    fn manifest_parse_strips_utf8_bom() {
+        let bom_manifest = format!(
+            "\u{feff}{}",
+            r#"{"schema":"rust-anything/bridge/1","root":".","language":"ts","kind":"napi","unit":"src/a.ts","crate_name":"a_rs","exports":[]}"#
+        );
+        let parsed = Manifest::parse(&bom_manifest, Path::new("/tmp/a_rs")).unwrap();
+        assert_eq!(parsed.crate_name, "a_rs");
     }
 }
