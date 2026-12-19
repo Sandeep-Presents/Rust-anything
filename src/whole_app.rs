@@ -103,7 +103,9 @@ fn main_pattern(lang: Lang) -> Option<&'static str> {
         Lang::Go => r"^func\s+main\s*\(\s*\)",
         Lang::C => r"\bint\s+main\s*\(",
         Lang::Ruby => r"^#!.*\bruby\b|\bARGV\b|__FILE__\s*==\s*\$0",
-        Lang::Java => r"public\s+static\s+void\s+main\s*\(",
+        Lang::Java => {
+            r"\b(?:public\s+(?:(?:final|synchronized|strictfp)\s+)*static|static\s+(?:(?:final|synchronized|strictfp)\s+)*public)\s+(?:(?:final|synchronized|strictfp)\s+)*void\s+main\s*\("
+        }
         Lang::Kotlin => r"\bfun\s+main\s*\(",
         Lang::Php => r#"^#!.*\bphp\b|\$argv\b|PHP_SAPI\s*===?\s*['"]cli['"]"#,
         Lang::Csharp => r"\bstatic\s+(?:async\s+)?(?:void|int|Task(?:<int>)?)\s+Main\s*\(",
@@ -1301,5 +1303,25 @@ mod tests {
         let paths: Vec<&str> = plan.entry_points.iter().map(|e| e.path.as_str()).collect();
         assert_eq!(paths, ["."], "unexpected duplicate entry points: {paths:?}");
         std::fs::remove_dir_all(&web_dir).unwrap();
+    }
+
+    #[test]
+    fn a_java_main_takes_its_modifiers_in_any_order() {
+        let main = Regex::new(main_pattern(Lang::Java).unwrap()).unwrap();
+        for source in [
+            "public static void main(String[] args)",
+            "static public void main(String... args)",
+            "public static final void main(String[] args)",
+            "final public synchronized static void main(String[] args)",
+        ] {
+            assert!(main.is_match(source), "{source}");
+        }
+        for source in [
+            "static void main(String[] args)",
+            "public void main(String[] args)",
+            "public static int main(String[] args)",
+        ] {
+            assert!(!main.is_match(source), "{source}");
+        }
     }
 }

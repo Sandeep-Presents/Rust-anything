@@ -67,7 +67,8 @@ const UI_MODULES: &[&str] = &["SwiftUI", "UIKit", "AppKit", "WatchKit"];
 
 // ---- discovery -------------------------------------------------------------------------------
 
-/// Package names from `.package(url: ...)` and `.package(name: ...)` in a `Package.swift`.
+/// Package names from `.package(url: ...)`, `.package(name: ...)` and `.package(id: ...)` in a
+/// `Package.swift`.
 pub fn package_dependencies(manifest: &str) -> Vec<String> {
     let manifest = super::without_bom(manifest);
     let tree = syntax::parse(&language(), manifest).expect("Swift grammar must load");
@@ -146,6 +147,11 @@ fn package_name(call: &str) -> Option<String> {
                 }
             }
             names.last()?.to_str().map(str::to_owned)
+        })
+        .or_else(|| {
+            // A registry identity is `scope.name`, and a scope has no dot.
+            let id = quoted("id")?;
+            Some(id.split_once('.')?.1.to_string())
         })
 }
 
@@ -2161,5 +2167,21 @@ let package = Package(
             .unwrap();
         assert_eq!(main_file.package, root_idx);
         assert_eq!(core_file.package, core_idx);
+    }
+
+    #[test]
+    fn package_dependencies_read_registry_ids() {
+        let manifest = r#"let package = Package(
+    name: "Geo",
+    dependencies: [
+        .package(id: "apple.swift-argument-parser", from: "1.2.0"),
+        .package(url: "https://github.com/apple/swift-collections.git", from: "1.0.0"),
+        .package(id: "mona.LinkedList", exact: "1.0.0"),
+    ]
+)"#;
+        assert_eq!(
+            package_dependencies(manifest),
+            ["swift-argument-parser", "swift-collections", "LinkedList"]
+        );
     }
 }
