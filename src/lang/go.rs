@@ -412,7 +412,8 @@ fn legacy_build_holds(lines: &[&str], tag_on: fn(&str) -> bool) -> bool {
 
 /// Whether a file name's `_GOOS`, `_GOARCH` or `_GOOS_GOARCH` suffix names this host.
 fn file_suffix_holds(name: &str) -> bool {
-    let stem = name.strip_suffix(".go").unwrap_or(name);
+    // The go tool cuts the name at its first dot, so `api_linux.pb.go` is built on Linux only.
+    let stem = name.split('.').next().unwrap_or(name);
     let stem = stem.strip_suffix("_test").unwrap_or(stem);
     let parts: Vec<&str> = stem.split('_').collect();
     if parts.len() >= 3 {
@@ -870,8 +871,10 @@ type Defined = HashMap<String, Result<String, String>>;
 /// The first field of a struct that never crosses the bridge, with why: an unexported field, or
 /// one tagged `json:"-"`. The generated wrapper writes only the visible fields onto the wire, so
 /// the port would never see this field's value.
-fn hidden_field(field: &str, json_name: Option<&str>) -> Option<&'static str> {
-    if json_name == Some("-") {
+///
+/// Only the whole tag `-` hides a field: `json:"-,"` names its key `-`.
+fn hidden_field(field: &str, json_name: Option<&str>, options: &[String]) -> Option<&'static str> {
+    if json_name == Some("-") && options.is_empty() {
         Some("is tagged `json:\"-\"`")
     } else if field != "_" && !field.starts_with(char::is_uppercase) {
         Some("is unexported, which JSON cannot carry")
@@ -1020,7 +1023,7 @@ fn collect_structs(out: &mut Structs, defined: &mut Defined, root: Node, source:
                     if field == "_" {
                         continue;
                     }
-                    if let Some(why) = hidden_field(&field, json_name.as_deref()) {
+                    if let Some(why) = hidden_field(&field, json_name.as_deref(), &options) {
                         hidden.get_or_insert_with(|| {
                             format!("uses the type `{type_name}`, whose field `{field}` {why}")
                         });
@@ -3349,7 +3352,7 @@ pub fn struct_fields(sources: &[String], name: &str) -> Option<Vec<(String, Stri
                         if field == "_" {
                             continue;
                         }
-                        if hidden_field(&field, json.as_deref()).is_some() {
+                        if hidden_field(&field, json.as_deref(), &options).is_some() {
                             ok = false;
                             continue;
                         }
@@ -5375,5 +5378,35 @@ require ()\n";
         let use_fn = out.iter().find(|f| f.name == "Use").unwrap();
         let why = use_fn.blocker.as_deref().unwrap_or("");
         assert!(why.contains("different fields"), "{why}");
+    }
+
+    #[test]
+    fn a_goos_suffix_before_a_second_extension_still_constrains_the_file() {
+        let base = "package demo\n";
+        for os in ["windows", "linux", "darwin"] {
+            assert_eq!(
+                host_applies(&format!("api_{os}.pb.go"), base),
+                target().matches_os(os),
+                "{os}"
+            );
+        }
+        assert!(host_applies("api.linux.go", base));
+    }
+
+    #[test]
+    fn a_json_dash_comma_tag_names_the_key_dash() {
+        let source = String::from(
+            r#"package order
+type Order struct {
+    Qty  int
+    Note string `json:"-,"`
+}
+func Total(o Order) int { return o.Qty + len(o.Note) }"#,
+        );
+        assert_eq!(exports("order.go", &source)[0].blocker, None);
+        assert_eq!(
+            struct_fields(&[source], "Order").unwrap()[1],
+            ("Note".into(), "string".into(), "-".into())
+        );
     }
 }

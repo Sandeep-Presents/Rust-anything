@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Go files such as `api_linux.pb.go` are read as Linux-only, as the go tool does: the
+  `_GOOS`/`_GOARCH` suffix is the one before the name's first dot.
+- A Go struct field tagged `json:"-,"` is bridged under the key `-`; only the tag `json:"-"` hides
+  a field.
+- `analyze --whole-app` lists a Go `cmd/` folder only when it holds a `main` package.
+
 ## 6.3.0 (2026-12-18)
 
 6.2.0 was tagged but never published, so this release also ships everything listed under 6.2.0.

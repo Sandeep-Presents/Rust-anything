@@ -132,6 +132,19 @@ fn output_type_is_exe(csproj: &str) -> bool {
     Regex::new(r"(?i)<OutputType>\s*Exe\s*</OutputType>").is_ok_and(|re| re.is_match(csproj))
 }
 
+/// Whether a folder's own Go files are a `main` package: `cmd/internal` holds helpers.
+fn is_go_command(dir: &Path) -> bool {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "go"))
+        .filter(|p| !p.to_string_lossy().ends_with("_test.go"))
+        .filter_map(|p| std::fs::read_to_string(p).ok())
+        .any(|source| crate::lang::go::package_name(&source).as_deref() == Some("main"))
+}
+
 /// Entry points named by the manifests.
 fn manifest_entries(root: &Path, lang: Lang) -> Vec<EntryPoint> {
     let mut out = Vec::new();
@@ -193,7 +206,7 @@ fn manifest_entries(root: &Path, lang: Lang) -> Vec<EntryPoint> {
     {
         let mut dirs: Vec<String> = entries
             .flatten()
-            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && is_go_command(&e.path()))
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .collect();
         dirs.sort();
@@ -1301,5 +1314,24 @@ mod tests {
         let paths: Vec<&str> = plan.entry_points.iter().map(|e| e.path.as_str()).collect();
         assert_eq!(paths, ["."], "unexpected duplicate entry points: {paths:?}");
         std::fs::remove_dir_all(&web_dir).unwrap();
+    }
+
+    #[test]
+    fn a_cmd_folder_without_a_main_package_is_not_an_entry_point() {
+        let dir = repo(&[
+            ("go.mod", "module example.com/m\n"),
+            (
+                "cmd/tool/main.go",
+                "// The tool.\npackage main\n\nfunc main() {}\n",
+            ),
+            ("cmd/internal/flags.go", "package internal\n"),
+            ("cmd/docs/notes.md", "package main\n"),
+        ]);
+        let found: Vec<String> = manifest_entries(&dir, Lang::Go)
+            .into_iter()
+            .map(|e| e.path)
+            .collect();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(found, ["cmd/tool"]);
     }
 }
