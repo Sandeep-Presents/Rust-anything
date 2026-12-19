@@ -615,6 +615,14 @@ fn read_response(
     for line in lines {
         add_response_header(&mut headers, line);
     }
+    let body_is_forbidden =
+        head_only || status == 204 || status == 304 || (100..200).contains(&status);
+    ensure!(
+        body_is_forbidden
+            || !(headers.contains_key("transfer-encoding")
+                && headers.contains_key("content-length")),
+        "response contains both Transfer-Encoding and Content-Length"
+    );
     let chunked = headers
         .get("transfer-encoding")
         .is_some_and(|t| t.to_ascii_lowercase().contains("chunked"));
@@ -4099,6 +4107,32 @@ binary = true
             read_response(&mut &close[..], false, None).unwrap().body,
             b"bye"
         );
+    }
+
+    #[test]
+    fn responses_reject_transfer_encoding_with_content_length() {
+        let raw =
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\nContent-Length: 3\r\n\r\nabcEXTRA";
+        assert!(read_response(&mut &raw[..], false, None).is_err());
+    }
+
+    #[test]
+    fn bodyless_responses_allow_both_framing_headers() {
+        let head = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 0\r\n\r\n";
+        let no_content =
+            b"HTTP/1.1 204 No Content\r\nTransfer-Encoding: chunked\r\nContent-Length: 0\r\n\r\n";
+        let not_modified =
+            b"HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nContent-Length: 0\r\n\r\n";
+
+        for (raw, head_only) in [
+            (head.as_slice(), true),
+            (no_content.as_slice(), false),
+            (not_modified.as_slice(), false),
+        ] {
+            let response = read_response(&mut &raw[..], head_only, None)
+                .expect("a response without a body may carry both framing fields");
+            assert!(response.body.is_empty(), "{response:?}");
+        }
     }
 
     #[test]
