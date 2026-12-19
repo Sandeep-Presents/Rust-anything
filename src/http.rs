@@ -4119,6 +4119,31 @@ binary = true
     }
 
     #[test]
+    fn bare_reset_content_does_not_wait_for_connection_close() {
+        struct HeaderOnly(&'static [u8]);
+
+        impl Read for HeaderOnly {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                if self.0.is_empty() {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::WouldBlock,
+                        "read past a bare 205 response",
+                    ));
+                }
+                let len = self.0.len().min(buf.len());
+                buf[..len].copy_from_slice(&self.0[..len]);
+                self.0 = &self.0[len..];
+                Ok(len)
+            }
+        }
+
+        let mut reader = HeaderOnly(b"HTTP/1.1 205 Reset Content\\r\\n\\r\\n");
+        let response = read_response(&mut reader, false, None).unwrap();
+        assert_eq!(response.status, 205);
+        assert!(response.body.is_empty());
+    }
+
+    #[test]
     fn reset_content_responses_accept_empty_bodies() {
         let fixed = b"HTTP/1.1 205 Reset Content\r\nContent-Length: 0\r\n\r\n";
         assert!(
