@@ -248,13 +248,6 @@ fn files_in_checked_inner(
     dir: &Path,
     out: &mut Vec<PathBuf>,
     ancestors: &mut std::collections::HashSet<PathBuf>,
-    files_in_checked_below(dir, &mut Vec::new(), out)
-}
-
-fn files_in_checked_below(
-    dir: &Path,
-    parents: &mut Vec<PathBuf>,
-    out: &mut Vec<PathBuf>,
 ) -> Result<()> {
     let entries = match std::fs::read_dir(dir) {
         Ok(rd) => rd,
@@ -290,21 +283,6 @@ fn files_in_checked_below(
     })();
     ancestors.remove(&canonical);
     result
-    let real =
-        std::fs::canonicalize(dir).with_context(|| format!("resolving {}", dir.display()))?;
-    if parents.contains(&real) {
-        return Ok(());
-    }
-    parents.push(real);
-    for path in entries {
-        if path.is_dir() {
-            files_in_checked_below(&path, parents, out)?;
-        } else {
-            out.push(path);
-        }
-    }
-    parents.pop();
-    Ok(())
 }
 
 /// The hash `spec approve` records and `spec check` compares: whole, or an error.
