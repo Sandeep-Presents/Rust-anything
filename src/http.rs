@@ -4122,7 +4122,11 @@ binary = true
         let no_content = b"HTTP/1.1 204 No Content\r\nTransfer-Encoding: chunked\r\nContent-Length: 0\r\n\r\n";
         let not_modified = b"HTTP/1.1 304 Not Modified\r\nTransfer-Encoding: chunked\r\nContent-Length: 0\r\n\r\n";
 
-        for (raw, head_only) in [(head.as_slice(), true), (no_content.as_slice(), false), (not_modified.as_slice(), false)] {
+        for (raw, head_only) in [
+            (head.as_slice(), true),
+            (no_content.as_slice(), false),
+            (not_modified.as_slice(), false),
+        ] {
             let response = read_response(&mut &raw[..], head_only, None)
                 .expect("a response without a body may carry both framing fields");
             assert!(response.body.is_empty(), "{response:?}");
