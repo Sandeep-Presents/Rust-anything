@@ -201,20 +201,16 @@ fn load_approvals(dir: &Path) -> Result<Approvals> {
     serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))
 }
 
-/// Whether `path` is a symlink to a directory or a path caught in a filesystem loop.
-/// Other target-resolution errors must remain visible to the caller.
+/// Whether `path` is a symlink whose target is a directory. An unresolved target is not
+/// classified as a directory; checked case hashing will report it when it reads the path.
 fn is_directory_symlink(path: &Path) -> bool {
-    let link = match std::fs::symlink_metadata(path) {
-        Ok(link) => link,
-        Err(error) => return error.kind() == std::io::ErrorKind::FilesystemLoop,
+    let Ok(link) = std::fs::symlink_metadata(path) else {
+        return false;
     };
     if !link.file_type().is_symlink() {
         return false;
     }
-    match std::fs::metadata(path) {
-        Ok(target) => target.is_dir(),
-        Err(error) => error.kind() == std::io::ErrorKind::FilesystemLoop,
-    }
+    std::fs::metadata(path).is_ok_and(|target| target.is_dir())
 }
 
 fn files_in(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -226,8 +222,9 @@ fn files_in(dir: &Path, out: &mut Vec<PathBuf>) {
     let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
     entries.sort();
     for path in entries {
-        // Directory symlinks can point to this folder or one of its ancestors. Do not
-        // follow them: case hashing must terminate even when inputs contain a symlink cycle.
+        // Do not recurse into resolved directory symlinks. If a symlink target cannot be
+        // resolved (including a loop), retain it as a file candidate; this best-effort walk
+        // never follows that unresolved path as a directory.
         if is_directory_symlink(&path) {
             continue;
         }
