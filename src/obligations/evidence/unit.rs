@@ -13,6 +13,7 @@
 //! truncated statement cannot be read: the path stays without a case. There is no "the owner's
 //! only path" rule: a path without a readable message is never bound alone.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
@@ -178,16 +179,25 @@ pub(super) struct Index<'a> {
     siblings: BTreeMap<(String, String), Vec<Sibling>>,
     /// Python cases record the error in the form `Type: message`.
     python: bool,
+    locals: RefCell<BTreeMap<String, Vec<(String, String)>>>,
 }
 
 impl<'a> Index<'a> {
     pub fn new(crates: &'a [UnitCrate], ledger: &Ledger) -> Self {
-        let mut siblings: BTreeMap<(String, String), Vec<Sibling>> = BTreeMap::new();
-        for o in ledger
+        let errors = ledger
             .obligations
             .iter()
-            .filter(|o| o.family == Family::ErrorPath)
-        {
+            .filter(|o| o.family == Family::ErrorPath);
+        Self::of(crates, ledger.language, errors)
+    }
+
+    fn of<'o>(
+        crates: &'a [UnitCrate],
+        lang: Lang,
+        errors: impl IntoIterator<Item = &'o Obligation>,
+    ) -> Self {
+        let mut siblings: BTreeMap<(String, String), Vec<Sibling>> = BTreeMap::new();
+        for o in errors {
             let statement = o.detail.clone().unwrap_or_default();
             siblings
                 .entry((file_of(o), o.name.clone()))
@@ -201,7 +211,8 @@ impl<'a> Index<'a> {
         Self {
             crates,
             siblings,
-            python: ledger.language == Lang::Python,
+            python: lang == Lang::Python,
+            locals: RefCell::default(),
         }
     }
 
@@ -351,7 +362,10 @@ impl<'a> Index<'a> {
         let file = file_of(o);
         let owner = o.name.as_str();
         let statement = o.detail.as_deref().unwrap_or_default();
-        let candidate = (owner != "(module)").then(|| error_candidate(owner, statement));
+        let covering: Vec<&UnitCrate> = self.covering(&file, o.unit.as_deref()).collect();
+        let names = self.called_as(&covering, &file, owner);
+        let called = names.first().map_or(owner, String::as_str);
+        let candidate = (owner != "(module)").then(|| error_candidate(called, statement));
         let uncovered = |note: String| Verdict::uncovered(note, candidate.clone());
         if owner == "(module)" {
             return uncovered(
@@ -414,6 +428,36 @@ impl<'a> Index<'a> {
         uncovered(note)
     }
 
+    /// The names the bridge exports the function `owner` of `file` by.
+    fn called_as(&self, covering: &[&UnitCrate], file: &str, owner: &str) -> Vec<String> {
+        let exports = || {
+            covering
+                .iter()
+                .flat_map(|c| c.manifest.exports.iter().map(move |f| (*c, f)))
+                .filter(|(_, f)| same_file(&f.file, file))
+        };
+        if exports().any(|(_, f)| f.name == owner) {
+            return vec![owner.to_string()];
+        }
+        let Some((c, _)) = exports()
+            .next()
+            .filter(|(c, _)| c.manifest.language == Lang::Ts)
+        else {
+            return Vec::new();
+        };
+        let mut locals = self.locals.borrow_mut();
+        let bound = locals.entry(file.to_string()).or_insert_with(|| {
+            crate::recording::original_text(&c.manifest.root.join(file))
+                .map(|text| crate::ts::exports::commonjs_locals(file, &text))
+                .unwrap_or_default()
+        });
+        bound
+            .iter()
+            .filter(|(name, local)| local == owner && exports().any(|(_, f)| f.name == *name))
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
     /// The recorded failures of the owner, or why they cannot be read.
     fn failures(&self, o: &Obligation, file: &str, owner: &str) -> Result<Seen, String> {
         let covering: Vec<&UnitCrate> = self.covering(file, o.unit.as_deref()).collect();
@@ -438,20 +482,15 @@ impl<'a> Index<'a> {
             }
             return Ok(out);
         }
-        let bridged = covering.iter().any(|c| {
-            c.manifest
-                .exports
-                .iter()
-                .any(|f| same_file(&f.file, file) && f.name == owner)
-        });
-        if !bridged {
+        let names = self.called_as(&covering, file, owner);
+        if names.is_empty() {
             return Err(format!(
                 "`{owner}` is not an exported function of a bridged unit: bind a case"
             ));
         }
         for c in &covering {
             for case in &c.cases {
-                if is_call(&case.value, "fn", owner) {
+                if names.iter().any(|name| is_call(&case.value, "fn", name)) {
                     record(&mut out, c.reference(case.line), &case.value, self.python);
                 }
             }
@@ -459,6 +498,121 @@ impl<'a> Index<'a> {
         Ok(out)
     }
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Reach {
+    Reached,
+    Missed(String),
+    Unknown(String),
+}
+
+pub(crate) fn reach(
+    manifest: &Manifest,
+    cases: Vec<UnitCase>,
+    errors: Vec<Obligation>,
+) -> Vec<(Obligation, Reach)> {
+    let crates = [UnitCrate {
+        folder: manifest.crate_name.clone(),
+        manifest: manifest.clone(),
+        cases,
+    }];
+    let index = Index::of(&crates, manifest.language, &errors);
+    let found: Vec<Reach> = errors.iter().map(|o| index.reach(o)).collect();
+    errors.into_iter().zip(found).collect()
+}
+
+impl Index<'_> {
+    fn reach(&self, o: &Obligation) -> Reach {
+        let verdict = self.error(o);
+        if verdict.is_matched() {
+            return Reach::Reached;
+        }
+        let note = verdict.note.unwrap_or_default();
+        let (file, statement) = (file_of(o), o.detail.as_deref().unwrap_or_default());
+        let Thrown::Simple { ty, message } = thrown(statement) else {
+            return Reach::Unknown(note);
+        };
+        let constructed = self.constructed(&file, &o.name);
+        let ctor = constructed.is_some();
+        let Some(seen) = constructed.or_else(|| self.failures(o, &file, &o.name).ok()) else {
+            return Reach::Unknown(note);
+        };
+        let (ty, quoted) = (simple_name(&ty), format!("'{message}'"));
+        let own = self
+            .siblings
+            .get(&(file, o.name.clone()))
+            .map_or(&[][..], Vec::as_slice);
+        let is_this = |f: &Failure| {
+            let typed = f.ty.as_deref();
+            (ty == "KeyError" && f.message == quoted && typed == Some(ty))
+                || (ctor
+                    && f.message == message
+                    && typed.is_none_or(|t| t == ty)
+                    && !own
+                        .iter()
+                        .any(|s| s.id != o.id && competes(s, f, &message, ty)))
+        };
+        if seen.failures.iter().any(is_this) {
+            return Reach::Reached;
+        }
+        let explained = |f: &Failure| {
+            own.iter().any(|s| {
+                matches!(&s.thrown, Thrown::Simple { message, .. } if s.id != o.id && *message == f.message)
+            })
+        };
+        let may_be_this = seen
+            .failures
+            .iter()
+            .any(|f| f.message == message || (!BUILT_IN_ERRORS.contains(&ty) && !explained(f)));
+        if may_be_this || !seen.opaque.is_empty() {
+            return Reach::Unknown(note);
+        }
+        Reach::Missed(match o.name.split_once('.') {
+            Some((class, _)) if ctor => {
+                let hint = format!("<input that reaches: {statement}>");
+                json!({ "class": class, "ctor": [hint], "calls": [] }).to_string()
+            }
+            _ => verdict.candidate.unwrap_or_default(),
+        })
+    }
+
+    fn constructed(&self, file: &str, owner: &str) -> Option<Seen> {
+        let (class, method) = owner.split_once('.')?;
+        if !matches!(method, "constructor" | "__init__") {
+            return None;
+        }
+        let crates: Vec<&UnitCrate> = self.crates.iter().collect();
+        let mut seen = Seen::default();
+        for (c, _) in classes_of(&crates, file, class) {
+            for case in c.cases.iter().filter(|k| is_call(&k.value, "class", class)) {
+                let first = &case.value["results"][0];
+                record(&mut seen, c.reference(case.line), first, self.python);
+            }
+        }
+        (!classes_of(&crates, file, class).is_empty()).then_some(seen)
+    }
+}
+
+const BUILT_IN_ERRORS: [&str; 18] = [
+    "Error",
+    "TypeError",
+    "RangeError",
+    "SyntaxError",
+    "ReferenceError",
+    "URIError",
+    "EvalError",
+    "Exception",
+    "ValueError",
+    "KeyError",
+    "IndexError",
+    "RuntimeError",
+    "ArithmeticError",
+    "ZeroDivisionError",
+    "OverflowError",
+    "NotImplementedError",
+    "AssertionError",
+    "LookupError",
+];
 
 /// Notes the failure of a case or a call in `seen`, if there is one.
 fn record(seen: &mut Seen, reference: String, value: &Value, python: bool) {

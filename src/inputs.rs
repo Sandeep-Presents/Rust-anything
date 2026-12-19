@@ -278,7 +278,7 @@ const PURE_PYTHON: [&str; 31] = [
     "uuid",
 ];
 
-fn only_computes(m: &Manifest) -> bool {
+pub(crate) fn only_computes(m: &Manifest) -> bool {
     static REACHES: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let reaches = REACHES.get_or_init(|| {
         regex::Regex::new(

@@ -119,7 +119,7 @@ Gate passed.
 
 [Jalankan contohnya dari awal](examples/first-port.md) tanpa agent. Cuplikan di atas menunjukkan dua panggilan yang direkam dan 100 perbandingan tambahan dari satu run gate.
 
-**Arti lulus.** `diff` membandingkan port dengan rekaman menurut aturan yang dipilih. `gate` yang lulus berarti port memenuhi pemeriksaan yang dikonfigurasi untuk perilaku, kualitas build, dan tes. Jika didukung, `gate` juga mencoba input baru. Periksa laporan untuk [perbedaan yang diterima, kegagalan yang diketahui, dan input yang dilewati](how-it-works.md#what-loosens-a-verdict). Input yang belum diuji masih bisa berperilaku berbeda.
+**Arti lulus.** `diff` membandingkan port dengan rekaman menurut aturan yang dipilih. `gate` yang lulus berarti port memenuhi pemeriksaan yang dikonfigurasi untuk perilaku, kualitas build, dan tes. Jika didukung, `gate` juga mencoba input baru. Periksa laporan untuk [perbedaan yang diterima, kegagalan yang diketahui, dan input yang dilewati](how-it-works.md#what-loosens-a-verdict). Saat lolos, baris pertamanya menyebutkan apa yang tidak ditunjukkan oleh pengujian ini, misalnya jalur error yang tidak dicapai panggilan terekam mana pun. Input yang belum diuji masih bisa berperilaku berbeda.
 
 [Periksa apa yang terlewat oleh rekaman](verification-confidence.md) dengan `rust-anything coverage rust/check-rs`. Jalankan `rust-anything confidence rust/check-rs` untuk meninjau buktinya.
 

@@ -119,7 +119,7 @@ Gate passed.
 
 [Mysaly noldan işlediň](examples/first-port.md), agentsiz. Ýokardaky bölekler iki ýazga alnan çagyryşy we bir gate işletmesindäki 100 goşmaça deňeşdirmäni görkezýär.
 
-**Geçmek nämäni aňladýar.** `diff` porty saýlanan düzgünler boýunça ýazgy bilen deňeşdirýär. Geçen `gate` portuň özüni alyp barşy, gurluş hili we testler üçin sazlanan barlaglardan geçendigini aňladýar. Goldanýan ýerlerde `gate` täze girişleri hem synap görýär. Hasabatda [kabul edilen tapawutlary, belli ýalňyşlyklary we geçilen girişleri](how-it-works.md#what-loosens-a-verdict) barlaň. Synalmadyk girişler barybir başgaça özüni alyp biler.
+**Geçmek nämäni aňladýar.** `diff` porty saýlanan düzgünler boýunça ýazgy bilen deňeşdirýär. Geçen `gate` portuň özüni alyp barşy, gurluş hili we testler üçin sazlanan barlaglardan geçendigini aňladýar. Goldanýan ýerlerde `gate` täze girişleri hem synap görýär. Hasabatda [kabul edilen tapawutlary, belli ýalňyşlyklary we geçilen girişleri](how-it-works.md#what-loosens-a-verdict) barlaň. Geçende onuň birinji setiri bu synaglaryň nämäni görkezmändigini aýdýar, meselem hiç bir ýazylan çagyryşyň ýetmedik ýalňyşlyk ýoly. Synalmadyk girişler barybir başgaça özüni alyp biler.
 
 `rust-anything coverage rust/check-rs` bilen [ýazgynyň nämäni sypdyrandygyny barlaň](verification-confidence.md). Subutnamalary gözden geçirmek üçin `rust-anything confidence rust/check-rs` işlediň.
 

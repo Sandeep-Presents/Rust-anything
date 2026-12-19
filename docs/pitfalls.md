@@ -296,6 +296,16 @@ a front door with `cargo`.
 on every POST, so the second recording run started from the first one's writes. Record servers
 that write files with `--fresh <path>`, and `--pace` when they do work after answering.
 
+**A clock in whole seconds was recorded as fixed text.** `app record` ran each case twice in a
+row, so `int(time.time())` was the same in both runs, the recording listed no noise, and the
+original failed its own replay two seconds later. An immediate replay passed, which hid it. All
+first runs now come before all second runs, with more than a second between the passes; a test
+for this has to wait or move the clock before it replays.
+
+**Without `--fresh`, a CLI's crashes were recorded as its behavior.** A case runs in a folder
+without the repository's files, so a command that opens `data/items.dat` fails there, and replay
+then passes at 100%. `app record` warns when an error names a path that exists in the repository.
+
 **Ctrl-C during `fuzz` left the recording holding one round's cases.** `fuzz` writes each round's
 fresh cases over `cases.jsonl` and puts the recording back in a `Drop`, which a SIGINT or SIGTERM
 skips. A copy of the recording and its two lists now sits in `.rust-anything/fuzz-restore/` for the

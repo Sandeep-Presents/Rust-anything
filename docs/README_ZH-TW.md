@@ -119,7 +119,7 @@ Gate passed.
 
 不用代理，[從頭執行這個範例](examples/first-port.md)。上面的節錄顯示兩次錄製的呼叫，以及一次 gate 執行中另外 100 次比對。
 
-**通過代表什麼。** `diff` 依選定的規則比對移植版與錄製。`gate` 通過，代表移植版通過了針對行為、建置品質與測試所設定的檢查。在支援的地方，`gate` 也會嘗試新的輸入。請在報告中檢查[已接受的差異、已知的失敗和略過的輸入](how-it-works.md#what-loosens-a-verdict)。沒測過的輸入仍可能表現不同。
+**通過代表什麼。** `diff` 依選定的規則比對移植版與錄製。`gate` 通過，代表移植版通過了針對行為、建置品質與測試所設定的檢查。在支援的地方，`gate` 也會嘗試新的輸入。請在報告中檢查[已接受的差異、已知的失敗和略過的輸入](how-it-works.md#what-loosens-a-verdict)。通過時，第一行會列出這些測試沒有顯示的內容，例如沒有任何已錄製呼叫到達的錯誤路徑。沒測過的輸入仍可能表現不同。
 
 用 `rust-anything coverage rust/check-rs` [檢查錄製漏掉了什麼](verification-confidence.md)。執行 `rust-anything confidence rust/check-rs` 來檢視證據。
 

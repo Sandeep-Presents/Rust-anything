@@ -119,7 +119,7 @@ Gate passed.
 
 [Lancez l'exemple depuis zéro](examples/first-port.md) sans agent. Les extraits ci-dessus montrent les deux appels enregistrés et les 100 comparaisons supplémentaires d'une exécution de gate.
 
-**Ce que signifie un succès.** `diff` compare le portage à l'enregistrement selon les règles choisies. Un `gate` réussi signifie que le portage a passé les contrôles configurés de comportement, de qualité de build et de tests. Quand c'est pris en charge, `gate` essaie aussi de nouvelles entrées. Consultez dans le rapport les [différences acceptées, les échecs connus et les entrées ignorées](how-it-works.md#what-loosens-a-verdict). Les entrées non testées peuvent encore se comporter différemment.
+**Ce que signifie un succès.** `diff` compare le portage à l'enregistrement selon les règles choisies. Un `gate` réussi signifie que le portage a passé les contrôles configurés de comportement, de qualité de build et de tests. Quand c'est pris en charge, `gate` essaie aussi de nouvelles entrées. Consultez dans le rapport les [différences acceptées, les échecs connus et les entrées ignorées](how-it-works.md#what-loosens-a-verdict). En cas de succès, sa première ligne indique ce que ces tests n'ont pas montré, par exemple un chemin d'erreur qu'aucun appel enregistré n'a atteint. Les entrées non testées peuvent encore se comporter différemment.
 
 [Vérifiez ce que l'enregistrement a manqué](verification-confidence.md) avec `rust-anything coverage rust/check-rs`. Lancez `rust-anything confidence rust/check-rs` pour examiner les preuves.
 

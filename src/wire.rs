@@ -254,8 +254,13 @@ pub fn rust_write(t: &Ty, rust: &str, expr: &str, schema: &str, depth: usize) ->
         // `serde_json::to_value` turns NaN and the infinities into `Value::Null`, so a scalar
         // float whose declaration is only `unknown` goes over the wire as a number: JS then sees
         // NaN and ±Infinity, instead of `null` that `diff` blames on the port.
-        if dyn_float(rust).is_some() {
-            return Some(format!("w.tag(4); w.f64(f64::from(*{expr}));"));
+        if let Some(scalar) = dyn_float(rust) {
+            let number = if scalar == "f32" {
+                format!("f64::from(*{expr})")
+            } else {
+                format!("*{expr}")
+            };
+            return Some(format!("w.tag(4); w.f64({number});"));
         }
         return Some(format!(
             "wire::write_dyn(w, &serde_json::to_value({expr}).map_err(|e| e.to_string())?);"
@@ -1198,6 +1203,14 @@ pub fn rust_read_args(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_untyped_f64_result_is_written_without_a_cast_clippy_refuses() {
+        let write = |rust| rust_write(&Ty::Dyn, rust, "out", "S", 0).unwrap();
+        assert_eq!(write("f64"), "w.tag(4); w.f64(*out);");
+        assert_eq!(write("std::primitive::f64"), "w.tag(4); w.f64(*out);");
+        assert_eq!(write("f32"), "w.tag(4); w.f64(f64::from(*out));");
+    }
 
     /// Only the JS side of the wire reads JSON text (tag 8), and only JS crates have
     /// `serde_json`'s `unbounded_depth`: a Go or Java crate given the JS ending did not build.

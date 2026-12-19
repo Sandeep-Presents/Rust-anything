@@ -673,14 +673,14 @@ enum Cmd {
         /// Switch on only the functions whose recorded cases all match; leave the rest in the original.
         #[arg(long, conflicts_with_all = ["only", "force"])]
         partial: bool,
-        /// Switch it on even when recorded cases differ.
+        /// Switch it on even when recorded cases differ or the last `gate` of this port failed on its answers.
         #[arg(long)]
         force: bool,
         /// Print the machine-readable report as JSON.
         #[arg(long)]
         json: bool,
     },
-    /// Switch a unit off: removes exactly the lines `enable` added.
+    /// Switch a unit off: removes exactly the lines `enable` added, and refuses when that block was edited.
     Disable {
         /// Crate folder made by `bridge`.
         #[arg(default_value = ".", value_parser = absolute)]
@@ -1164,9 +1164,9 @@ enum ObligationsCmd {
 #[derive(Subcommand)]
 #[allow(clippy::large_enum_variant)]
 enum AppCmd {
-    /// Run the original CLI or server on cases (its own examples, `--inputs`, semantic traps),
-    /// twice each, and store them in `<repo>/rust/app-cases/`: trycmd files for a CLI, HTTP
-    /// cases in `http/` for a server.
+    /// Run the original CLI or server on cases (its own examples, `--inputs`, semantic traps), in
+    /// two passes more than a second apart, and store them in `<repo>/rust/app-cases/`: trycmd
+    /// files for a CLI, HTTP cases in `http/` for a server.
     /// `rust-anything app record . -- python3 cli.py`
     Record {
         /// Repository root.
@@ -1235,7 +1235,8 @@ enum AppCmd {
         /// database file, a public folder): snapshotted into `files/` (`http/files/` for a
         /// server) and copied into a fresh working directory before every case (CLIs) or start
         /// (servers). A CLI's written files are what differs from it afterwards, and the files
-        /// it removed are compared too. Repeatable; saved with the cases.
+        /// it removed are compared too; a server's written files are compared only through
+        /// `--db-dump`. Repeatable; saved with the cases.
         #[arg(long, conflicts_with = "no_fresh")]
         fresh: Vec<String>,
         /// Clear the saved `--fresh` paths and remove the saved snapshot.
@@ -2236,6 +2237,9 @@ fn run() -> Result<ExitCode> {
             }
             if let Some(warning) = outcome.mostly_threw().filter(|_| warnings.is_empty()) {
                 say!("Warning: {warning}.");
+            }
+            if let Some(found) = &outcome.personal_data {
+                say!("Warning: {}.", found.warning);
             }
             if !outcome.engine_limits.is_empty() {
                 let shown: Vec<String> = outcome
@@ -3400,6 +3404,9 @@ fn run() -> Result<ExitCode> {
                 outcome.path.display(),
                 outcome.exports.join(", ")
             );
+            for note in &outcome.notes {
+                say!("warning: {note}");
+            }
             if outcome.path.extension().is_some_and(|e| e == "java") {
                 say!(
                     "Call the <Class>Shadow classes in place of the originals; compile them with the originals and {}. -Drust-anything.mode=old|shadow|new switches at runtime.",
@@ -3943,7 +3950,7 @@ fn run_app(command: AppCmd) -> Result<ExitCode> {
                 db_reset.as_deref(),
                 db_dump.as_deref(),
             )?;
-            let outcome = app::record(&app::RecordOptions {
+            let mut outcome = app::record(&app::RecordOptions {
                 repo: &repo,
                 run: &run,
                 inputs: inputs.as_deref(),
@@ -3983,8 +3990,12 @@ fn run_app(command: AppCmd) -> Result<ExitCode> {
             })?;
             let error_text =
                 app::save_error_text(&repo, stderr.as_deref(), error_bodies.as_deref())?;
+            let personal_data = rust_anything::personal_data::in_app_recording(&mut outcome);
             if json {
                 let mut outcome = serde_json::to_value(&outcome)?;
+                if let Some(found) = &personal_data {
+                    outcome["personal_data"] = serde_json::to_value(found)?;
+                }
                 if !error_text.is_empty() {
                     outcome["error_text"] = error_text.into();
                 }
@@ -4013,6 +4024,9 @@ fn run_app(command: AppCmd) -> Result<ExitCode> {
             if let Some(hint) = app::only_no_args_hint(&outcome, &repo) {
                 say!("{hint}");
             }
+            if let Some(found) = &personal_data {
+                say!("Warning: {}.", found.warning);
+            }
             if !outcome.duplicate_inputs.is_empty() {
                 say!(
                     "Duplicate inputs (the same arguments, stdin, environment and files as the case in parentheses; not recorded again): {}",
@@ -4023,6 +4037,15 @@ fn run_app(command: AppCmd) -> Result<ExitCode> {
                 say!(
                     "Warning: every case failed with the same exit code and the same error, which ends `{last}`: the original may never have run. Check the command (a missing module, a wrong path) before porting against this recording."
                 );
+            }
+            if let Some(missing) = &outcome.fresh_missing {
+                say!("{}", rust_anything::fresh_missing::warning(missing));
+            }
+            if let Some(note) = rust_anything::fresh_missing::failed_examples_note(
+                &outcome.failed_examples,
+                outcome.fresh_missing.as_ref(),
+            ) {
+                say!("{note}");
             }
             for (kind, what) in [
                 (

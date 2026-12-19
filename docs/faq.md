@@ -8,8 +8,18 @@ Questions people ask about rust-anything. Back to the [README](../README.md).
 records what the original does and checks the Rust against it. You or your agent write the Rust
 in `port.rs`; `diff` and `gate` decide when it is right.
 
-**Does it compare side effects, not just the output?** Stdout, stderr, the exit code, the files
-the app writes and HTTP responses always. Outgoing HTTP calls (webhooks, APIs), email and the
+**Does it compare side effects, not just the output?** It depends on what you record.
+
+For a single unit (`record`, `diff`, `gate`), no. These compare what each call returns, throws and,
+in most languages, prints. A port that skips a file write, a request or a child process still
+passes. In TypeScript, JavaScript and Python, `gate` lists the direct calls of that kind it finds in
+the ported functions (`side effects`) and names them in its answer, so you can check them yourself.
+It reads direct calls only: what a method of another object, another file or a package does is not
+seen. In the other nine
+languages nothing looks for them, and `gate` says so.
+
+For a whole app (`app record`, `app replay`), yes: stdout, stderr, the exit code, the files the app
+writes and HTTP responses always. Outgoing HTTP calls (webhooks, APIs), email and the
 database when you ask for them: `app record --effects http,smtp` runs local fakes and records what
 reached them per case, in order; `--db-reset` and `--db-dump` reset the database before each case
 and record its state after. Replay compares those too, so a rewrite that returns the same JSON but
@@ -172,7 +182,7 @@ A missing optional runtime skips its tests instead of failing them; `RUST_ANYTHI
 them fail. See [Install](install.md#install).
 
 **A command was stopped for running too long. Which limit is it?** Two environment variables set
-the limits, in seconds (a number above zero; anything else is ignored and the default applies):
+the main limits, in seconds (a number above zero; anything else is ignored and the default applies):
 
 - `RUST_ANYTHING_COMMAND_TIMEOUT` limits each command rust-anything runs for you: your test
   runner, your build and the quick helper commands. The defaults are 30 minutes for tests and
@@ -182,6 +192,10 @@ the limits, in seconds (a number above zero; anything else is ignored and the de
 - `RUST_ANYTHING_CASE_TIMEOUT` limits one recorded case while the original runs, 10 seconds by
   default. An input that makes the original loop or allocate for ever is stopped and left out of
   the recording, and the others carry on; the output lists the inputs it left out.
+
+A third one, `RUST_ANYTHING_SEARCH_TIME`, limits how long `record` looks for inputs that reach the
+original's rare conditions (TS/JS and Python): 20 seconds by default, 0 turns it off. See
+[Inputs and values](inputs.md#inputs-for-conditions-no-input-reached).
 
 ```sh
 RUST_ANYTHING_COMMAND_TIMEOUT=3600 rust-anything gate        # allow a slow test suite an hour

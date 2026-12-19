@@ -283,6 +283,7 @@ pub fn package(opts: &Options) -> Result<Outcome> {
         files.push(workflow);
         notes.push(note);
     }
+    notes.extend(crate::export_gaps::package_notes(&manifest));
     notes.push("Nothing was published.".into());
     let listed: Vec<String> = files.iter().map(|(p, _)| p.clone()).collect();
     if !opts.dry_run {

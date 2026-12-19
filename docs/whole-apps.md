@@ -103,7 +103,12 @@ rust-anything app replay . --build "target/release/mytool"
   (non-ASCII and emoji strings, negative division and modulo, overflow, large and tiny floats,
   map order, missing files). An input line that repeats an earlier case (the same arguments,
   stdin, environment and files) is not recorded again: the summary counts it and names the case
-  it repeats. Each case runs twice; what differs between the two runs becomes a
+  it repeats. The original runs every case once, then every case a second time, starting more
+  than a second after the first pass ended, so a clock printed in whole seconds differs between
+  the two runs. A clock that shows only minutes or the date can still read the same twice: name it
+  with `--normalize`. Cases run side by side, or one at a time in order with `--db-reset` or
+  `--db-dump`, which is what cases that share state outside their own folder need. What differs
+  between the two runs becomes a
   `[..]` wildcard (a line of another length, a `...` line), and `app record` fails when the original
   prints `[..]` or a `...` line itself in a field where its two runs also differ. `--normalize timestamps|uuids|key-order` (`json` is another name for `key-order`) or `--normalize name=regex` adds
   normalizers, saved with the cases. A normalizer applies to the names of written files
@@ -152,7 +157,15 @@ rust-anything app replay . --build "target/release/mytool"
   is in anything it would write: record with `env -u NAME`. It warns when every case (two or
   more) failed with the same exit code and the same error output, which is what a command that
   never reaches the app records (a module it cannot import, a wrong path), and quotes the
-  error's last line.
+  error's last line. For a CLI recorded without `--fresh` it also warns when a failing case's error
+  names a path that exists in the repository, and prints the `--fresh` values to add
+  (`fresh_missing` in the JSON), and it lists the documented examples that failed
+  (`failed_examples`). An app that fails to open a file without naming it, or prints nothing and
+  exits 0, gets no warning: read a few recorded cases before you port against them.
+  It also warns when an `--inputs` case holds what looks like an email address, a
+  card number, a private key or an access key: which kinds and in how many cases, never the value,
+  and such a value is left out of the case's file name. It looks for those four only, so no warning
+  is no proof that there is nothing (see [privacy](privacy.md)).
 - A CLI that reads or writes files in the repository gets the same treatment as a server's state:
   `--fresh data` (a file or folder, repeatable) is snapshotted into `files/` and copied into a new
   working directory before every case, so a case that writes `data/x.json` starts from the snapshot,
@@ -288,7 +301,10 @@ rust-anything app lift .
   a case of its own.
 - A server that keeps state in files gets a fresh copy for every start: `--fresh db.json` (a file
   or folder, repeatable) is snapshotted into `http/files/` and copied into a new working
-  directory each time the original, the front door or a build starts; `--arg db.json` is an
+  directory each time the original, the front door or a build starts. **Files a server writes are
+  not compared**: a build that keeps everything in memory and never saves passes. `--db-dump`
+  is the only comparison of them, for plain files too: `--db-dump "cat data/items.json"` records
+  the file after every request. `--arg db.json` is an
   argument every start gets after its command, so the Rust binary is started as the original is.
   `--pace 50` waits 50 ms after each response, for work a server does after answering (a file
   watcher reloading what it just wrote). A server gets 60 seconds to accept connections;

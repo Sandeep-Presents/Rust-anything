@@ -252,8 +252,19 @@ pub(crate) fn batch_error_driver(
     Ok(sources)
 }
 
-pub fn record(crate_dir: &Path, cases: &[Value], sandbox: Option<&Path>) -> Result<PathBuf> {
+pub fn record(
+    crate_dir: &Path,
+    cases: &[Value],
+    sandbox: Option<&Path>,
+    reach: Option<&Path>,
+) -> Result<PathBuf> {
     let driver = driver(crate_dir)?;
+    if reach.is_some() {
+        std::fs::write(
+            driver.with_file_name(crate::reach::PY_MODULE),
+            crate::reach::PY,
+        )?;
+    }
     let out = crate_dir.join(CASES);
     let pending = crate_dir.join(WORK_DIR).join("recording.jsonl");
     // The lines the cases run in the unit's files, for `recording::python_coverage`.
@@ -276,6 +287,9 @@ pub fn record(crate_dir: &Path, cases: &[Value], sandbox: Option<&Path>) -> Resu
                 .env("PYTHONHASHSEED", "0")
                 // Recording must not leave `__pycache__` folders in the source tree.
                 .env("PYTHONDONTWRITEBYTECODE", "1");
+            if let Some(copies) = reach {
+                cmd.env(crate::reach::ENV, copies);
+            }
             crate::pin::apply(&mut cmd, crate_dir)?;
             crate::enable::original_only(&mut cmd, &Manifest::load(crate_dir)?);
             Ok(cmd)
@@ -1290,6 +1304,9 @@ def coverage_start():
 
 def record(inputs_path, out_path):
     save_coverage = coverage_start()
+    reach = None
+    if os.environ.get("RUST_ANYTHING_REACH"):
+        reach = importlib.import_module("rust_anything_reach").start(os.environ["RUST_ANYTHING_REACH"])
     cases = json.load(open(inputs_path, encoding="utf-8"))
     modules = {}
     progress = os.environ.get("RUST_ANYTHING_PROGRESS")
@@ -1316,6 +1333,8 @@ def record(inputs_path, out_path):
                 # compared on both.
                 line["post"] = True
                 line.update(fx)
+            if reach:
+                line["reach"] = reach()
             out.write(json.dumps(line, ensure_ascii=False) + "\n")
             out.flush()
             if save_coverage:

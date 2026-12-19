@@ -119,7 +119,7 @@ Gate passed.
 
 [Nümunəni sıfırdan işə salın](examples/first-port.md), agentsiz. Yuxarıdakı parçalar iki qeydə alınmış çağırışı və bir gate icrasından 100 əlavə müqayisəni göstərir.
 
-**Keçmək nə deməkdir.** `diff` portu seçilmiş qaydalara əsasən qeydlə müqayisə edir. Keçən `gate` portun davranış, build keyfiyyəti və testlər üçün qurulmuş yoxlamalardan keçdiyini bildirir. Dəstəklənən yerlərdə `gate` yeni girişləri də sınayır. Hesabatda [qəbul edilmiş fərqləri, məlum uğursuzluqları və ötürülmüş girişləri](how-it-works.md#what-loosens-a-verdict) yoxlayın. Test edilməmiş girişlər yenə də fərqli davrana bilər.
+**Keçmək nə deməkdir.** `diff` portu seçilmiş qaydalara əsasən qeydlə müqayisə edir. Keçən `gate` portun davranış, build keyfiyyəti və testlər üçün qurulmuş yoxlamalardan keçdiyini bildirir. Dəstəklənən yerlərdə `gate` yeni girişləri də sınayır. Hesabatda [qəbul edilmiş fərqləri, məlum uğursuzluqları və ötürülmüş girişləri](how-it-works.md#what-loosens-a-verdict) yoxlayın. Keçdikdə ilk sətri bu testlərin göstərmədiyini adlandırır, məsələn heç bir qeydə alınmış çağırışın çatmadığı xəta yolu. Test edilməmiş girişlər yenə də fərqli davrana bilər.
 
 [Qeydin nəyi qaçırdığını yoxlayın](verification-confidence.md): `rust-anything coverage rust/check-rs`. Sübutlara baxmaq üçün `rust-anything confidence rust/check-rs` işə salın.
 

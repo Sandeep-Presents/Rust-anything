@@ -2266,7 +2266,10 @@ fn case_slug(req: &Req) -> String {
         .split(['/', '?'])
         .find(|s| !s.is_empty())
         .unwrap_or("root");
-    app::slug(&format!("{} {first}", req.method))
+    match app::slug(&format!("{} {first}", req.method)) {
+        name if name.is_empty() => app::slug(&req.method),
+        name => name,
+    }
 }
 
 /// The headers a case expects, whether the original's runs disagreed on any, and the headers one
@@ -2490,6 +2493,7 @@ pub(crate) fn record(
         sandbox: opts.sandbox,
     };
     let one = run_all(&config.run, &launch, repo, fixed, &reqs, timeout)?;
+    app::wait_between_passes()?;
     let two = run_all(&config.run, &launch, repo, fixed, &reqs, timeout)?;
 
     let dir = cases.join(HTTP_DIR);
@@ -2508,6 +2512,8 @@ pub(crate) fn record(
         noise: Vec::new(),
         unstable: Vec::new(),
         same_failure: None,
+        fresh_missing: None,
+        failed_examples: Vec::new(),
         timed_out: Vec::new(),
         recorded: Vec::new(),
         skipped_examples: skipped_lines,

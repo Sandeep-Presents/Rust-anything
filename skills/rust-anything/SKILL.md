@@ -96,7 +96,8 @@ rust-anything profile <repo> -- node bench.mjs      # or: python3 bench.py, ruby
 ```
 
 It runs a real workload under the runtime's own profiler and lists hot functions with their
-callers and advice. Go profiles only through `go test`. C, Kotlin, PHP, C#, PowerShell and Swift
+callers and advice. Add the shares of two functions only when `nesting.status` in `--json` is
+`complete` and neither is in the other's `above`. Go profiles only through `go test`. C, Kotlin, PHP, C#, PowerShell and Swift
 are not supported: `profile` refuses them and names the profiler to use instead (`perf` for C).
 
 <!-- skillunit:start cli-profile-hotpath -->
@@ -160,6 +161,15 @@ rust-anything bridge <repo> <unit-id> --end-state <replace|bindings|scaffold>   
 rust-anything record <crate>                   # the original's behavior on edge-case inputs -> cases.jsonl
 rust-anything cases <crate>                    # what the recording holds: kinds per parameter, share that throws
 ```
+
+- Read `bridge`'s notes and tell the user which exports are not in the port: `kept` (functions and
+  classes that stay, with the reason), constants, and places it reports as unknown.
+- Read the lines `record` prints under "not reached by any recorded input" (TS/JS, Python): the port
+  is not compared there. If a caller can get there, add an input with `record --inputs`. If none can,
+  tell the user. An empty list does not mean the port is complete.
+- Use made-up values in `--inputs`, with addresses at `example.com`: recordings are committed. When
+  `record` or `app record` warns about personal data or a key, tell the user, replace the values and
+  record again.
 
 <!-- skillunit:start cli-record-options -->
 - Record test calls with `record <crate> --from-tests -- npx jest` (TS/JS), `-- pytest`
@@ -399,14 +409,21 @@ recorded cases all match. `--partial` conflicts with `--only` and `--force`. Pow
 refuses a subset because dot-sourcing rebinds every function in the file.
 <!-- skillunit:end cli-enable-flags -->
 
-`rust-anything disable <crate>` removes it byte for byte; `RUST_ANYTHING_UNIT_<NAME>=original`
-runs the original for one run. Ask the user before enabling: it edits their source files.
+`enable` refuses when the last `gate` of this port failed on its answers: fix the port, do not force
+it. `rust-anything disable <crate>` removes the block byte for byte, and refuses when somebody edited
+it: move their lines out of the block as the message says. `RUST_ANYTHING_UNIT_<NAME>=original` runs
+the original for one run. While a unit is on, edits to the original have no effect and a shadow has
+nothing to compare: `disable` first. Ask the user before enabling: it edits their source files.
 
 ## 5. Done means gate passes
 
 ```sh
 rust-anything gate <crate>
 ```
+
+After a pass, tell the user what the first line says was not shown. For an `error cases` warning,
+record an input that gets there; waiving it is the user's decision. For a `side effects` warning,
+check by hand that the port makes the same change, and say that the gate did not compare it.
 
 <!-- skillunit:start cli-contract -->
 Run `rust-anything contract <crate>` to validate the recording and print its SHA-256 digest.

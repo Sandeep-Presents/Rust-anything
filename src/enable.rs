@@ -4,8 +4,9 @@
 //! The block loads the built Rust module and rebinds the ported functions, so every caller gets
 //! Rust without an import changing. `disable` removes exactly the lines `enable` added. At run
 //! time `RUST_ANYTHING_MODE=old` or the unit's `RUST_ANYTHING_UNIT_<NAME>=original` keeps the
-//! original, and a module that fails to load falls back to it (`RUST_ANYTHING_MODE=new` makes
-//! that an error instead).
+//! original, and a module that fails to load, or lacks one of the unit's functions, leaves all of
+//! them in the original (`RUST_ANYTHING_MODE=new` makes that an error instead). A block that was
+//! edited or lost a marker line is never removed or replaced: both commands stop and say where.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -17,6 +18,11 @@ use serde::Serialize;
 use crate::bridge::{Kind, Manifest};
 use crate::lang::Lang;
 use crate::walk::Canonical;
+
+mod block;
+
+use block::State;
+pub(crate) use block::blank as without_blocks;
 
 const START: &str = ">>> rust-anything:";
 const END: &str = "<<< rust-anything:";
@@ -70,7 +76,7 @@ pub fn guard_as(
     force_name: &str,
 ) -> Result<Vec<String>> {
     let pre = crate::gate::enable_preflight(crate_dir, manifest, whole);
-    let mut notes = pre.notes;
+    let mut notes = Vec::new();
     if !pre.problems.is_empty() {
         if !force {
             bail!(
@@ -92,6 +98,7 @@ pub fn guard_as(
             )
         }));
     }
+    notes.extend(pre.notes);
     let comparison = crate::recording::Loosening::read(crate_dir);
     if !comparison.is_exact() {
         notes.push(comparison.line());
@@ -152,13 +159,14 @@ fn edit(path: &Path, read: Vec<u8>, replacement: String, lang: Lang) -> Edit {
     (path.to_path_buf(), read, next)
 }
 
-/// Whether `enable` left its block in any of the unit's files.
+/// Whether `enable` left its block, whole or damaged, in any of the unit's files.
 pub fn is_enabled(crate_dir: &Path) -> Result<bool> {
     let manifest = Manifest::load(crate_dir)?;
     Ok(files(&manifest).iter().any(|f| {
         std::fs::read(manifest.root.join(f)).is_ok_and(|bytes| {
-            source_text(&bytes, manifest.language)
-                .is_ok_and(|text| find_block(&text, &manifest.crate_name).is_some())
+            source_text(&bytes, manifest.language).is_ok_and(|text| {
+                block::read(&text, &manifest.crate_name, manifest.language) != State::Off
+            })
         })
     }))
 }
@@ -264,22 +272,53 @@ pub fn enable_only(
         notes: Vec::new(),
     };
     let mut edits = Vec::new();
+    let mut switching = Vec::new();
+    let mut damaged = Vec::new();
     for (file, names) in by_file {
         let path = manifest.root.join(file);
         let bytes = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
         let text = source_text(&bytes, manifest.language)
-            .with_context(|| format!("reading {}", path.display()))?;
-        let base = remove(&text, &manifest.crate_name).unwrap_or_else(|| text.to_string());
+            .with_context(|| format!("reading {}", path.display()))?
+            .into_owned();
+        if let State::Broken(why) = block_state(&manifest, file, &text) {
+            damaged.push((path, why));
+            continue;
+        }
+        let base = remove(&text, &manifest.crate_name).unwrap_or_else(|| text.clone());
+        let all = names;
         let wanted: Vec<&str> = match &selected {
-            Some(chosen) => names.into_iter().filter(|n| chosen.contains(n)).collect(),
-            None => names,
+            Some(chosen) => all.iter().copied().filter(|n| chosen.contains(n)).collect(),
+            None => all.clone(),
         };
-        let (swap, skip): (Vec<&str>, Vec<&str>) = wanted
-            .into_iter()
-            .partition(|n| declared(&base, n, manifest.language));
-        out.skipped.extend(skip.iter().map(|n| {
-            format!("{n}: not a plain function declaration in {file}, so callers keep the original")
-        }));
+        let bindings = bindings(&manifest, file, &base, &all);
+        let mut swap = Vec::new();
+        for n in &wanted {
+            let n = *n;
+            let twin = all.iter().find(|other| {
+                !wanted.contains(other)
+                    && matches!((bindings.get(n), bindings.get(**other)),
+                        (Some(Ok(one)), Some(Ok(two))) if one == two)
+            });
+            if let Some(twin) = twin {
+                out.skipped.push(format!(
+                    "{n}: `{twin}`, which is not switched on, is the same function in {file}, so both would change; select both"
+                ));
+                continue;
+            }
+            match bindings.get(n) {
+                Some(Err(reason)) => out.skipped.push(format!("{n}: {reason}")),
+                found => {
+                    let local = found.and_then(|b| b.as_deref().ok()).unwrap_or(n);
+                    if declared(&base, local, manifest.language) {
+                        swap.push(n);
+                    } else {
+                        out.skipped.push(format!(
+                            "{n}: not a plain function declaration in {file}, so callers keep the original"
+                        ));
+                    }
+                }
+            }
+        }
         if swap.is_empty() {
             if base != text {
                 edits.push(edit(&path, bytes, base, manifest.language));
@@ -287,20 +326,30 @@ pub fn enable_only(
             }
             continue;
         }
+        out.functions.extend(swap.iter().map(|n| n.to_string()));
+        switching.push((file, path, bytes, text, base, swap, bindings));
+    }
+    refuse_damaged(&manifest, &crate_dir, "enable", &damaged)?;
+    for (file, path, bytes, text, base, swap, bindings) in switching {
         let dir = path
             .parent()
             .context("source file has no folder")?
             .canonical()?;
+        let names = Names {
+            unit: &out.functions,
+            file: &swap,
+        };
         let block = match manifest.language {
-            Lang::Python => python_block(&manifest, &crate_dir, &dir, &swap, &switch),
+            Lang::Python => python_block(&manifest, &crate_dir, &dir, &names, &switch),
             Lang::Powershell => powershell_block(&manifest, &crate_dir, &dir, &switch),
             _ => js_block(
                 &manifest,
                 &crate_dir,
                 &dir,
-                &swap,
+                &names,
                 &switch,
                 esm(file, &base),
+                &bindings,
             ),
         };
         let edited = insert(&base, &block, manifest.language);
@@ -308,7 +357,6 @@ pub fn enable_only(
             edits.push(edit(&path, bytes, edited, manifest.language));
             out.files.push(path);
         }
-        out.functions.extend(swap.iter().map(|n| n.to_string()));
     }
     if out.functions.is_empty() {
         bail!(
@@ -426,7 +474,7 @@ const NODE_PROBE: &str = "if (typeof process.getBuiltinModule !== 'function') { 
 
 /// Run by `python -c`: `argv[1]` is the folder with the package, `argv[2]` its name, the rest the
 /// functions it must provide.
-const PYTHON_PROBE: &str = "import importlib, sys\nsys.path.insert(0, sys.argv[1])\ntry:\n    m = importlib.import_module(sys.argv[2])\nexcept Exception as e:\n    print('cannot import ' + sys.argv[2] + ': ' + str(e), file=sys.stderr)\n    sys.exit(4)\nmissing = [n for n in sys.argv[3:] if not hasattr(m, n)]\nif missing:\n    print('the module does not provide ' + ', '.join(missing), file=sys.stderr)\n    sys.exit(5)\n";
+const PYTHON_PROBE: &str = "import importlib, sys\nsys.path.insert(0, sys.argv[1])\ntry:\n    m = importlib.import_module(sys.argv[2])\nexcept Exception as e:\n    print('cannot import ' + sys.argv[2] + ': ' + str(e), file=sys.stderr)\n    sys.exit(4)\nmissing = [n for n in sys.argv[3:] if not callable(getattr(m, n, None))]\nif missing:\n    print('the module does not provide ' + ', '.join(missing), file=sys.stderr)\n    sys.exit(5)\n";
 
 /// Picks which exports to switch on from per-function diff counts.
 ///
@@ -590,6 +638,7 @@ pub fn disable(crate_dir: &Path) -> Result<Switched> {
         notes: Vec::new(),
     };
     let mut edits = Vec::new();
+    let mut damaged = Vec::new();
     for file in files(&manifest) {
         let path = manifest.root.join(file);
         // A deleted export must not prevent restoring the remaining files.
@@ -611,81 +660,102 @@ pub fn disable(crate_dir: &Path) -> Result<Switched> {
         };
         let text = source_text(&bytes, manifest.language)
             .with_context(|| format!("decoding {} before disable", path.display()))?;
-        if let Some(restored) = remove(&text, &manifest.crate_name) {
-            for name in switched_in(&text, &manifest, file) {
-                if !out.functions.contains(&name) {
-                    out.functions.push(name);
+        match block_state(&manifest, file, &text) {
+            State::Off => {}
+            State::Broken(why) => damaged.push((path, why)),
+            State::On { names } => {
+                let Some(restored) = remove(&text, &manifest.crate_name) else {
+                    continue;
+                };
+                for name in switched_in(names, &manifest, file) {
+                    if !out.functions.contains(&name) {
+                        out.functions.push(name);
+                    }
                 }
+                edits.push(edit(&path, bytes, restored, manifest.language));
+                out.files.push(path);
             }
-            edits.push(edit(&path, bytes, restored, manifest.language));
-            out.files.push(path);
         }
     }
+    refuse_damaged(&manifest, &crate_dir, "disable", &damaged)?;
     commit(&crate_dir, "disable", out, &edits)
 }
 
-/// The functions the unit's block in `text` had switched on, in the order the manifest lists
-/// the file's exports. A partially enabled unit (`--only`) switched on only some of them, and
-/// the block is what was on: JS rebinds each one (`add = __rustAnything_math_rs.add`), Python
-/// lists each one for `globals().update`, and a PowerShell block rebinds the whole file (a
-/// partial enable is refused there, so every export of the file was on).
-fn switched_in(text: &str, manifest: &Manifest, file: &str) -> Vec<String> {
-    let Some((start, end, _)) = find_block(text, &manifest.crate_name) else {
-        return Vec::new();
-    };
-    let block = &text[start..end];
-    let var = format!(
-        "__rustAnything_{}",
-        crate::front_door::ident(&manifest.crate_name)
-    );
-    // Only the names in the generated `for name in [...]` list were switched on: the word
-    // `old` also stands in the block (`mode == "old"`), so an export of that name must not
-    // be read as switched on from anywhere else in the block.
-    let python_names = python_name_list(block);
-    manifest
+fn block_state(manifest: &Manifest, file: &str, text: &str) -> State {
+    let state = block::read(text, &manifest.crate_name, manifest.language);
+    if manifest.language != Lang::Ts || !matches!(state, State::On { .. }) {
+        return state;
+    }
+    let base = remove(text, &manifest.crate_name).unwrap_or_default();
+    let mut seen = Vec::new();
+    for found in block::assigned(text, &manifest.crate_name) {
+        let bound = bindings(manifest, file, &base, &[&found.export]);
+        let local = bound.get(&found.export).and_then(|b| b.as_deref().ok());
+        if seen.contains(&found.export)
+            || (found.to != found.export && local != Some(found.to.as_str()))
+        {
+            return State::Broken(format!(
+                "the block was edited: {} gives a Rust function to a name `enable` did not switch, \
+                 and removing the block would delete that line. Move your own lines out of the \
+                 block, or delete the block by hand",
+                found.at
+            ));
+        }
+        seen.push(found.export);
+    }
+    state
+}
+
+fn refuse_damaged(
+    manifest: &Manifest,
+    crate_dir: &Path,
+    command: &str,
+    damaged: &[(PathBuf, String)],
+) -> Result<()> {
+    if damaged.is_empty() {
+        return Ok(());
+    }
+    let places: Vec<String> = damaged
+        .iter()
+        .map(|(path, why)| format!("{}: {why}.", path.display()))
+        .collect();
+    bail!(
+        "nothing was changed, because the `enable` block of {} is not as it was written:\n{}\n\
+         Then run `rust-anything {command} {}` again. Until then `{}=original` runs the original.",
+        manifest.crate_name,
+        places.join("\n"),
+        crate::app::cli_path(crate_dir),
+        crate::front_door::kill_switch(&manifest.crate_name)
+    )
+}
+
+fn switched_in(names: Vec<String>, manifest: &Manifest, file: &str) -> Vec<String> {
+    let mut out: Vec<String> = manifest
         .exports
         .iter()
         .filter(|f| f.file == file)
-        .filter(|f| match manifest.language {
-            Lang::Powershell => true,
-            Lang::Python => {
-                python_names.is_some_and(|names| names.contains(&format!("{:?}", f.name)))
-            }
-            _ => assigned(block, &format!("{} = {var}.{}", f.name, f.name)),
-        })
+        .filter(|f| manifest.language == Lang::Powershell || names.contains(&f.name))
         .map(|f| f.name.clone())
-        .collect()
-}
-
-/// Whether `block` holds the complete generated assignment `assign`: the characters on
-/// either side must not be part of a longer name, so `sum_sum = …sum_sum` does not also
-/// count as an assignment of `sum`.
-fn assigned(block: &str, assign: &str) -> bool {
-    let word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$';
-    let mut from = 0;
-    while let Some(at) = block[from..].find(assign) {
-        let start = from + at;
-        let end = start + assign.len();
-        let before = block[..start].chars().next_back();
-        let after = block[end..].chars().next();
-        if before.is_none_or(|c| !word(c)) && after.is_none_or(|c| !word(c)) {
-            return true;
+        .collect();
+    for name in names {
+        if !out.contains(&name) {
+            out.push(name);
         }
-        // Advance by one whole character, not one byte: a rejected match can start
-        // inside a multibyte name (`é_é`), and slicing into it would panic.
-        from = start + block[start..].chars().next().map_or(1, char::len_utf8);
     }
-    false
+    out
 }
 
-/// The names listed in a Python block's generated `globals().update(...)`, as written
-/// there. The whole generated prefix is the marker, so nothing else in the block (the
-/// package path it joins, say) can be mistaken for the list.
-fn python_name_list(block: &str) -> Option<&str> {
-    let after = block
-        .split("globals().update({name: getattr(native, name) for name in [")
-        .nth(1)?;
-    after.split(']').next()
+struct Names<'a> {
+    unit: &'a [String],
+    file: &'a [&'a str],
+}
+
+fn listed(names: impl IntoIterator<Item = impl AsRef<str>>) -> String {
+    names
+        .into_iter()
+        .map(|n| format!("{:?}", n.as_ref()))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 pub fn is_supported(manifest: &Manifest) -> bool {
@@ -747,6 +817,21 @@ fn files(manifest: &Manifest) -> Vec<&str> {
     files
 }
 
+type Bindings = BTreeMap<String, Result<String, String>>;
+
+fn bindings(manifest: &Manifest, file: &str, text: &str, names: &[&str]) -> Bindings {
+    if manifest.language != Lang::Ts {
+        return Bindings::new();
+    }
+    names
+        .iter()
+        .filter_map(|n| {
+            let found = crate::ts::exports::commonjs_binding(file, text, n)?;
+            Some((n.to_string(), found))
+        })
+        .collect()
+}
+
 /// A function the block can rebind: a top-level `def` (Python) or a `function` declaration.
 fn declared(text: &str, name: &str, lang: Lang) -> bool {
     let name = regex::escape(name);
@@ -785,94 +870,67 @@ fn js_block(
     manifest: &Manifest,
     crate_dir: &Path,
     dir: &Path,
-    names: &[&str],
+    names: &Names,
     switch: &str,
     esm: bool,
+    bindings: &Bindings,
 ) -> String {
     let (start, end) = marker("//", &manifest.crate_name, crate_dir, dir);
     // `index.cjs` for every kind, including wasm: the raw `pkg/<crate>.js` wasm-bindgen module
     // takes pre-serialized JSON strings, while the wrapper accepts the JS values a caller passes
     // and maps the `$num`/`$undefined` markers.
     let module = crate_dir.join("index.cjs");
-    let rel = crate::shadow::relative(dir, &module);
+    let rel = format!("{:?}", crate::shadow::relative(dir, &module));
     let here = if esm {
         "import.meta.dirname"
     } else {
         "__dirname"
     };
-    let var = format!(
-        "__rustAnything_{}",
-        crate::front_door::ident(&manifest.crate_name)
+    let var = block::js_variable(&manifest.crate_name);
+    let assign: Vec<String> = names
+        .file
+        .iter()
+        .map(|n| {
+            let local = bindings.get(*n).and_then(|b| b.as_deref().ok());
+            format!("{} = {var}.{n}", local.unwrap_or(n))
+        })
+        .collect();
+    let body = block::js(
+        &var,
+        switch,
+        here,
+        &rel,
+        &listed(names.unit),
+        &assign.join("; "),
     );
-    let assign: Vec<String> = names.iter().map(|n| format!("{n} = {var}.{n}")).collect();
-    format!(
-        "{start}\n\
-         // @ts-ignore\n\
-         const {var} = ((p) => p && p.env.RUST_ANYTHING_MODE !== 'old' && p.env.{switch} !== 'original' && (() => {{ try {{ const m = p.getBuiltinModule('node:module'); const at = p.getBuiltinModule('node:path').join({here}, {rel:?}); return m.createRequire(at)(at) }} catch (e) {{ if (p.env.RUST_ANYTHING_MODE === 'new') throw e }} }})())(globalThis.process)\n\
-         // @ts-ignore\n\
-         if ({var}) {{ {} }}\n\
-         {end}\n",
-        assign.join("; ")
-    )
+    format!("{start}\n{body}{end}\n")
 }
 
 fn python_block(
     manifest: &Manifest,
     crate_dir: &Path,
     dir: &Path,
-    names: &[&str],
+    names: &Names,
     switch: &str,
 ) -> String {
     let (start, end) = marker("#", &manifest.crate_name, crate_dir, dir);
     let (package_dir, lib) = crate::harness_py::package(crate_dir, manifest);
-    let rel = crate::shadow::relative(dir, &package_dir);
-    let fun = format!(
-        "_rust_anything_{}",
-        crate::front_door::ident(&manifest.crate_name)
+    let body = block::python(
+        &block::python_function(&manifest.crate_name),
+        switch,
+        &format!("{:?}", crate::shadow::relative(dir, &package_dir)),
+        &format!("{lib:?}"),
+        &listed(names.unit),
+        &listed(names.file),
     );
-    let names: Vec<String> = names.iter().map(|n| format!("{n:?}")).collect();
-    format!(
-        "{start}\n\
-         def {fun}():\n\
-         \x20   import importlib, os, sys\n\
-         \x20   mode = os.environ.get(\"RUST_ANYTHING_MODE\")\n\
-         \x20   if mode == \"old\" or os.environ.get(\"{switch}\") == \"original\":\n\
-         \x20       return\n\
-         \x20   at = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), {rel:?}))\n\
-         \x20   sys.path.insert(0, at)\n\
-         \x20   try:\n\
-         \x20       native = importlib.import_module({lib:?})\n\
-         \x20   except ImportError:\n\
-         \x20       if mode == \"new\":\n\
-         \x20           raise\n\
-         \x20       return\n\
-         \x20   finally:\n\
-         \x20       sys.path.remove(at)\n\
-         \x20   globals().update({{name: getattr(native, name) for name in [{}]}})\n\
-         \n\
-         \n\
-         {fun}()\n\
-         del {fun}\n\
-         {end}\n",
-        names.join(", ")
-    )
+    format!("{start}\n{body}{end}\n")
 }
 
 fn powershell_block(manifest: &Manifest, crate_dir: &Path, dir: &Path, switch: &str) -> String {
     let (start, end) = marker("#", &manifest.crate_name, crate_dir, dir);
     let wrapper = crate_dir.join(crate::codegen_powershell::wrapper_path(manifest));
     let rel = crate::shadow::relative(dir, &wrapper).replace('\'', "''");
-    format!(
-        "{start}\n\
-         if ($env:RUST_ANYTHING_MODE -ne 'old' -and $env:{switch} -ne 'original') {{\n\
-         \x20   try {{\n\
-         \x20       . (Join-Path $PSScriptRoot '{rel}')\n\
-         \x20   }} catch {{\n\
-         \x20       if ($env:RUST_ANYTHING_MODE -eq 'new') {{ throw }}\n\
-         \x20   }}\n\
-         }}\n\
-         {end}\n"
-    )
+    format!("{start}\n{}{end}\n", block::powershell(switch, &rel))
 }
 
 /// Where a Python file's module guard is: the byte offset of the line that holds the first
@@ -984,6 +1042,13 @@ mod tests {
 
     const BLOCK: &str = "# >>> rust-anything: fuzzy-rs is on. `rust-anything disable x` removes this block.\nx = 1\n# <<< rust-anything: fuzzy-rs\n";
 
+    fn real_block() -> String {
+        format!(
+            "# {START} fuzzy-rs is on. `rust-anything disable x` removes this block.\n{}# {END} fuzzy-rs\n",
+            block::powershell("RUST_ANYTHING_UNIT_FUZZY", "../ps/fuzzy_rs.ps1")
+        )
+    }
+
     fn disable_fixture() -> (crate::harness::Scratch, PathBuf, PathBuf) {
         let scratch = crate::harness::Scratch(crate::app::temp_dir("disable-broken").unwrap());
         let dir = scratch.path().canonical().unwrap();
@@ -1002,7 +1067,7 @@ mod tests {
         let first = dir.join("source/a.ps1");
         let second = dir.join("source/nested/b.ps1");
         std::fs::create_dir_all(second.parent().unwrap()).unwrap();
-        std::fs::write(&first, format!("function A {{}}\n{BLOCK}")).unwrap();
+        std::fs::write(&first, format!("function A {{}}\n{}", real_block())).unwrap();
         (scratch, first, second)
     }
 
@@ -1010,7 +1075,7 @@ mod tests {
     fn disable_restores_existing_files_and_warns_about_moved_exports() {
         let (dir, first, second) = disable_fixture();
         let moved = first.with_file_name("moved.ps1");
-        std::fs::write(&second, BLOCK).unwrap();
+        std::fs::write(&second, real_block()).unwrap();
         std::fs::rename(&second, &moved).unwrap();
         let off = disable(dir.path()).unwrap();
         assert_eq!(off.files, std::slice::from_ref(&first));
@@ -1019,7 +1084,7 @@ mod tests {
         assert!(off.notes[0].contains("nested/b.ps1"));
         assert!(off.notes[0].contains("may still be active"));
         assert_eq!(std::fs::read_to_string(&first).unwrap(), "function A {}\n");
-        assert_eq!(std::fs::read_to_string(moved).unwrap(), BLOCK);
+        assert_eq!(std::fs::read_to_string(moved).unwrap(), real_block());
         assert!(!second.exists());
 
         std::fs::remove_dir(second.parent().unwrap()).unwrap();
@@ -1048,16 +1113,24 @@ mod tests {
         let target = first.with_file_name("other.ps1");
         symlink(&target, &second).unwrap();
         assert!(disable(dir.path()).is_err());
-        assert!(std::fs::read_to_string(&first).unwrap().contains(BLOCK));
+        assert!(
+            std::fs::read_to_string(&first)
+                .unwrap()
+                .contains(&real_block())
+        );
         std::fs::remove_file(&second).unwrap();
         let nested = second.parent().unwrap();
         std::fs::remove_dir(nested).unwrap();
         symlink(dir.path().join("absent"), nested).unwrap();
         assert!(disable(dir.path()).is_err());
-        assert!(std::fs::read_to_string(&first).unwrap().contains(BLOCK));
+        assert!(
+            std::fs::read_to_string(&first)
+                .unwrap()
+                .contains(&real_block())
+        );
         std::fs::remove_file(nested).unwrap();
         std::fs::create_dir(nested).unwrap();
-        std::fs::write(&target, format!("function B {{}}\n{BLOCK}")).unwrap();
+        std::fs::write(&target, format!("function B {{}}\n{}", real_block())).unwrap();
         symlink(&target, &second).unwrap();
         let off = disable(dir.path()).unwrap();
         assert_eq!(off.functions, ["A", "B"]);
@@ -1070,7 +1143,7 @@ mod tests {
     fn disable_restores_nothing_until_every_existing_file_can_be_read_and_decoded() {
         let (dir, first, second) = disable_fixture();
         let original = "function A {}\n";
-        let enabled = format!("{original}{BLOCK}");
+        let enabled = format!("{original}{}", real_block());
         std::fs::create_dir(&second).unwrap();
         let err = disable(dir.path()).unwrap_err();
         assert!(err.to_string().contains("b.ps1"), "{err:#}");
@@ -1087,6 +1160,95 @@ mod tests {
         std::fs::write(&second, "function B {}\n").unwrap();
         assert_eq!(disable(dir.path()).unwrap().functions, ["A"]);
         assert_eq!(std::fs::read_to_string(first).unwrap(), original);
+    }
+
+    fn js_fixture(source: &str, names: &[&str]) -> (crate::harness::Scratch, PathBuf) {
+        let scratch = crate::harness::Scratch(crate::app::temp_dir("enable-js").unwrap());
+        let dir = scratch.path().canonical().unwrap();
+        let exports: Vec<_> = names
+            .iter()
+            .map(|name| crate::ts::exports::ExportedFn {
+                file: "a.cjs".into(),
+                name: name.to_string(),
+                line: 1,
+                ..Default::default()
+            })
+            .collect();
+        let manifest = serde_json::json!({
+            "schema": crate::bridge::SCHEMA, "root": "source", "unit": ".",
+            "language": Lang::Ts, "kind": Kind::Napi, "crate_name": "a-rs",
+            "exports": exports
+        });
+        std::fs::write(dir.join(crate::bridge::MANIFEST), manifest.to_string()).unwrap();
+        std::fs::create_dir_all(dir.join("source")).unwrap();
+        let file = dir.join("source/a.cjs");
+        std::fs::write(&file, source).unwrap();
+        (scratch, file)
+    }
+
+    #[test]
+    fn one_of_two_names_of_the_same_function_is_not_switched_alone() {
+        let source = "function a(s) { return s }\nfunction c(s) { return s }\nexports.a = a\nexports.b = a\nexports.c = c\n";
+        if Command::new("node").arg("--version").output().is_err() {
+            return;
+        }
+        let (dir, file) = js_fixture(source, &["a", "b", "c"]);
+        std::fs::write(
+            dir.path().join("index.cjs"),
+            "const f = (s) => s\nmodule.exports = { a: f, b: f, c: f }\n",
+        )
+        .unwrap();
+        let only = |names: &[&str]| {
+            let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+            enable_only(dir.path(), Some(&names), &[]).unwrap()
+        };
+        let one = only(&["a", "c"]);
+        assert_eq!(one.functions, ["c"]);
+        assert!(
+            one.skipped.iter().any(|s| s.contains("select both")),
+            "{one:?}"
+        );
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(!text.contains("a = __rustAnything_a_rs.a"), "{text}");
+        assert_eq!(only(&["a", "b"]).functions, ["a", "b"]);
+        disable(dir.path()).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), source);
+    }
+
+    #[test]
+    fn a_line_added_to_the_block_that_uses_a_rust_function_is_not_deleted() {
+        let source = "function a(s) { return s }\nlet mine\nexports.a = a\nexports.b = a\n";
+        let (dir, file) = js_fixture(source, &["a", "b"]);
+        let manifest = Manifest::load(dir.path()).unwrap();
+        let swap = ["a", "b"];
+        let unit = swap.map(String::from);
+        let names = Names {
+            unit: &unit,
+            file: &swap,
+        };
+        let root = file.parent().unwrap();
+        let bound = bindings(&manifest, "a.cjs", source, &swap);
+        let block = js_block(&manifest, dir.path(), root, &names, "S", false, &bound);
+        let block = block.replace(".S !==", ".RUST_ANYTHING_UNIT_A !==");
+        let text = insert(source, &block, Lang::Ts);
+        assert!(text.contains("a = __rustAnything_a_rs.b"), "{text}");
+        assert!(matches!(
+            block_state(&manifest, "a.cjs", &text),
+            State::On { .. }
+        ));
+        for added in ["mine = __rustAnything_a_rs.a", "a = __rustAnything_a_rs.a"] {
+            let edited = text.replace(
+                "a = __rustAnything_a_rs.b",
+                &format!("a = __rustAnything_a_rs.b; {added}"),
+            );
+            std::fs::write(&file, &edited).unwrap();
+            let refused = disable(dir.path()).unwrap_err().to_string();
+            assert!(refused.contains("nothing was changed"), "{refused}");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), edited);
+        }
+        std::fs::write(&file, &text).unwrap();
+        disable(dir.path()).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), source);
     }
 
     #[test]

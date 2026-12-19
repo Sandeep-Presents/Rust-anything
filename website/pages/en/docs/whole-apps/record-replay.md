@@ -21,7 +21,13 @@ rust-anything app replay . --build "target/release/mytool"
 - an `--inputs` JSONL file, one `{"name", "args", "stdin", "env", "files", "remove"}` per line, where `"remove"` deletes paths from the `--fresh` copy before the case runs;
 - semantic traps derived from those cases: non-ASCII and emoji strings, negative division and modulo, overflow, large and tiny floats, map order, missing files.
 
-Each case runs twice; what differs between the two runs becomes a `[..]` wildcard. `--normalize timestamps|uuids|key-order` or `--normalize name=regex` adds normalizers, saved with the cases. `app record` reports what differed by kind: values (now wildcards), order (lines compared in any order) and lines (a `...` that matches anything). Look at every one.
+Every case runs once, then every case runs a second time, more than a second after the first pass ended. What differs between the two runs becomes a `[..]` wildcard. A clock that shows only minutes or the date can still read the same twice: name it with `--normalize`. `--normalize timestamps|uuids|key-order` or `--normalize name=regex` adds normalizers, saved with the cases. `app record` reports what differed by kind: values (now wildcards), order (lines compared in any order) and lines (a `...` that matches anything). Look at every one.
+
+Three warnings to read before you port against the cases:
+
+- **A missing file.** Without `--fresh`, a case can fail only because the app did not find its files. `app record` then prints the `--fresh` values to add (`fresh_missing` in `--json`).
+- **Failed examples.** Documented examples that failed are listed (`failed_examples`).
+- **Personal data.** `app record` warns when an input holds what looks like an email address, a card number, a private key or an access key. It looks for those four only, so no warning does not mean there is none.
 
 ## The cases are plain files
 

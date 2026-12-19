@@ -170,6 +170,13 @@ pub fn summary_lines(summaries: &[Summary]) -> Vec<String> {
     lines
 }
 
+pub fn almost_only_errors(summaries: &[Summary]) -> Vec<&Summary> {
+    summaries
+        .iter()
+        .filter(|s| s.cases >= MIN_CASES && s.cases - s.threw <= (s.cases / 20).max(1))
+        .collect()
+}
+
 pub fn throw_warnings(summaries: &[Summary]) -> Vec<String> {
     summaries
         .iter()

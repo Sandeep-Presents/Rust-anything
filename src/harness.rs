@@ -112,6 +112,11 @@ pub struct RecordOutcome {
     pub explore_skipped: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub boundary: Option<crate::inputs::Boundary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub personal_data: Option<crate::personal_data::Found>,
+    /// Which outcomes of the original's conditions the cases reached (TS/JS and Python).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reach: Option<crate::reach::Reach>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -1275,13 +1280,19 @@ pub fn record_exploring(
         .into_iter()
         .filter(|c| known.insert(crate::fuzz::case_id_for_language(c, manifest.language)))
         .collect();
-    let extra: std::collections::HashSet<String> =
+    let mut extra: std::collections::HashSet<String> =
         added.iter().map(|c| dropped_case("", c).input).collect();
     cases.extend(added);
     let graphs = crate::explore::run_original(opts, &manifest, explore, None)?;
     for graph in &graphs {
         cases.extend(graph.scenarios());
     }
+    let crate::reach::Found {
+        cases: searched,
+        reach,
+    } = crate::reach::search(opts, &manifest, &cases)?;
+    extra.extend(searched.iter().map(|c| dropped_case("", c).input));
+    cases.extend(searched);
 
     clear_timed_out(&opts.crate_dir.join(WORK_DIR))?;
     let coverage_dir = opts.crate_dir.join(WORK_DIR).join(COVERAGE_DIR);
@@ -1320,7 +1331,7 @@ pub fn record_exploring(
     }
     if !unanswered.is_empty() {
         eprintln!(
-            "{} made from the source's constants or declared domains could not be recorded (the \
+            "{} made from the source's constants, conditions or declared domains could not be recorded (the \
              original ended the process, or the result could not be encoded): not in the \
              recording",
             crate::report::count(unanswered.len(), "input")
@@ -1372,6 +1383,9 @@ pub fn record_exploring(
             counts[crate::recording::RAN] =
                 serde_json::json!(crate::recording::ran_keys(&manifest, &ran));
         }
+        if let Some(reach) = &reach {
+            counts["reach"] = serde_json::json!(reach);
+        }
         // What the original ran under, so a later `diff` on another version can say so.
         if let Some(runtime) = crate::recording::runtime_identity(manifest.language) {
             counts["runtime"] = runtime;
@@ -1395,6 +1409,10 @@ pub fn record_exploring(
         eprintln!("{line}");
     }
     outcome.boundary = Some(boundary);
+    for line in reach.iter().flat_map(crate::reach::Reach::lines) {
+        eprintln!("{line}");
+    }
+    outcome.reach = reach;
     outcome.decoded = decoded;
     outcome.pinned = crate::pin::load(opts.crate_dir)?.filter(|_| crate::pin::supported(&manifest));
     outcome.generated = generated;
@@ -1500,9 +1518,20 @@ pub(crate) fn record_with(
     manifest: &Manifest,
     cases: &[Value],
 ) -> Result<PathBuf> {
+    record_reaching(opts, manifest, cases, None)
+}
+
+/// [`record_with`], with the copies of [`crate::reach`] in place of the original's files when
+/// given (TS/JS and Python): each line then also has `reach`, what the call's conditions did.
+pub(crate) fn record_reaching(
+    opts: &RecordOptions,
+    manifest: &Manifest,
+    cases: &[Value],
+    reach: Option<&Path>,
+) -> Result<PathBuf> {
     let sandbox = opts.sandbox.then_some(manifest.root.as_path());
     Ok(if manifest.language == crate::lang::Lang::Python {
-        crate::harness_py::record(opts.crate_dir, cases, sandbox)?
+        crate::harness_py::record(opts.crate_dir, cases, sandbox, reach)?
     } else if manifest.kind == Kind::CAbi {
         crate::harness_c::record(opts.crate_dir, manifest, cases, sandbox)?
     } else if manifest.language == crate::lang::Lang::Go {
@@ -1522,7 +1551,7 @@ pub(crate) fn record_with(
     } else if manifest.language == crate::lang::Lang::Kotlin {
         crate::harness_kotlin::record(opts.crate_dir, manifest, cases, sandbox)?
     } else {
-        record_node(opts, manifest, cases, sandbox)?
+        record_node(opts, manifest, cases, sandbox, reach)?
     })
 }
 
@@ -1628,6 +1657,7 @@ fn summarize(
         nested: 0,
         per_function,
         engine_limits,
+        personal_data: crate::personal_data::in_cases(&cases),
         functions: crate::cases::summaries(&cases),
         regex_functions,
         decoded: Vec::new(),
@@ -1649,6 +1679,7 @@ fn summarize(
         explored: Vec::new(),
         explore_skipped: None,
         boundary: None,
+        reach: None,
     })
 }
 
@@ -1658,6 +1689,7 @@ fn record_node(
     manifest: &Manifest,
     cases: &[Value],
     sandbox: Option<&Path>,
+    reach: Option<&Path>,
 ) -> Result<PathBuf> {
     let work = opts.crate_dir.join(WORK_DIR);
     std::fs::create_dir_all(&work)?;
@@ -1665,14 +1697,16 @@ fn record_node(
     std::fs::write(
         &script,
         format!(
-            "{CODEC_JS}\n{ERROR_JS}\n{POST_JS}\n{SNAPSHOT_JS}\n{}\n{RECORD_JS}",
-            crate::pin::PIN_JS
+            "{CODEC_JS}\n{ERROR_JS}\n{POST_JS}\n{SNAPSHOT_JS}\n{EXPORTED_JS}\n{}\n{}\n{RECORD_JS}",
+            crate::pin::PIN_JS,
+            crate::reach::JS
         ),
     )?;
     let out = opts.crate_dir.join(CASES);
     // TS sources often import the way bundlers resolve (`./errors`, `./types`): a resolve hook
     // lets Node follow them, so the original runs as it is.
-    std::fs::write(work.join("resolve.mjs"), RESOLVE_JS)?;
+    let load = reach.map_or("", |_| crate::reach::LOAD_JS);
+    std::fs::write(work.join("resolve.mjs"), format!("{RESOLVE_JS}{load}"))?;
     std::fs::write(work.join("register.mjs"), REGISTER_JS)?;
     let register = work.canonical()?.join("register.mjs");
     let mut node_args: Vec<String> = strip_types_args().iter().map(|a| a.to_string()).collect();
@@ -1703,6 +1737,9 @@ fn record_node(
                 .env("RUST_ANYTHING_WORKSPACE", workspace_env(manifest));
             if let Some(dir) = &resolve_from {
                 cmd.env("RUST_ANYTHING_RESOLVE_FROM", dir);
+            }
+            if let Some(copies) = reach {
+                cmd.env(crate::reach::ENV, copies);
             }
             crate::pin::apply(&mut cmd, opts.crate_dir)?;
             crate::enable::original_only(&mut cmd, &Manifest::load(opts.crate_dir)?);
@@ -2828,7 +2865,10 @@ fn run_bench_js(
         BENCH_JS
     };
     let input = include_str!("harness/bench_input.mjs");
-    std::fs::write(&script, format!("{CODEC_JS}\n{input}\n{driver}"))?;
+    std::fs::write(
+        &script,
+        format!("{CODEC_JS}\n{EXPORTED_JS}\n{input}\n{driver}"),
+    )?;
     let out = work.join(format!("{stem}.json"));
     // A run that ends early must not leave the previous timings to be read as its own.
     clear_bench_timings(&out)?;
@@ -3719,7 +3759,7 @@ fn run_diff_driver(
     std::fs::write(
         &script,
         format!(
-            "{CODEC_JS}\n{ERROR_JS}\n{POST_JS}\n{}\n{DIFF_JS}",
+            "{CODEC_JS}\n{ERROR_JS}\n{POST_JS}\n{EXPORTED_JS}\n{}\n{DIFF_JS}",
             crate::pin::PIN_JS
         ),
     )?;
@@ -6125,7 +6165,8 @@ const enc = (v, stack = []) => {
   if (v instanceof RegExp) return { $regexp: { source: v.source, flags: v.flags } }
   if (v instanceof Error) return { $error: v.message }
   const plain = Object.fromEntries(Object.keys(v).map(k => [k, enc(v[k], next)]))
-  return looksLikeMarker(plain) ? { $object: plain } : plain
+  const isFunctionMarker = '$function' in plain && Object.keys(plain).length === 1
+  return looksLikeMarker(plain) || isFunctionMarker ? { $object: plain } : plain
 }
 const MARKERS = ['$undefined', '$num', '$bigint', '$utf16', '$map', '$set', '$date', '$regexp', '$bytes', '$buffer', '$typed', '$object']
 const looksLikeMarker = (v) => {
@@ -6243,6 +6284,13 @@ const changedArgs = (before, args) => {
 }
 "#;
 
+const EXPORTED_JS: &str = r#"
+const exported = (mod, name) => {
+  const whole = mod.default
+  return name === 'default' && whole !== null && typeof whole === 'object' ? whole.default : mod[name] ?? whole?.[name]
+}
+"#;
+
 const SNAPSHOT_JS: &str = r#"
 const withoutAccessors = (v, stack = []) => {
   if (v === null || typeof v !== 'object') return v
@@ -6331,7 +6379,7 @@ for (const [index, c] of inputs.entries()) {
     modules.set(c.module, mod)
   }
   if (c.class) {
-    const Class = mod[c.class] ?? mod.default?.[c.class]
+    const Class = exported(mod, c.class)
     if (typeof Class !== 'function') {
       console.error(`${c.class} is not a class exported by ${c.module}`)
       process.exit(2)
@@ -6339,10 +6387,10 @@ for (const [index, c] of inputs.entries()) {
     pinCase(index)
     const run = await runScenario(Class, c)
     if (run === undefined) continue
-    lines.push(JSON.stringify({ class: c.class, ctor: c.ctor, calls: c.calls, results: run.results, ...(run.state !== undefined ? { state: run.state } : {}) }))
+    lines.push(JSON.stringify({ class: c.class, ctor: c.ctor, calls: c.calls, results: run.results, ...(run.state !== undefined ? { state: run.state } : {}), ...seen() }))
     continue
   }
-  const fn = mod[c.fn] ?? mod.default?.[c.fn]
+  const fn = exported(mod, c.fn)
   if (typeof fn !== 'function') {
     console.error(`${c.fn} is not a function exported by ${c.module}`)
     process.exit(2)
@@ -6357,7 +6405,7 @@ for (const [index, c] of inputs.entries()) {
   const after = changedArgs(before, args)
   // `post`: this line holds what the call changed and printed (`args_after` when an argument
   // changed, `stdout` when it printed), so the port is compared on both.
-  lines.push(JSON.stringify({ fn: c.fn, args: c.args, ...result, post: true, ...(after ? { args_after: after } : {}), ...(printed ? { stdout: printed } : {}) }))
+  lines.push(JSON.stringify({ fn: c.fn, args: c.args, ...result, post: true, ...(after ? { args_after: after } : {}), ...(printed ? { stdout: printed } : {}), ...seen() }))
 }
 "#;
 
@@ -6365,7 +6413,7 @@ const BENCH_JS: &str = r#"
 const { functions: modules, classes: classModules, asyncFunctions } = config
 const baseline = nativePath === null
 const loaded = baseline ? {} : await import(pathToFileURL(nativePath).href)
-const native = { ...(loaded.default && typeof loaded.default === 'object' ? loaded.default : {}), ...loaded }
+const native = { ...(loaded.default ?? {}), ...loaded, default: exported(loaded, 'default') }
 const counting = process.env.RUST_ANYTHING_BENCH_COUNTS === '1'
 const RealDate = globalThis.Date
 const countCalls = async (fn, argsList, isAsync) => {
@@ -6452,7 +6500,7 @@ const timeAsync = async (fn, argsList) => {
 }
 const rows = []
 for (const [name, argsList] of byFn) {
-  const original = (await import(pathToFileURL(modules[name]).href))[name]
+  const original = exported(await import(pathToFileURL(modules[name]).href), name)
   const rust = native[name]
   if (typeof original !== 'function' || (!baseline && typeof rust !== 'function')) continue
   const isAsync = asyncFunctions.includes(name)
@@ -6478,7 +6526,7 @@ const play = (Class, list) => () => {
   }
 }
 for (const [name, list] of scenarios) {
-  const original = (await import(pathToFileURL(classModules[name]).href))[name]
+  const original = exported(await import(pathToFileURL(classModules[name]).href), name)
   const rust = native[name]
   if (typeof original !== 'function' || (!baseline && typeof rust !== 'function')) continue
   const timeAll = (fn) => {
@@ -6530,7 +6578,7 @@ const readInput = () => {
 // Consume the checked input before any port initialization runs.
 const { result_key: resultKey, module: modulePath, out_path: outPath, key_order: keyOrder, error_text: errorText, cases } = readInput()
 const loaded = await import(pathToFileURL(modulePath).href)
-const mod = { ...(loaded.default && typeof loaded.default === 'object' ? loaded.default : {}), ...loaded }
+const mod = { ...(loaded.default ?? {}), ...loaded, default: exported(loaded, 'default') }
 const summary = { total: cases.length, passed: 0, failed: 0, missing: [], mismatches: [], untyped_errors: 0, legacy_cases: 0 }
 const scenario = async (Class, c) => {
   const results = []
@@ -6705,6 +6753,7 @@ mod tests {
             super::CODEC_JS,
             super::ERROR_JS,
             super::POST_JS,
+            super::EXPORTED_JS,
             crate::pin::PIN_JS,
             super::DIFF_JS,
         ];
@@ -7979,7 +8028,8 @@ name = \"x\"
             r#"
 const assert = (ok, what) => { if (!ok) { console.error(what); process.exit(1) } }
 const round = v => dec(JSON.parse(JSON.stringify(enc(v))))
-const plain = [{ $date: '2024-01-01T00:00:00.000Z' }, { $undefined: true }, { $bigint: '7' }, { $map: [['a', 1]] }, { $set: [1, 2] }, { $object: 1 }]
+const plain = [{ $date: '2024-01-01T00:00:00.000Z' }, { $undefined: true }, { $bigint: '7' }, { $map: [['a', 1]] }, { $set: [1, 2] }, { $object: 1 }, { $function: 'status' }]
+assert(JSON.stringify(enc({ $function: 'f' })) !== JSON.stringify(enc(function f() {})), 'a function is not data')
 for (const v of plain) assert(JSON.stringify(round(v)) === JSON.stringify(v), 'plain ' + JSON.stringify(v))
 const wide = dec({ $date: '2024-01-01T00:00:00.000Z', tz: 'UTC' })
 assert(wide.tz === 'UTC' && typeof wide.$date === 'string', 'sibling keys are data')

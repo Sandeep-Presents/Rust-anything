@@ -119,7 +119,7 @@ Gate passed.
 
 [Execute o exemplo do zero](examples/first-port.md) sem um agente. Os excertos acima mostram as duas chamadas gravadas e as 100 comparações adicionais de uma execução do gate.
 
-**O que significa passar.** `diff` compara o port com a gravação segundo as regras escolhidas. Um `gate` aprovado significa que o port passou as verificações configuradas de comportamento, qualidade da build e testes. Onde é suportado, `gate` também experimenta entradas novas. Consulte no relatório as [diferenças aceites, as falhas conhecidas e as entradas ignoradas](how-it-works.md#what-loosens-a-verdict). Entradas não testadas ainda podem comportar-se de forma diferente.
+**O que significa passar.** `diff` compara o port com a gravação segundo as regras escolhidas. Um `gate` aprovado significa que o port passou as verificações configuradas de comportamento, qualidade da build e testes. Onde é suportado, `gate` também experimenta entradas novas. Consulte no relatório as [diferenças aceites, as falhas conhecidas e as entradas ignoradas](how-it-works.md#what-loosens-a-verdict). Quando passa, a primeira linha indica o que estes testes não mostraram, como um caminho de erro que nenhuma chamada gravada alcançou. Entradas não testadas ainda podem comportar-se de forma diferente.
 
 [Veja o que a gravação deixou escapar](verification-confidence.md) com `rust-anything coverage rust/check-rs`. Execute `rust-anything confidence rust/check-rs` para rever as provas.
 

@@ -1859,3 +1859,443 @@ fn the_java_shadow_names_the_support_folder_that_bridge_wrote() {
     );
     assert!(!stdout.contains("java/rust-anything"), "{stdout}");
 }
+
+const PYTHON_BLOCK_OF_6_2: &str = r#"# >>> rust-anything: dedupe-rs is on. `rust-anything disable ./rust/dedupe-rs` removes this block.
+def _rust_anything_dedupe_rs():
+    import importlib, os, sys
+    mode = os.environ.get("RUST_ANYTHING_MODE")
+    if mode == "old" or os.environ.get("RUST_ANYTHING_UNIT_DEDUPE") == "original":
+        return
+    at = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "./rust/dedupe-rs/python"))
+    sys.path.insert(0, at)
+    try:
+        native = importlib.import_module("dedupe_rs")
+    except ImportError:
+        if mode == "new":
+            raise
+        return
+    finally:
+        sys.path.remove(at)
+    globals().update({name: getattr(native, name) for name in ["dedupe"]})
+
+
+_rust_anything_dedupe_rs()
+del _rust_anything_dedupe_rs
+# <<< rust-anything: dedupe-rs
+"#;
+
+const TS_BLOCK_OF_6_2: &str = r#"// >>> rust-anything: util-rs is on. `rust-anything disable ../../../rust/util-rs` removes this block.
+// @ts-ignore
+const __rustAnything_util_rs = ((p) => p && p.env.RUST_ANYTHING_MODE !== 'old' && p.env.RUST_ANYTHING_UNIT_UTIL !== 'original' && (() => { try { const m = p.getBuiltinModule('node:module'); const at = p.getBuiltinModule('node:path').join(import.meta.dirname, "../../../rust/util-rs/index.cjs"); return m.createRequire(at)(at) } catch (e) { if (p.env.RUST_ANYTHING_MODE === 'new') throw e } })())(globalThis.process)
+// @ts-ignore
+if (__rustAnything_util_rs) { rangeOf = __rustAnything_util_rs.rangeOf; count = __rustAnything_util_rs.count }
+// <<< rust-anything: util-rs
+"#;
+
+fn python_unit(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let root = scratch(name, "go-fuzzy");
+    let crate_dir = bridged(&root, "fuzzy.py", "dedupe-rs", &["levenshtein"]);
+    stand_in_python(&crate_dir, "dedupe_rs", &["dedupe"]);
+    let file = root.join("fuzzy.py");
+    (root, crate_dir, file)
+}
+
+fn ts_unit(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let root = scratch(name, "mini");
+    let crate_dir = bridged(&root, "packages/a/src/util.ts", "util-rs", &[]);
+    stand_in_node(&crate_dir, &["count", "words", "rangeOf"]);
+    let file = root.join("packages/a/src/util.ts");
+    (root, crate_dir, file)
+}
+
+fn refused_disable(crate_dir: &Path, file: &Path) -> String {
+    let before = std::fs::read(file).unwrap();
+    let out = common::cli()
+        .arg("disable")
+        .arg(crate_dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(!out.status.success(), "{stdout}{stderr}");
+    assert_eq!(
+        std::fs::read(file).unwrap(),
+        before,
+        "nothing is written:\n{stderr}"
+    );
+    assert!(enable::is_enabled(crate_dir).unwrap(), "{stderr}");
+    stderr
+}
+
+#[test]
+fn disable_takes_out_the_blocks_older_versions_wrote() {
+    let (root, crate_dir, file) = python_unit("old-python-block");
+    let before = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, format!("{before}{PYTHON_BLOCK_OF_6_2}")).unwrap();
+    assert!(enable::is_enabled(&crate_dir).unwrap());
+    assert_eq!(enable::disable(&crate_dir).unwrap().functions, ["dedupe"]);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    std::fs::remove_dir_all(root).unwrap();
+
+    let (root, crate_dir, file) = ts_unit("old-ts-block");
+    let before = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, format!("{TS_BLOCK_OF_6_2}{before}")).unwrap();
+    assert!(enable::is_enabled(&crate_dir).unwrap());
+    assert_eq!(
+        enable::disable(&crate_dir).unwrap().functions,
+        ["rangeOf", "count"]
+    );
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn disable_takes_out_a_block_a_formatter_rewrote() {
+    if common::python().is_none() || !common::have("node") {
+        return;
+    }
+    let (root, crate_dir, file) = python_unit("formatted-python");
+    let before = std::fs::read_to_string(&file).unwrap();
+    enable::enable(&crate_dir).unwrap();
+    let on = std::fs::read_to_string(&file).unwrap();
+    let formatted = on
+        .replace("    import importlib, os, sys\n", "    import importlib\n    import os\n    import sys\n\n")
+        .replace("[\"dedupe\"]})", "[\n        'dedupe',\n    ]})")
+        .replace(
+            "if mode == \"old\" or os.environ.get(\"RUST_ANYTHING_UNIT_DEDUPE\") == \"original\":",
+            "if (\n        mode == 'old'\n        or os.environ.get('RUST_ANYTHING_UNIT_DEDUPE') == 'original'\n    ):",
+        );
+    assert_ne!(on, formatted);
+    std::fs::write(&file, &formatted).unwrap();
+    assert_eq!(enable::disable(&crate_dir).unwrap().functions, ["dedupe"]);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    std::fs::remove_dir_all(root).unwrap();
+
+    let (root, crate_dir, file) = ts_unit("formatted-ts");
+    let before = std::fs::read_to_string(&file).unwrap();
+    enable::enable(&crate_dir).unwrap();
+    let on = std::fs::read_to_string(&file).unwrap();
+    let (block, rest) = on.split_at(on.len() - before.len());
+    let formatted = block
+        .replace('\'', "\"")
+        .replace("&& ", "&&\n  ")
+        .replace("; ", ";\n    ")
+        .replace(" }\n// <<<", ";\n}\n// <<<")
+        .replace("(globalThis.process)\n", "(globalThis.process);\n");
+    std::fs::write(&file, format!("{formatted}{rest}")).unwrap();
+    assert_eq!(
+        enable::disable(&crate_dir).unwrap().functions,
+        ["rangeOf", "words", "count"]
+    );
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn disable_refuses_a_block_that_holds_a_line_of_the_user() {
+    if common::python().is_none() || !common::have("node") {
+        return;
+    }
+    let (root, crate_dir, file) = python_unit("edited-python");
+    enable::enable(&crate_dir).unwrap();
+    let on = std::fs::read_to_string(&file).unwrap();
+    let end = "# <<< rust-anything: dedupe-rs\n";
+    for typed in ["import collections\n", "# keep this note\n", "LIMIT = 3\n"] {
+        let edited = on.replace(end, &format!("{typed}{end}"));
+        std::fs::write(&file, &edited).unwrap();
+        let line = edited[..edited.find(&format!("{typed}{end}")).unwrap()]
+            .lines()
+            .count()
+            + 1;
+        let stderr = refused_disable(&crate_dir, &file);
+        assert!(
+            stderr.contains(&format!("line {line} (`{}`)", typed.trim())),
+            "{stderr}"
+        );
+        assert!(stderr.contains("fuzzy.py"), "{stderr}");
+        assert!(
+            stderr.contains("RUST_ANYTHING_UNIT_DEDUPE=original"),
+            "{stderr}"
+        );
+        assert!(stderr.contains("rust-anything disable "), "{stderr}");
+        let err = enable::enable(&crate_dir).unwrap_err();
+        assert!(
+            format!("{err:#}").contains("not as it was written"),
+            "{err:#}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            edited,
+            "`enable` does not delete the line either"
+        );
+    }
+    std::fs::remove_dir_all(root).unwrap();
+
+    let (root, crate_dir, file) = ts_unit("edited-ts");
+    enable::enable(&crate_dir).unwrap();
+    let on = std::fs::read_to_string(&file).unwrap();
+    let end = "// <<< rust-anything: util-rs\n";
+    std::fs::write(
+        &file,
+        on.replace(
+            end,
+            &format!("import {{ readFileSync }} from 'node:fs'\n{end}"),
+        ),
+    )
+    .unwrap();
+    let stderr = refused_disable(&crate_dir, &file);
+    assert!(stderr.contains("readFileSync"), "{stderr}");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn disable_refuses_a_block_without_one_of_its_marker_lines() {
+    if common::python().is_none() || !common::have("node") {
+        return;
+    }
+    let (root, crate_dir, file) = python_unit("markers-python");
+    enable::enable(&crate_dir).unwrap();
+    let on = std::fs::read_to_string(&file).unwrap();
+    let end = "# <<< rust-anything: dedupe-rs\n";
+    std::fs::write(&file, on.replace(end, "AFTER = 1\n")).unwrap();
+    let last = on[..on.find(end).unwrap()].lines().count();
+    let stderr = refused_disable(&crate_dir, &file);
+    assert!(stderr.contains(end.trim()), "{stderr}");
+    assert!(stderr.contains(&format!("after line {last}")), "{stderr}");
+    assert!(
+        enable::enable(&crate_dir).is_err(),
+        "a second block is not added"
+    );
+
+    let first = on
+        .lines()
+        .find(|l| l.contains(">>> rust-anything"))
+        .unwrap();
+    std::fs::write(&file, on.replace(&format!("{first}\n"), "")).unwrap();
+    let stderr = refused_disable(&crate_dir, &file);
+    assert!(stderr.contains("first line"), "{stderr}");
+
+    std::fs::write(
+        &file,
+        on.replace(&format!("{first}\n"), "").replace(end, ""),
+    )
+    .unwrap();
+    let stderr = refused_disable(&crate_dir, &file);
+    assert!(stderr.contains("marker lines"), "{stderr}");
+
+    std::fs::write(&file, &on).unwrap();
+    enable::disable(&crate_dir).unwrap();
+    std::fs::remove_dir_all(root).unwrap();
+
+    let (root, crate_dir, file) = ts_unit("markers-ts");
+    enable::enable(&crate_dir).unwrap();
+    let on = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, on.replace("// <<< rust-anything: util-rs\n", "")).unwrap();
+    let stderr = refused_disable(&crate_dir, &file);
+    assert!(
+        stderr.contains("`// <<< rust-anything: util-rs`"),
+        "{stderr}"
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_module_without_one_function_sends_the_whole_unit_back_to_the_original() {
+    let (Some(python), true) = (common::python(), common::have("node")) else {
+        return;
+    };
+    let root = scratch("missing-function-python", "go-fuzzy");
+    let crate_dir = bridged(&root, "fuzzy.py", "dedupe-rs", &[]);
+    stand_in_python(&crate_dir, "dedupe_rs", &["dedupe", "levenshtein"]);
+    let on = enable::enable(&crate_dir).unwrap();
+    assert_eq!(on.functions.len(), 2, "{on:?}");
+    let call = |mode: &str| {
+        Command::new(python)
+            .args([
+                "-c",
+                "import fuzzy; print(fuzzy.dedupe(['ab', 'ab'], 0), fuzzy.levenshtein('a', 'b'))",
+            ])
+            .current_dir(&root)
+            .env("PYTHONDONTWRITEBYTECODE", "1")
+            .env("RUST_ANYTHING_MODE", mode)
+            .output()
+            .unwrap()
+    };
+    let text = |out: &std::process::Output| String::from_utf8_lossy(&out.stdout).trim().to_string();
+    assert_eq!(text(&call("")), "None None");
+    stand_in_python(&crate_dir, "dedupe_rs", &["dedupe"]);
+    let out = call("");
+    assert_eq!(
+        text(&out),
+        "[['ab', 'ab']] 1",
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let out = call("new");
+    assert!(!out.status.success());
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("does not provide levenshtein"),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    std::fs::remove_dir_all(root).unwrap();
+
+    let (root, crate_dir, _) = ts_unit("missing-function-ts");
+    enable::enable(&crate_dir).unwrap();
+    let call = |mode: &str| {
+        Command::new("node")
+            .args([
+                "--no-warnings",
+                "--input-type=module",
+                "-e",
+                "const u = await import('./packages/a/src/util.ts'); console.log(typeof u.words, u.count('a b c'))",
+            ])
+            .current_dir(&root)
+            .env("RUST_ANYTHING_MODE", mode)
+            .output()
+            .unwrap()
+    };
+    assert_eq!(text(&call("")), "function 0");
+    stand_in_node(&crate_dir, &["count", "rangeOf"]);
+    assert_eq!(text(&call("")), "function 2");
+    let out = call("new");
+    assert!(!out.status.success());
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("does not provide words"),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn the_block_says_that_edits_to_the_original_have_no_effect() {
+    if common::python().is_none() || !common::have("node") {
+        return;
+    }
+    for (root, crate_dir, file) in [python_unit("note-python"), ts_unit("note-ts")] {
+        enable::enable(&crate_dir).unwrap();
+        let text = std::fs::read_to_string(&file).unwrap();
+        let mut lines = text
+            .lines()
+            .skip_while(|l| !l.contains(">>> rust-anything"));
+        lines.next();
+        let note = lines.next().unwrap();
+        assert!(note.contains("no effect"), "{text}");
+        assert!(note.contains("rust-anything map --check"), "{text}");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[test]
+fn a_python_shadow_of_a_switched_on_unit_does_not_count_rust_against_rust() {
+    let Some(python) = common::python() else {
+        return;
+    };
+    let (root, crate_dir, _) = python_unit("shadow-on-python");
+    let shadow = rust_anything::shadow::shadow(&crate_dir, None).unwrap();
+    assert!(shadow.notes.is_empty(), "{:?}", shadow.notes);
+    let call = || {
+        let out = Command::new(python)
+            .args([
+                "-c",
+                "import json, sys; sys.path.insert(0, sys.argv[1]); import dedupe_shadow as s; s.dedupe(['ab'], 1); s.dedupe(['ab'], 1); print(json.dumps(s.stats))",
+            ])
+            .arg(shadow.path.parent().unwrap())
+            .env("PYTHONDONTWRITEBYTECODE", "1")
+            .env_remove("RUST_ANYTHING_MODE")
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(out.status.success(), "{stderr}");
+        let stats: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        (stats, stderr)
+    };
+    let (stats, _) = call();
+    assert_eq!(stats, serde_json::json!({"calls": 2, "mismatches": 2}));
+    enable::enable(&crate_dir).unwrap();
+    let (stats, stderr) = call();
+    assert_eq!(
+        stats,
+        serde_json::json!({"calls": 0, "mismatches": 0, "already_rust": 2})
+    );
+    assert_eq!(
+        stderr.matches("not comparing dedupe").count(),
+        1,
+        "{stderr}"
+    );
+    assert!(stderr.contains("rust-anything disable"), "{stderr}");
+
+    let out = common::cli()
+        .arg("shadow")
+        .arg(&crate_dir)
+        .arg("--out")
+        .arg(root.join("again/dedupe_shadow.py"))
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(out.status.success());
+    assert!(
+        stdout.contains("warning: dedupe-rs is switched on"),
+        "{stdout}"
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_typescript_shadow_of_a_switched_on_unit_does_not_count_rust_against_rust() {
+    if !common::have("node") {
+        return;
+    }
+    let (root, crate_dir, _) = ts_unit("shadow-on-ts");
+    let shadow = rust_anything::shadow::shadow(&crate_dir, None).unwrap();
+    let call = || {
+        let out = Command::new("node")
+            .args(["--no-warnings", "--input-type=module", "-e"])
+            .arg("import { pathToFileURL } from 'node:url'; const s = await import(pathToFileURL(process.argv[1]).href); s.count('a b'); s.count('a b'); console.log(JSON.stringify(s.shadowStats))")
+            .arg(&shadow.path)
+            .current_dir(&root)
+            .env_remove("RUST_ANYTHING_MODE")
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(out.status.success(), "{stderr}");
+        let stats: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        (stats, stderr)
+    };
+    assert_eq!(
+        call().0,
+        serde_json::json!({"calls": 2, "mismatches": 2}),
+        "the stand-in always answers 0"
+    );
+    enable::enable_only(&crate_dir, Some(&["count".into()]), &[]).unwrap();
+    let (stats, stderr) = call();
+    assert_eq!(
+        stats,
+        serde_json::json!({"calls": 0, "mismatches": 0, "alreadyRust": 2})
+    );
+    assert_eq!(stderr.matches("not comparing count").count(), 1, "{stderr}");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn obligations_do_not_list_the_enable_block() {
+    if common::python().is_none() || !common::have("node") {
+        return;
+    }
+    for (root, crate_dir, _) in [python_unit("oblige-python"), ts_unit("oblige-ts")] {
+        let lang = bridge::Manifest::load(&crate_dir).unwrap().language;
+        let list = || {
+            let ledger = rust_anything::obligations::ledger(&root, Some(lang)).unwrap();
+            let mut ids: Vec<String> = ledger.obligations.iter().map(|o| o.id.clone()).collect();
+            ids.extend(ledger.unresolved.iter().map(|u| u.reason.clone()));
+            ids.sort();
+            ids
+        };
+        let before = list();
+        assert!(!before.is_empty());
+        enable::enable(&crate_dir).unwrap();
+        assert_eq!(list(), before);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}

@@ -119,7 +119,7 @@ Gate passed.
 
 [Misolni noldan ishga tushiring](examples/first-port.md), agentsiz. Yuqoridagi parchalar ikkita yozib olingan chaqiruvni va bitta gate ishga tushirishidagi 100 ta qo'shimcha taqqoslashni ko'rsatadi.
 
-**O'tish nimani anglatadi.** `diff` portni tanlangan qoidalar bo'yicha yozuv bilan taqqoslaydi. O'tgan `gate` port xatti-harakat, build sifati va testlar uchun sozlangan tekshiruvlardan o'tganini anglatadi. Qo'llab-quvvatlanadigan joylarda `gate` yangi kirish ma'lumotlarini ham sinab ko'radi. Hisobotda [qabul qilingan farqlar, ma'lum xatolar va o'tkazib yuborilgan kirishlarni](how-it-works.md#what-loosens-a-verdict) tekshiring. Sinalmagan kirishlar baribir boshqacha ishlashi mumkin.
+**O'tish nimani anglatadi.** `diff` portni tanlangan qoidalar bo'yicha yozuv bilan taqqoslaydi. O'tgan `gate` port xatti-harakat, build sifati va testlar uchun sozlangan tekshiruvlardan o'tganini anglatadi. Qo'llab-quvvatlanadigan joylarda `gate` yangi kirish ma'lumotlarini ham sinab ko'radi. Hisobotda [qabul qilingan farqlar, ma'lum xatolar va o'tkazib yuborilgan kirishlarni](how-it-works.md#what-loosens-a-verdict) tekshiring. O'tganda uning birinchi qatori bu testlar nimani ko'rsatmaganini aytadi, masalan birorta yozib olingan chaqiruv yetib bormagan xato yo'li. Sinalmagan kirishlar baribir boshqacha ishlashi mumkin.
 
 `rust-anything coverage rust/check-rs` bilan [yozuv nimani o'tkazib yuborganini tekshiring](verification-confidence.md). Dalillarni ko'rib chiqish uchun `rust-anything confidence rust/check-rs` ni ishga tushiring.
 

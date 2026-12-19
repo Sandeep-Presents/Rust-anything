@@ -18,9 +18,7 @@ for (const [i, row] of selected.entries()) {
   expected.push(result)
 }
 const fixed = rows[0].filter((_, i) => i !== item)
-// A CommonJS export may be available only on the default object, as in record.
-const mod = await import(pathToFileURL(config.functions[name]).href)
-const original = mod[name] ?? mod.default?.[name]
+const original = exported(await import(pathToFileURL(config.functions[name]).href), name)
 const native = (await import(pathToFileURL(nativePath).href)).default
 const Batch = native[className]
 if (typeof original !== 'function' || typeof Batch !== 'function') throw new Error('Missing original or built batch export for ' + name)

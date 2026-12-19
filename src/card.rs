@@ -15,7 +15,7 @@ use crate::bridge::Manifest;
 use crate::harness::{self, BenchRow};
 use crate::walk::Canonical;
 
-pub const SCHEMA: &str = "rust-anything/report@1";
+pub const SCHEMA: &str = "rust-anything/report@2";
 
 #[derive(Debug, Serialize)]
 pub struct Card {
@@ -69,8 +69,10 @@ pub struct Card {
 #[derive(Debug, Serialize)]
 pub struct Intended {
     pub function: String,
-    /// The recorded arguments, as JSON, or the class of inputs an entry with `when` covers.
+    /// The hash of the recorded arguments, never the arguments, or the class of inputs an entry
+    /// with `when` covers.
     pub args: String,
+    pub line: usize,
     pub reason: String,
 }
 
@@ -210,14 +212,15 @@ pub fn report(opts: &Options) -> Result<Card> {
         })?,
         differences: diff.groups.iter().take(5).cloned().collect(),
         end_state: manifest.end_state,
-        intended: crate::recording::known_diffs(&crate_dir)?
+        intended: crate::recording::known_diffs_at(&crate_dir)?
             .iter()
-            .map(|e| Intended {
+            .map(|(line, e)| Intended {
                 function: e["fn"].as_str().unwrap_or_default().to_string(),
                 args: e["when"].as_str().map_or_else(
-                    || e["args"].to_string(),
+                    || crate::mismatch::hash(&e["args"]),
                     |w| format!("every input, when {w}"),
                 ),
+                line: *line,
                 reason: e["reason"].as_str().unwrap_or_default().to_string(),
             })
             .collect(),
@@ -434,15 +437,18 @@ pub fn markdown(card: &Card) -> String {
         let _ = writeln!(
             out,
             "### Intended differences\n\nFrom `{}`: the port is meant to differ on these \
-             inputs.\n\n| Function | Input | Reason |\n| --- | --- | --- |",
+             inputs. Each is named by its hash and its line in that file, in the crate folder, \
+             where the input itself is.\n\n| Function | Input | Line | Reason |\n\
+             | --- | --- | ---: | --- |",
             crate::recording::KNOWN_DIFFS
         );
         for i in &card.intended {
             let _ = writeln!(
                 out,
-                "| `{}` | `{}` | {} |",
+                "| `{}` | `{}` | {} | {} |",
                 i.function,
                 cell(&i.args),
+                i.line,
                 cell(&i.reason)
             );
         }
@@ -811,7 +817,8 @@ mod tests {
         c.end_state = Some(crate::bridge::EndState::Replace);
         c.intended = vec![Intended {
             function: "dedupe".into(),
-            args: "[\"a|b\"]".into(),
+            args: "af63dc4c8601ec8c".into(),
+            line: 3,
             reason: "keeps the first spelling, as the docs say".into(),
         }];
         c.kept = vec![crate::bridge::JsOnly {
@@ -829,8 +836,10 @@ mod tests {
         assert!(
             md.contains(
                 "### Intended differences\n\nFrom `known-diffs.jsonl`: the port is meant to \
-                 differ on these inputs.\n\n| Function | Input | Reason |\n| --- | --- | --- \
-                 |\n| `dedupe` | `[\"a\\|b\"]` | keeps the first spelling, as the docs say |\n"
+                 differ on these inputs. Each is named by its hash and its line in that file, in \
+                 the crate folder, where the input itself is.\n\n| Function | Input | Line | \
+                 Reason |\n| --- | --- | ---: | --- |\n| `dedupe` | `af63dc4c8601ec8c` | 3 \
+                 | keeps the first spelling, as the docs say |\n"
             ),
             "{md}"
         );
@@ -859,9 +868,9 @@ mod tests {
         ] {
             c.intended[0].reason = reason.into();
             let md = markdown(&c);
-            let expected = format!("| `dedupe` | `[\"a\\|b\"]` | {escaped} |");
+            let expected = format!("| `dedupe` | `af63dc4c8601ec8c` | 3 | {escaped} |");
             assert_eq!(
-                md.lines().find(|line| line.starts_with("| `dedupe` | `[")),
+                md.lines().find(|line| line.starts_with("| `dedupe` | `")),
                 Some(expected.as_str()),
                 "{reason:?}"
             );

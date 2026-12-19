@@ -206,6 +206,7 @@ impl World {
         sources: Sources,
     ) -> Result<Self> {
         decisions.resolve_class_aliases(&ledger);
+        decisions.reopen(&root, ledger.language);
         let evidence = evidence::evidence(&root, &ledger)?;
         let wildcards = wildcard::scan(&root, &sources);
         // The stored file is read strictly: a fault is an error, never "nothing blocks".
@@ -405,30 +406,40 @@ impl World {
             .collect();
         let stored: BTreeSet<&str> = self.fallbacks.iter().map(|j| j.id.as_str()).collect();
         let mut notes = Vec::new();
-        for (id, w) in waived {
+        for (id, adr) in &self.decisions.reopened {
+            if blocking.contains(id.as_str()) {
+                notes.push(format!(
+                    "`{id}` was waived ({adr}), but the code of `{}` changed since: it blocks again. Record a case for it, or read the new code and waive it again",
+                    super::code::owner(id)
+                ));
+            }
+        }
+        let reopened = self
+            .decisions
+            .reopened
+            .iter()
+            .map(|(id, adr)| (id.as_str(), adr.as_str()));
+        let held = waived.iter().map(|(id, w)| (*id, w.adr.as_str()));
+        for (id, adr) in held.chain(reopened) {
             if blocking.contains(id) {
                 continue;
             }
             notes.push(if stored.contains(id) {
                 format!(
-                    "`{id}` is waived ({}) but a recorded case or the registry explains it now: the waiver holds nothing",
-                    w.adr
+                    "`{id}` is waived ({adr}) but a recorded case or the registry explains it now: the waiver holds nothing"
                 )
             } else if id.starts_with("fallback:") {
                 format!(
-                    "`{id}` is waived ({}) but is no longer in {}: the waiver holds nothing",
-                    w.adr,
+                    "`{id}` is waived ({adr}) but is no longer in {}: the waiver holds nothing",
                     fallbacks::STORED_FILE
                 )
             } else if known.contains(id) {
                 format!(
-                    "`{id}` is waived ({}) but has a recorded case now: the waiver holds nothing",
-                    w.adr
+                    "`{id}` is waived ({adr}) but has a recorded case now: the waiver holds nothing"
                 )
             } else {
                 format!(
-                    "`{id}` is waived ({}) but is no longer in the ledger or the recorded cases: the waiver holds nothing",
-                    w.adr
+                    "`{id}` is waived ({adr}) but is no longer in the ledger or the recorded cases: the waiver holds nothing"
                 )
             });
         }
@@ -556,6 +567,7 @@ pub(crate) fn waived_ids(repo: &Path, language: Lang) -> Result<BTreeSet<String>
     {
         decisions.resolve_class_aliases(&super::ledger(&root, Some(language))?);
     }
+    decisions.reopen(&root, language);
     Ok(decisions
         .waived()
         .keys()

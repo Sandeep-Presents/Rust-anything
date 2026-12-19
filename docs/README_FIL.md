@@ -119,7 +119,7 @@ Gate passed.
 
 [Patakbuhin ang halimbawa mula sa simula](examples/first-port.md) nang walang agent. Ipinapakita ng mga sipi sa itaas ang dalawang na-record na tawag at ang 100 dagdag na paghahambing mula sa isang gate run.
 
-**Ano ang ibig sabihin ng pagpasa.** Ikinukumpara ng `diff` ang port sa recording ayon sa mga napiling rule. Ang pumasang `gate` ay nangangahulugang nalampasan ng port ang mga naka-configure na check para sa behavior, kalidad ng build at tests. Kung suportado, sumusubok din ang `gate` ng mga bagong input. Tingnan sa report ang [mga tinanggap na pagkakaiba, mga kilalang failure at mga nilaktawang input](how-it-works.md#what-loosens-a-verdict). Puwede pa ring kumilos nang iba ang mga input na hindi pa nasusubukan.
+**Ano ang ibig sabihin ng pagpasa.** Ikinukumpara ng `diff` ang port sa recording ayon sa mga napiling rule. Ang pumasang `gate` ay nangangahulugang nalampasan ng port ang mga naka-configure na check para sa behavior, kalidad ng build at tests. Kung suportado, sumusubok din ang `gate` ng mga bagong input. Tingnan sa report ang [mga tinanggap na pagkakaiba, mga kilalang failure at mga nilaktawang input](how-it-works.md#what-loosens-a-verdict). Kapag pumasa, sinasabi ng unang linya nito kung ano ang hindi ipinakita ng mga test na ito, gaya ng error path na hindi naabot ng anumang na-record na tawag. Puwede pa ring kumilos nang iba ang mga input na hindi pa nasusubukan.
 
 [Tingnan kung ano ang hindi nakuha ng recording](verification-confidence.md) gamit ang `rust-anything coverage rust/check-rs`. Patakbuhin ang `rust-anything confidence rust/check-rs` para suriin ang ebidensya.
 

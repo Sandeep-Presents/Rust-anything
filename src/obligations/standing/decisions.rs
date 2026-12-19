@@ -8,6 +8,9 @@
 //! reason = "internal helpers of a CLI, reached through the commands"
 //! pattern = "export:*"          # optional: what was typed
 //! items = ["export:src/a.ts#f", "export:src/b.ts#g"]
+//! # optional: a digest of the function each item names, without its formatting. An item whose
+//! # function changed since is not waived any more; one without a digest stays waived.
+//! code = { "export:src/a.ts#f" = "9f3a0c1d2b4e5f60" }
 //!
 //! [[attest]]
 //! adr = "ADR-013"
@@ -38,13 +41,14 @@ use anyhow::{Result, bail};
 use toml_edit::{DocumentMut, Item, Table};
 
 use super::super::evidence::{Opened, open};
-use super::super::{Completeness, Family, Ledger};
+use super::super::{Completeness, Family, Ledger, code};
 use super::adr;
+use crate::lang::Lang;
 
 /// The decisions file, from the repository root.
 pub const DECISIONS_FILE: &str = "rust/obligations-decisions.toml";
 
-const WAIVE_KEYS: [&str; 5] = ["adr", "date", "reason", "pattern", "items"];
+const WAIVE_KEYS: [&str; 6] = ["adr", "date", "reason", "pattern", "items", "code"];
 const SIZE_KEYS: [&str; 5] = ["adr", "date", "reason", "unit", "max"];
 const ATTEST_KEYS: [&str; 8] = [
     "adr",
@@ -66,6 +70,7 @@ pub struct Waive {
     /// What was typed, when it was a pattern.
     pub pattern: Option<String>,
     pub items: Vec<String>,
+    pub code: BTreeMap<String, String>,
 }
 
 /// The state of a family that a person attests, with its ADR.
@@ -96,15 +101,40 @@ pub struct Decisions {
     pub waives: Vec<Waive>,
     pub attests: Vec<Attest>,
     pub sizes: Vec<Size>,
+    pub reopened: BTreeMap<String, String>,
 }
 
 impl Decisions {
     pub(super) fn resolve_class_aliases(&mut self, ledger: &Ledger) {
-        for id in self.waives.iter_mut().flat_map(|w| &mut w.items) {
-            if let Some(canonical) = ledger.class_aliases.get(id) {
-                id.clone_from(canonical);
+        for w in &mut self.waives {
+            for id in &mut w.items {
+                if let Some(canonical) = ledger.class_aliases.get(id) {
+                    if let Some(digest) = w.code.remove(id) {
+                        w.code.insert(canonical.clone(), digest);
+                    }
+                    id.clone_from(canonical);
+                }
             }
         }
+    }
+
+    pub(super) fn reopen(&mut self, root: &Path, lang: Lang) {
+        let tied = self.waives.iter().flat_map(|w| w.code.keys());
+        let now = code::digests(root, lang, tied.map(String::as_str));
+        let mut moved = BTreeMap::new();
+        for w in &mut self.waives {
+            let (adr, kept) = (&w.adr, &w.code);
+            w.items.retain(|id| {
+                let holds = kept.get(id).is_none_or(|was| now.get(id) == Some(was));
+                if !holds {
+                    moved.insert(id.clone(), adr.clone());
+                }
+                holds
+            });
+        }
+        let held = self.waived();
+        moved.retain(|id, _| !held.contains_key(id.as_str()));
+        self.reopened = moved;
     }
 
     /// Each waived id, with the ADR of the decision.
@@ -349,6 +379,31 @@ fn waive(table: &Table, head: Option<Head>, fault: &mut impl FnMut(String)) -> O
             }
         },
     };
+    let mut digests = BTreeMap::new();
+    if let Some(item) = table.get("code") {
+        let entries = item.as_table_like();
+        if entries.is_none() {
+            fault("`code` must be a table of digests, one per item".to_string());
+            ok = false;
+        }
+        for (id, value) in entries.into_iter().flat_map(|t| t.iter()) {
+            match value.as_str().filter(|d| is_digest(d)) {
+                _ if !items.iter().any(|i| i == id) => {
+                    fault(format!("`code` names `{id}`, which is not in `items`"));
+                    ok = false;
+                }
+                None => {
+                    fault(format!(
+                        "the `code` of `{id}` is not 16 lowercase hexadecimal digits"
+                    ));
+                    ok = false;
+                }
+                Some(digest) => {
+                    digests.insert(id.to_string(), digest.to_string());
+                }
+            }
+        }
+    }
     let head = head?;
     ok.then_some(Waive {
         adr: head.adr,
@@ -356,7 +411,12 @@ fn waive(table: &Table, head: Option<Head>, fault: &mut impl FnMut(String)) -> O
         reason: head.reason,
         pattern,
         items,
+        code: digests,
     })
+}
+
+fn is_digest(text: &str) -> bool {
+    text.len() == 16 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 fn size(table: &Table, head: Option<Head>, fault: &mut impl FnMut(String)) -> Option<Size> {
@@ -432,9 +492,7 @@ fn attest(table: &Table, head: Option<Head>, fault: &mut impl FnMut(String)) -> 
     let obligations = count(table, "obligations", fault);
     let unlisted = count(table, "unlisted", fault);
     let fingerprint = match text_of(table, "fingerprint") {
-        Some(f) if f.len() == 16 && f.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) => {
-            Some(f.to_string())
-        }
+        Some(f) if is_digest(f) => Some(f.to_string()),
         Some(f) => {
             fault(format!(
                 "`fingerprint` `{f}` is not 16 lowercase hexadecimal digits"
@@ -459,20 +517,26 @@ fn attest(table: &Table, head: Option<Head>, fault: &mut impl FnMut(String)) -> 
     })
 }
 
-/// An id waived twice, or a family attested twice with the same fingerprint: the second entry
-/// would say nothing more, and a file with two voices hides an error.
+/// An id waived twice on the same code, or a family attested twice with the same fingerprint: the
+/// second entry would say nothing more, and a file with two voices hides an error.
 fn duplicates(decisions: &Decisions, faults: &mut Vec<String>) {
-    let mut first: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut before: BTreeMap<&str, Vec<&Waive>> = BTreeMap::new();
     for w in &decisions.waives {
         for item in &w.items {
-            match first.get(item.as_str()) {
-                Some(adr) if *adr != w.adr => {
-                    faults.push(format!("`{item}` is waived twice ({adr} and {})", w.adr));
+            let earlier = before.entry(item.as_str()).or_default();
+            let again = earlier.iter().find(|e| {
+                let (was, now) = (e.code.get(item), w.code.get(item));
+                was.is_none() || now.is_none() || was == now
+            });
+            match again {
+                Some(e) if e.adr != w.adr => {
+                    faults.push(format!(
+                        "`{item}` is waived twice ({} and {})",
+                        e.adr, w.adr
+                    ));
                 }
                 Some(_) => faults.push(format!("`{item}` is waived twice (both under {})", w.adr)),
-                None => {
-                    first.insert(item, &w.adr);
-                }
+                None => earlier.push(w),
             }
         }
     }

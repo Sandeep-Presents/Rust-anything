@@ -688,7 +688,7 @@ fn record_reports_lines_of_the_original_no_case_reached() {
             ),
             (
                 "sign.ts",
-                "export function sign(n: number, word: string): string {\n  if (word === ['xyzzy', 'never', 'generated'].join('-')) {\n    return 'magic'\n  }\n  return n < 0 ? 'negative' : 'other'\n}\n",
+                "export function sign(n: number, word: string): string {\n  if (word.length < 0) {\n    return 'magic'\n  }\n  return n < 0 ? 'negative' : 'other'\n}\n",
             ),
         ],
     );
@@ -741,7 +741,7 @@ fn record_reports_lines_of_a_python_original_no_case_reached() {
             ),
             (
                 "sign.py",
-                "\"\"\"Signs.\"\"\"\n\n\nclass _Words:\n    \"\"\"Words no case holds.\"\"\"\n\n    magic: str\n\n\ndef _is_magic(\n    word: str,\n) -> bool:\n    return word == \"-\".join((\"xyzzy\", \"never\", \"generated\"))\n\n\ndef sign(n: int, word: str) -> str:\n    \"\"\"The sign of n.\"\"\"\n    # only a word no case holds takes the first branch\n\n    if _is_magic(word):\n        return \"magic\"\n    return \"negative\" if n < 0 else \"other\"\n",
+                "\"\"\"Signs.\"\"\"\n\n\nclass _Words:\n    \"\"\"Words that cannot exist.\"\"\"\n\n    magic: str\n\n\ndef _is_magic(\n    word: str,\n) -> bool:\n    return len(word) < 0\n\n\ndef sign(n: int, word: str) -> str:\n    \"\"\"The sign of n.\"\"\"\n    # no word takes the first branch\n\n    if _is_magic(word):\n        return \"magic\"\n    return \"negative\" if n < 0 else \"other\"\n",
             ),
         ],
     );

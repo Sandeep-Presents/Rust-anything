@@ -2266,6 +2266,9 @@ pub(crate) fn given_slug(text: &str) -> String {
 
 fn slug_max(text: &str, max: usize) -> String {
     let mut out = String::new();
+    if crate::personal_data::likely(text) {
+        return out;
+    }
     for c in text.chars() {
         if c.is_ascii_alphanumeric() {
             out.push(c.to_ascii_lowercase());
@@ -2360,6 +2363,10 @@ pub struct RecordOutcome {
     /// line of that error.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub same_failure: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fresh_missing: Option<crate::fresh_missing::FreshMissing>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failed_examples: Vec<String>,
     /// Cases not written: the original timed out or did not answer.
     pub timed_out: Vec<String>,
     /// The cases this recording wrote.
@@ -3261,6 +3268,23 @@ fn remove_created(created: &[PathBuf]) {
     }
 }
 
+const PASS_GAP: Duration = Duration::from_millis(1100);
+
+pub(crate) fn wait_between_passes() -> Result<()> {
+    let end = Instant::now() + PASS_GAP;
+    while let Some(left) = end
+        .checked_duration_since(Instant::now())
+        .filter(|left| !left.is_zero())
+    {
+        ensure!(
+            !crate::mcp::cancelled(),
+            "the recording was stopped: the call was cancelled"
+        );
+        std::thread::sleep(left.min(Duration::from_millis(50)));
+    }
+    Ok(())
+}
+
 fn record_locked(opts: &RecordOptions, repo: &Path) -> Result<RecordOutcome> {
     let repo = repo.to_path_buf();
     let _record_lock = AppRecordLock::take(&repo)?;
@@ -3494,32 +3518,27 @@ fn record_locked(opts: &RecordOptions, repo: &Path) -> Result<RecordOutcome> {
     )?;
     let snapshot = PendingSnapshot::take(&repo, &config.fresh, staged.dir.join(FRESH_DIR))?;
     let base = snapshot.path();
-    let run_twice = |(_, case): &(String, Case)| -> Result<(Run, Run)> {
-        let one = run_case(
-            &config.run,
-            &repo,
-            case,
-            timeout,
-            effects,
-            base,
-            opts.sandbox,
-        )?;
-        let two = run_case(
-            &config.run,
-            &repo,
-            case,
-            timeout,
-            effects,
-            base,
-            opts.sandbox,
-        )?;
-        Ok((one, two))
+    let run_pass = || -> Result<Vec<Run>> {
+        let run = |(_, case): &(String, Case)| {
+            run_case(
+                &config.run,
+                &repo,
+                case,
+                timeout,
+                effects,
+                base,
+                opts.sandbox,
+            )
+        };
+        if effects.is_some_and(crate::effects::EffectsConfig::serial) {
+            planned.iter().map(run).collect()
+        } else {
+            par_map(&planned, stack_for(0), run).into_iter().collect()
+        }
     };
-    let runs = if effects.is_some_and(crate::effects::EffectsConfig::serial) {
-        planned.iter().map(run_twice).collect()
-    } else {
-        par_map(&planned, stack_for(0), run_twice)
-    };
+    let first = run_pass()?;
+    wait_between_passes()?;
+    let second = run_pass()?;
     let dir = staged.dir.clone();
     std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
     let mut outcome = RecordOutcome {
@@ -3537,6 +3556,8 @@ fn record_locked(opts: &RecordOptions, repo: &Path) -> Result<RecordOutcome> {
         noise: Vec::new(),
         unstable: Vec::new(),
         same_failure: None,
+        fresh_missing: None,
+        failed_examples: Vec::new(),
         timed_out: Vec::new(),
         recorded: Vec::new(),
         skipped_examples: Vec::new(),
@@ -3545,8 +3566,7 @@ fn record_locked(opts: &RecordOptions, repo: &Path) -> Result<RecordOutcome> {
     };
     let mut settled = Vec::new();
     let mut literal = Vec::new();
-    for ((name, case), runs) in planned.iter().zip(runs) {
-        let (one, two) = runs?;
+    for (((name, case), one), two) in planned.iter().zip(first).zip(second) {
         for effects in [&one.effects, &two.effects].into_iter().flatten() {
             if let Some(failure) = crate::effects::dump_failure(effects) {
                 bail!(
@@ -3588,6 +3608,46 @@ fn record_locked(opts: &RecordOptions, repo: &Path) -> Result<RecordOutcome> {
         leaked.join(", ")
     );
     outcome.same_failure = same_failure(settled.iter().map(|(_, _, rec)| rec));
+    if config.fresh.is_empty() {
+        let documented: BTreeSet<&String> = planned
+            .iter()
+            .take(counts[0])
+            .map(|(name, _)| name)
+            .collect();
+        let failed: Vec<_> = settled
+            .iter()
+            .filter(|(_, _, rec)| rec.status != Status::Code(0))
+            .map(|(name, case, rec)| {
+                let said = if rec.stderr.trim_ascii().is_empty() {
+                    &rec.stdout
+                } else {
+                    &rec.stderr
+                };
+                (*name, case, rec, String::from_utf8_lossy(said))
+            })
+            .collect();
+        outcome.failed_examples = failed
+            .iter()
+            .filter(|(name, ..)| documented.contains(name))
+            .map(|(name, ..)| (*name).clone())
+            .collect();
+        outcome.fresh_missing = crate::fresh_missing::find(
+            &repo,
+            &config.run,
+            failed
+                .iter()
+                .map(|(name, case, rec, error)| crate::fresh_missing::Failed {
+                    name,
+                    error,
+                    held: case
+                        .files
+                        .keys()
+                        .chain(rec.written.keys())
+                        .map(PathBuf::as_path)
+                        .collect(),
+                }),
+        );
+    }
     let mut meta = CaseMeta::load(&dir).unwrap_or_default().unwrap_or_default();
     meta.original = original_runtime(&repo, &config.run);
     let mut across_lines: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -3679,7 +3739,7 @@ fn literal_wildcards(case: &Case, one: &Run, two: &Run, rec: &Recorded) -> Vec<S
 }
 
 /// Parts of an environment variable's name that say its value is a secret.
-const SECRET_NAME_PARTS: [&str; 8] = [
+pub(crate) const SECRET_NAME_PARTS: [&str; 8] = [
     "SECRET",
     "TOKEN",
     "PASSWORD",
@@ -6212,6 +6272,8 @@ mod tests {
             noise: Vec::new(),
             unstable: Vec::new(),
             same_failure: None,
+            fresh_missing: None,
+            failed_examples: Vec::new(),
             timed_out: Vec::new(),
             recorded: vec!["no-args".to_string()],
             skipped_examples: Vec::new(),
@@ -7375,6 +7437,8 @@ mod tests {
             noise: Vec::new(),
             unstable: Vec::new(),
             same_failure: None,
+            fresh_missing: None,
+            failed_examples: Vec::new(),
             timed_out: Vec::new(),
             recorded: vec!["new".to_string()],
             skipped_examples: Vec::new(),

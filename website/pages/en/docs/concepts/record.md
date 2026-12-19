@@ -20,10 +20,17 @@ rust-anything record <crate> --inputs extra.jsonl
 - **Regex traps** for every function in a file that uses regexes: the Turkish dotless `ı`, the Kelvin sign, long s, Arabic-Indic digits, line separators, final sigma, zero-width joiners.
 - **The original's own tests**: `--from-tests -- <test command>` records every call the test suite makes to the unit's exported functions (TS/JS with any runner, Python with pytest or unittest, Ruby with RSpec, Minitest or any runner). The source is restored afterwards. On vercel/ms it captured 340 calls from 167 Jest tests.
 - **Your inputs**: `--inputs cases.jsonl` with one `{"fn": name, "args": [...]}` per line. Add real inputs (production samples, bug reports); the user input that breaks prod is rarely one a generator thinks of.
+- **Inputs searched for rare conditions** (TS/JS and Python): `record` notes what each condition of the original did, and changes the closest inputs to reach the outcomes nobody reached. The ones it finds are recorded and marked `"from": {"source": "search"}`. `RUST_ANYTHING_SEARCH_TIME` sets the time limit, and `0` turns the search off.
+
+Use made-up values in `--inputs`, with addresses at `example.com`: recordings are committed. `record` warns when the inputs hold what looks like an email address, a card number, a private key or an access key. It looks for those four only, so no warning does not mean there is none.
 
 Python callers pass `1` as often as `1.0`, so recording passes integral numbers as ints in every fourth Python case.
 
 Each case `record` did not generate keeps where it came from in a `from` field: the `--inputs` file and line, the test name and test file:line for `--from-tests` (Jest or Vitest test name, pytest id, unittest method, Ruby example), the seed and round of the `fuzz --keep` run that found it, or the shadow journal line for `fuzz --journal --keep`. A line without one is a generated case. `diff` shows it next to each mismatch, so a failing case leads back to the test or input that made it.
+
+## What no input reached
+
+For TS/JS and Python, `record` ends with the conditions no recorded input decided one way, with their place in the source. The port is not compared there. Add an input with `--inputs` that gets there, or check that part by hand. `gate` repeats the list. An empty list does not mean the port is complete. The limits of the search are in [Inputs and values](https://github.com/erkamyaman/rust-anything/blob/main/docs/inputs.md#inputs-for-conditions-no-input-reached).
 
 ## Classes: every state
 

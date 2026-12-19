@@ -119,7 +119,7 @@ Gate passed.
 
 [Örneği sıfırdan çalıştırın](examples/first-port.md), ajan olmadan. Yukarıdaki alıntılar iki kayıtlı çağrıyı ve tek bir gate çalıştırmasındaki 100 ek karşılaştırmayı gösteriyor.
 
-**Geçmek ne anlama gelir.** `diff`, port'u seçilen kurallar altında kayıtla karşılaştırır. Geçen bir `gate`, port'un davranış, derleme kalitesi ve testler için yapılandırılmış kontrolleri geçtiği anlamına gelir. Desteklenen yerlerde `gate` yeni girdileri de dener. Raporda [kabul edilmiş farkları, bilinen hataları ve atlanan girdileri](how-it-works.md#what-loosens-a-verdict) kontrol edin. Test edilmemiş girdiler yine de farklı davranabilir.
+**Geçmek ne anlama gelir.** `diff`, port'u seçilen kurallar altında kayıtla karşılaştırır. Geçen bir `gate`, port'un davranış, derleme kalitesi ve testler için yapılandırılmış kontrolleri geçtiği anlamına gelir. Desteklenen yerlerde `gate` yeni girdileri de dener. Raporda [kabul edilmiş farkları, bilinen hataları ve atlanan girdileri](how-it-works.md#what-loosens-a-verdict) kontrol edin. Geçtiğinde ilk satırı, bu testlerin göstermediklerini söyler; örneğin kaydedilen hiçbir çağrının ulaşmadığı bir hata yolu. Test edilmemiş girdiler yine de farklı davranabilir.
 
 `rust-anything coverage rust/check-rs` ile [kaydın neyi kaçırdığını kontrol edin](verification-confidence.md). Kanıtı gözden geçirmek için `rust-anything confidence rust/check-rs` çalıştırın.
 

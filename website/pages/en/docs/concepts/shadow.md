@@ -36,6 +36,8 @@ Four languages have no shadow module yet, and `shadow` stops with what to do ins
 
 `RUST_ANYTHING_UNIT_<NAME>=original` sends one unit to the original before the mode is read, in every shadow but C: the Java classes read it, and so do the TS, Python, Go and Ruby modules.
 
+While a TS/JS or Python unit is switched on with `enable`, there is nothing to compare: the shadow leaves those calls out of `calls`, counts them as `alreadyRust` (`already_rust` in Python) and says so once per function. Run `disable` first.
+
 The public API does not change. Callers import the same functions, or the shadow module in their place; a C shadow is compiled and linked into the build.
 
 ## Mirror with limits (TS/JS and Python)

@@ -2608,6 +2608,13 @@ pub const INT_BEYOND_I64: &str = "int-beyond-i64";
 /// being the port's result as `diff --json` prints it, or `{"fn", "when", "reason"}` for a class
 /// of inputs (see [`INT_BEYOND_I64`]). An entry without a reason is refused.
 pub fn known_diffs(crate_dir: &Path) -> Result<Vec<Value>> {
+    Ok(known_diffs_at(crate_dir)?
+        .into_iter()
+        .map(|(_, entry)| entry)
+        .collect())
+}
+
+pub(crate) fn known_diffs_at(crate_dir: &Path) -> Result<Vec<(usize, Value)>> {
     let path = crate_dir.join(KNOWN_DIFFS);
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
@@ -2663,7 +2670,7 @@ pub fn known_diffs(crate_dir: &Path) -> Result<Vec<Value>> {
             path.display(),
             i + 1
         );
-        entries.push(entry);
+        entries.push((i + 1, entry));
     }
     Ok(entries)
 }

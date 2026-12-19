@@ -32,6 +32,10 @@ cannot fall back to the original, and fails on a case that differs; the printed 
 `Verified: all N recorded cases ...`, or `Not verified: ...` when there are no recorded cases or no
 binary for this machine. A wheel is not built or run by `package`; its note says so.
 
+The notes also name the exports of the original that the package does not have: functions and
+classes kept in the original, others the crate never mentions, and constants (TS/JS and Python).
+Someone who replaces the original package with this one has to import those from the original.
+
 ## Python (PyO3)
 
 A self-contained maturin project: `pyproject.toml`, a copy of the crate (`Cargo.toml` with an

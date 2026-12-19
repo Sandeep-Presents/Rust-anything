@@ -1543,6 +1543,20 @@ pub fn index_cjs(m: &Manifest, api: &PortApi) -> String {
     )
 }
 
+pub fn whole_module_cjs(m: &Manifest) -> &'static str {
+    if m.exports.iter().any(|f| f.whole_module) {
+        "{\n  const inner = module.exports.default\n  \
+         const whole = function (...args) { return inner.apply(this, args) }\n  \
+         for (const key of ['name', 'length']) \
+         Object.defineProperty(whole, key, { value: inner[key], configurable: true })\n  \
+         for (const [key, value] of Object.entries(module.exports)) \
+         Object.defineProperty(whole, key, { value, writable: true, enumerable: true, configurable: true })\n  \
+         module.exports = whole\n}\n"
+    } else {
+        ""
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct CompileOnce {
     pub function: PortFn,

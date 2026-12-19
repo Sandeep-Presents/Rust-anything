@@ -15,6 +15,9 @@ Done means `gate` passes. It checks:
 - `unsafe` only with `// SAFETY:` comments, and nothing `unimplemented!`;
 - `anneal`: for a crate that keeps `unsafe`, what [Anneal](#anneal) proved about it, a warning unless `gate-settings.json` sets `"anneal": "require"`;
 - a recorded failing case for every place the original fails on purpose (`throw`, `raise`, an `error` result). Add one with `record --inputs` when gate names it;
+- `error cases`: a warning for each error path of the original that no recorded call reached, with its file and line and an input to start from (TS/JS and Python);
+- `side effects`: a warning that names the original's direct calls that change a file, use the network or start a program (TS/JS and Python). A port that skips one still passes, so check it by hand;
+- `function results`: only the name of a returned function is recorded. Inside a returned object that is a warning; when the whole result is a function, the gate fails;
 - no `unwrap`, `expect` or `panic!` in a function whose original returns an error. Return `Err`; for a state the original also treats as impossible, a `// INFALLIBLE: <why>` comment;
 - the port at most 3x the original's lines (plus 50 lines for imports and signatures), unless the user allowed the unit more with a `[[size]]` decision and its ADR;
 - the module builds, and every export is present;
@@ -29,7 +32,7 @@ Done means `gate` passes. It checks:
 - `known failures`: a case listed in `known-failures.txt` that now passes, or entries added since the last passing gate (until `--accept-known-failures N`). With no tests baseline, as on a fresh clone or in CI, every listed entry counts as new and the check fails closed until explicitly accepted;
 - `budgets`: the performance budgets in `gate-settings.json`, checked against the last `bench` of the same port version;
 - `stdlib copies`: hand-written copies of standard-library routines the original calls, listed as notes, or failing with `"block_stdlib_copies": true` in `gate-settings.json`;
-- a recorded case for every export, or a waiver ([coverage](/docs/concepts/coverage)); the line count next to it is information only;
+- a recorded case for every export, or a waiver ([coverage](/docs/concepts/coverage)); the line count next to it is information only. For TS/JS and Python the line also names conditions of the original that [no recorded input reached](/docs/concepts/record#what-no-input-reached). A waiver holds for the code it was made on: when the function changes, the item opens again;
 - `lifted`: after [`app lift`](/docs/whole-apps/lift) the unit has no bindings, so `build`, `api` and `behavior` do not run and gate lists what it ran instead. `app replay` checks the behavior. The check fails while `rust/app` can still hand cases to the original;
 - `lockfile` and `advisories` (warnings only): reported in gate output without failing the gate.
 
@@ -40,12 +43,15 @@ Each failed check carries a `fix`: run that first. An option that would loosen a
 A gate can pass with checks that did not run, so it ends with what is known:
 
 ```
-Matches the original on everything tried.
+Matches the original on everything tried. Not shown by these tests: 1 error path (levy at src/ledger.ts:5).
   tested    200 recorded calls, 150 new inputs
+  unknown   1 error path (levy at src/ledger.ts:5): no recorded call reached it
   unknown   bench budgets for 1 function: not timed
   rests on  float tolerance 1e-9
 This is a test result, not a proof. Other inputs may differ.
 ```
+
+The first line names up to three things the tests did not show. Read them before you switch a port on.
 
 `gate --json` has the same in `answer`, `say` and `claims`. Each claim names its level: `tested` means compared on particular inputs, `unknown` means it did not run. `--summary-file FILE` appends the answer as Markdown, for example to `$GITHUB_STEP_SUMMARY`; the file must be outside the crate.
 

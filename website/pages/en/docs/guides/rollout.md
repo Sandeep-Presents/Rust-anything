@@ -17,6 +17,10 @@ Shopify moved its storefront from Ruby to Rust shop by shop, through routing rul
 
 <!-- include: docs/rollout.md#every-move-is-an-undoable-rule -->
 
+## Data a rollback does not cover
+
+<!-- include: docs/rollout.md#data-a-rollback-does-not-cover -->
+
 ## Pin each session to one side
 
 <!-- include: docs/rollout.md#pin-each-session-to-one-side -->

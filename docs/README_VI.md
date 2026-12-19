@@ -119,7 +119,7 @@ Gate passed.
 
 [Chạy ví dụ từ đầu](examples/first-port.md) mà không cần agent. Các đoạn trích ở trên cho thấy hai lời gọi đã ghi và 100 phép so sánh bổ sung từ một lần chạy gate.
 
-**Qua nghĩa là gì.** `diff` so sánh bản port với bản ghi theo các quy tắc đã chọn. Một `gate` qua nghĩa là bản port đã vượt qua các bước kiểm tra đã cấu hình về hành vi, chất lượng build và test. Ở những nơi được hỗ trợ, `gate` còn thử các đầu vào mới. Hãy xem báo cáo để biết [các khác biệt được chấp nhận, lỗi đã biết và đầu vào bị bỏ qua](how-it-works.md#what-loosens-a-verdict). Những đầu vào chưa được kiểm thử vẫn có thể hành xử khác.
+**Qua nghĩa là gì.** `diff` so sánh bản port với bản ghi theo các quy tắc đã chọn. Một `gate` qua nghĩa là bản port đã vượt qua các bước kiểm tra đã cấu hình về hành vi, chất lượng build và test. Ở những nơi được hỗ trợ, `gate` còn thử các đầu vào mới. Hãy xem báo cáo để biết [các khác biệt được chấp nhận, lỗi đã biết và đầu vào bị bỏ qua](how-it-works.md#what-loosens-a-verdict). Khi đạt, dòng đầu tiên nêu những gì các kiểm thử này chưa cho thấy, chẳng hạn một nhánh lỗi mà không lệnh gọi nào đã ghi chạm tới. Những đầu vào chưa được kiểm thử vẫn có thể hành xử khác.
 
 [Kiểm tra những gì bản ghi đã bỏ sót](verification-confidence.md) bằng `rust-anything coverage rust/check-rs`. Chạy `rust-anything confidence rust/check-rs` để xem lại bằng chứng.
 

@@ -273,7 +273,45 @@ fn others(root: &Path, lang: Lang, file: &str, function: &str) -> Result<Vec<Str
         .collect())
 }
 
+fn without_local_paths(text: &str, root: &Path, home: Option<&Path>) -> String {
+    let mut out = text.to_string();
+    for (folder, short) in [(Some(root), "."), (home, "~")] {
+        let Some(folder) = folder.filter(|f| f.parent().is_some()) else {
+            continue;
+        };
+        for full in [Some(folder.to_path_buf()), folder.canonical().ok()]
+            .into_iter()
+            .flatten()
+        {
+            let full = full.to_string_lossy();
+            let mut kept = String::with_capacity(out.len());
+            let mut rest = out.as_str();
+            while let Some(at) = rest.find(&*full) {
+                let after = &rest[at + full.len()..];
+                kept.push_str(&rest[..at]);
+                let before = kept
+                    .rsplit(|c: char| c.is_whitespace() || "\"'`=:,;()[]{}".contains(c))
+                    .next()
+                    .unwrap_or_default();
+                let inside = before.contains('/') && before.contains(|c| c != '/');
+                let whole = !inside
+                    && !after.starts_with(|c: char| c.is_alphanumeric() || "-_.".contains(c));
+                kept.push_str(if whole { short } else { &full });
+                rest = after;
+            }
+            kept.push_str(rest);
+            out = kept;
+        }
+    }
+    out
+}
+
 pub fn task(crate_dir: &Path, pick: &Pick, command: &[String]) -> String {
+    let root = crate_dir
+        .parent()
+        .and_then(Path::parent)
+        .unwrap_or(crate_dir);
+    let local = |text: &str| without_local_paths(text, root, std::env::home_dir().as_deref());
     let batch = pick.batch.as_ref().map_or_else(String::new, |spec| {
         let function = spec.split(':').next().unwrap_or(&pick.function);
         format!(
@@ -318,8 +356,13 @@ pub fn task(crate_dir: &Path, pick: &Pick, command: &[String]) -> String {
         file = pick.file,
         line = pick.line,
         pct = pick.total_pct,
-        command = command.join(" "),
-        dir = crate_dir.display(),
+        command = local(&command.join(" ")),
+        dir = crate_dir
+            .strip_prefix(root)
+            .map_or_else(
+                |_| local(&crate_dir.to_string_lossy()),
+                |dir| dir.to_string_lossy().replace('\\', "/"),
+            ),
     )
 }
 
@@ -571,6 +614,9 @@ pub fn go_with_repeat_stop(opts: &Options, stop_on_repeat: bool) -> Result<Outco
             threw: recorded.errors,
         };
         say(&mut steps, recorded_line(&facts));
+        if let Some(found) = &recorded.personal_data {
+            say(&mut steps, format!("warning: {}", found.warning));
+        }
     } else {
         // A recording kept from an earlier run is believed only while it is the one `record`
         // wrote: a missing fingerprint file or an edited case is not "kept", it is refused.
@@ -1825,6 +1871,7 @@ mod tests {
                 ms: pct,
                 calls: None,
             }],
+            above: None,
             advice: "Hot, outside the analyzed units.".into(),
             portable: unit,
             js_only: None,
@@ -1848,6 +1895,7 @@ mod tests {
             child_pct: 0.0,
             child_processes: Vec::new(),
             source_maps: Vec::new(),
+            nesting: crate::profile::nesting::Nesting::unproven(Lang::Python),
         }
     }
 
@@ -2422,6 +2470,48 @@ mod tests {
     fn crate_names_follow_the_function() {
         assert_eq!(crate_name("fuzzyScore"), "fuzzy-score-rs");
         assert_eq!(crate_name("dedupe_names"), "dedupe-names-rs");
+    }
+
+    #[test]
+    fn the_task_file_names_no_folder_of_this_machine() {
+        let home = std::env::home_dir().unwrap();
+        let root = home.join("work").join("shop");
+        let pick = Pick {
+            function: "score".into(),
+            file: "src/score.ts".into(),
+            line: 3,
+            total_pct: 60.0,
+            batch: None,
+            caller: None,
+            why: String::new(),
+        };
+        let command = [
+            "node".to_string(),
+            root.join("bench.mjs").display().to_string(),
+            home.join("data.json").display().to_string(),
+        ];
+        let text = task(&root.join("rust").join("score-rs"), &pick, &command);
+        assert!(!text.contains(&*home.to_string_lossy()), "{text}");
+        assert!(text.contains("of this crate (rust/score-rs)"), "{text}");
+        assert!(text.contains("node ./bench.mjs ~/data.json"), "{text}");
+    }
+
+    #[test]
+    fn only_whole_folder_names_are_shortened_in_the_task() {
+        let short =
+            |text: &str| without_local_paths(text, Path::new("/w/shop"), Some(Path::new("/h/ann")));
+        assert_eq!(
+            short("/w/shop/a /w/shop-old/b /h/ann/c /h/anna/d"),
+            "./a /w/shop-old/b ~/c /h/anna/d"
+        );
+        assert_eq!(
+            short("/mnt/h/ann/x -I/h/ann/lib --out=/h/ann/o file:///h/ann/f"),
+            "/mnt/h/ann/x -I~/lib --out=~/o file://~/f"
+        );
+        assert_eq!(
+            without_local_paths("node /a/b", Path::new("/"), Some(Path::new("/"))),
+            "node /a/b"
+        );
     }
 
     #[test]

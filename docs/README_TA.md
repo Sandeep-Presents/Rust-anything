@@ -119,7 +119,7 @@ Gate passed.
 
 Agent இல்லாம [இந்த example-ஐ ஆரம்பத்துல இருந்து run பண்ணுங்க](examples/first-port.md). மேல இருக்கற excerpts ரெண்டு recorded calls-ஐயும், ஒரு gate run-ல நடந்த 100 கூடுதல் comparisons-ஐயும் காட்டுது.
 
-**Pass-னா என்ன அர்த்தம்.** `diff` தேர்ந்தெடுத்த rules-படி port-ஐ recording கூட ஒப்பிடும். `gate` pass ஆனா, behavior, build quality, tests-க்கான configured checks-ஐ port கடந்துடுச்சுன்னு அர்த்தம். Support இருக்கற இடத்துல, `gate` புது inputs-ஐயும் try பண்ணும். Report-ல [accept பண்ண differences, தெரிஞ்ச failures, skip ஆன inputs](how-it-works.md#what-loosens-a-verdict)-ஐ check பண்ணுங்க. Test பண்ணாத inputs இன்னும் வேற மாதிரி behave பண்ணலாம்.
+**Pass-னா என்ன அர்த்தம்.** `diff` தேர்ந்தெடுத்த rules-படி port-ஐ recording கூட ஒப்பிடும். `gate` pass ஆனா, behavior, build quality, tests-க்கான configured checks-ஐ port கடந்துடுச்சுன்னு அர்த்தம். Support இருக்கற இடத்துல, `gate` புது inputs-ஐயும் try பண்ணும். Report-ல [accept பண்ண differences, தெரிஞ்ச failures, skip ஆன inputs](how-it-works.md#what-loosens-a-verdict)-ஐ check பண்ணுங்க. Pass ஆனா, இந்த tests எதைக் காட்டலைன்னு முதல் வரி சொல்லும், உதாரணமா record பண்ண எந்த call-உம் போகாத ஒரு error path. Test பண்ணாத inputs இன்னும் வேற மாதிரி behave பண்ணலாம்.
 
 `rust-anything coverage rust/check-rs` மூலமா [recording எதை miss பண்ணுச்சுன்னு check பண்ணுங்க](verification-confidence.md). Evidence-ஐ review பண்ண `rust-anything confidence rust/check-rs` run பண்ணுங்க.
 

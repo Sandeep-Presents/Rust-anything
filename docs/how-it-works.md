@@ -54,7 +54,7 @@ analyze --whole-app ──> app record ──> app front-door ──> per unit: 
 | 0. Profile | `rust-anything profile <repo> -- node bench.mjs` | Runs a real workload under the language's profiler (node, cProfile, `go test` pprof, JFR, a Ruby tracer): hot functions by inclusive time, their callers, and which loops to batch; flags code that is already compiled (numba, Cython, JAX), where Rust gains little, and time spent waiting (child processes, and in Python sleeps, sockets, locks, queues and thread joins), which porting does not shorten; it says how long the run was and warns when it is short, and a function under 5% of the run, or any function of a run under 100 ms, is not advised as "port it" |
 | 1. Plan | `rust-anything analyze <repo>` | Units, port order, risks with `file:line`, bridge per unit, dependency-to-crate fit, best first ports with why each was picked, the public API; the published code by default, `--package`, `--include`, `--exclude` to choose; `--whole-app` adds entry points and shape, every dependency (imported or declared) with its crate, pieces (units that import each other move together) and numbered decisions with a recommended answer |
 | 2. Bridge | `rust-anything bridge <repo> <unit>` | Crate with the bindings (`lib.rs`, plus the wrapper the source language loads) and stubs to port (`port.rs`); `--batch fn:param` adds a class that keeps many `param` values in Rust; `--as-json T` bridges a type parameter the app only fills with data as JSON values |
-| 3. Record | `rust-anything record <crate>` | Runs the original on generated edge cases (non-ASCII, emoji, `-0`, `NaN`, ints where floats are expected, ...) and on every semantic trap in every parameter (string length and case, signed division, overflow edges, float printing, map and sort order), for TS/JS and Python also on inputs around the constants in the source ([what is drawn](inputs.md)), and saves `cases.jsonl`; a string argument of an `--inputs` case that holds JSON, or base64 or base64url JSON, also gets cases with each inner value changed and encoded back the same way (dates in the shapes JS, Python and others parse, numbers, strings); `--from-tests -- npx jest` (or `-- pytest`) also records every call the original's own test suite makes; `--float-tolerance 1e-9` lets floats match within that share for numeric code; `--pin-clock` (TS/JS with napi, Python) sets `TZ=UTC` for the original and the port and fixes the clock and random numbers during record and diff (`Date.now()`, `new Date()`, `Math.random` in JS; `time.time()`, `time.time_ns()`, `datetime.now()`/`today()`, `datetime.utcnow()`, `date.today()` and `random` in Python), and `src/port/pinned.rs` gives the port the same ones (`pinned::now_ms()`, `pinned::now_secs()`, `pinned::random()` for `random.random()`, and `pinned::randbelow()`/`getrandbits()` for `randint`, `randrange`, `choice` and `shuffle`). For TS/JS, Python, Ruby, Go, Java, Kotlin, PHP and C# functions it also keeps what each call did besides returning: the arguments after it (`args_after`, only when they changed) and what it wrote to standard output (`stdout`), marked `"post": true` ([What a call is compared on](#what-a-call-is-compared-on)); a TS/JS or Python class is explored: every method is called in every state the class reaches, and each transition is recorded followed by the calls that tell the state it reaches from every other state (`--explore-states`, `--explore-depth`; [Every state of a class](#every-state-of-a-class)). It prints, per function, its cases, how many threw and its three most frequent errors, and warns about a function that threw on more than a third of its cases. `recorded-from.json` keeps the command line and the folder it ran from (`invocation`), the runtime (for TS/JS also V8, ICU, Unicode, tz and CLDR versions and the `Intl` locale), the time zone and the locale variables; `record --again <crate>` runs that command again; each case it did not generate keeps where it came from in a `from` field (the `--inputs` file and line, the test name and file:line for `--from-tests`, which also captures Ruby suites with `-- bundle exec rspec`, or the `fuzz` seed and round) |
+| 3. Record | `rust-anything record <crate>` | Runs the original on generated edge cases (non-ASCII, emoji, `-0`, `NaN`, ints where floats are expected, ...) and on every semantic trap in every parameter (string length and case, signed division, overflow edges, float printing, map and sort order), for TS/JS and Python also on inputs around the constants in the source ([what is drawn](inputs.md)) and on inputs found for conditions no other input reached ([how](inputs.md#inputs-for-conditions-no-input-reached)), names the conditions that stay unreached, and saves `cases.jsonl`; a string argument of an `--inputs` case that holds JSON, or base64 or base64url JSON, also gets cases with each inner value changed and encoded back the same way (dates in the shapes JS, Python and others parse, numbers, strings); `--from-tests -- npx jest` (or `-- pytest`) also records every call the original's own test suite makes; `--float-tolerance 1e-9` lets floats match within that share for numeric code; `--pin-clock` (TS/JS with napi, Python) sets `TZ=UTC` for the original and the port and fixes the clock and random numbers during record and diff (`Date.now()`, `new Date()`, `Math.random` in JS; `time.time()`, `time.time_ns()`, `datetime.now()`/`today()`, `datetime.utcnow()`, `date.today()` and `random` in Python), and `src/port/pinned.rs` gives the port the same ones (`pinned::now_ms()`, `pinned::now_secs()`, `pinned::random()` for `random.random()`, and `pinned::randbelow()`/`getrandbits()` for `randint`, `randrange`, `choice` and `shuffle`). For TS/JS, Python, Ruby, Go, Java, Kotlin, PHP and C# functions it also keeps what each call did besides returning: the arguments after it (`args_after`, only when they changed) and what it wrote to standard output (`stdout`), marked `"post": true` ([What a call is compared on](#what-a-call-is-compared-on)); a TS/JS or Python class is explored: every method is called in every state the class reaches, and each transition is recorded followed by the calls that tell the state it reaches from every other state (`--explore-states`, `--explore-depth`; [Every state of a class](#every-state-of-a-class)). It prints, per function, its cases, how many threw and its three most frequent errors, and warns about a function that threw on more than a third of its cases. `recorded-from.json` keeps the command line and the folder it ran from (`invocation`), the runtime (for TS/JS also V8, ICU, Unicode, tz and CLDR versions and the `Intl` locale), the time zone and the locale variables; `record --again <crate>` runs that command again; each case it did not generate keeps where it came from in a `from` field (the `--inputs` file and line, the test name and file:line for `--from-tests`, which also captures Ruby suites with `-- bundle exec rspec`, or the `fuzz` seed and round) |
 | 3. Cases | `rust-anything cases <crate>` | What the recording holds: per function, its cases, how many threw and the errors thrown most; `--stats` adds the kinds of each argument and of the items of array arguments, the kinds of the results, the error classes and where each codec marker (`$utf16`, `$num`, ...) appears; it counts each function's cases by source (generated, inputs, tests, fuzz, shadow), and `--minimize` lists the cases that add nothing new (exact duplicates, and generated cases whose argument shapes and outcome another case has), which `--minimize --write` drops while keeping the recording trusted |
 | 3. Explore | `rust-anything explore <crate>` | Lists every state a TS/JS or Python class of the unit reaches, each by its shortest call sequence with its fields, the transitions and new states each method has, the states where every call throws and the pairs of states no call tells apart; `--dot` writes the state graph for Graphviz to a new file, `--json` all of it. Changes nothing: `record` records the same exploration |
 | 3. Build | `rust-anything build <crate>` | Builds the Rust side: `.node`, wasm package, Python extension or shared library |
@@ -63,13 +63,30 @@ analyze --whole-app ──> app record ──> app front-door ──> per unit: 
 | 3. Bench | `rust-anything bench <crate>` | Times the recorded cases on the original and on Rust, bridge included |
 | 3. Profile the port | `rust-anything profile --hotpath <crate>` | Replays the recorded cases through the port in Rust, without the bridge, with [hotpath](https://hotpath.rs) measuring every function of `port.rs` and `port/`: calls, average, p95 and inclusive total time, and the bytes each function allocates itself. It builds an instrumented copy in `target/hotpath` and leaves the crate as it is. Async functions, and functions whose parameter types cannot be built from the recorded JSON (no serde `Deserialize`), are listed as not replayed; cases whose arguments do not decode, name no replayed function, or panic are counted apart |
 | 3. Bench | `rust-anything bench <crate>` | Times the recorded cases on the original and on Rust, bridge included; notes a recording made under another runtime; saves the rows in `.rust-anything/last-bench.json`, which `gate` checks the budgets in `gate-settings.json` against |
-| 4. Shadow | `rust-anything shadow <crate>` | Drop-in that runs both, returns the original's result, reports mismatches; `RUST_ANYTHING_MODE=old\|shadow\|new` in TS, Python, Go and Ruby, `-Drust-anything.mode=old\|shadow\|new` in Java and Kotlin, and no switch at all in C, whose shadow always returns the original's result. Not for PHP, C#, PowerShell and Swift: `shadow` refuses them and says what to do instead. For TS/JS and Python, `--sample 0.1` compares a share of calls, `--until YYYY-MM-DD` stops comparing after that UTC day, `--side-effects send,charge` runs those exports on the original alone, and `RUST_ANYTHING_SHADOW_JOURNAL=<file>` appends each mismatching function call to that file for `fuzz --journal` (a class method or constructor mismatch is printed, not journaled) |
+| 4. Shadow | `rust-anything shadow <crate>` | Drop-in that runs both, returns the original's result, reports mismatches; `RUST_ANYTHING_MODE=old\|shadow\|new` in TS, Python, Go and Ruby, `-Drust-anything.mode=old\|shadow\|new` in Java and Kotlin, and no switch at all in C, whose shadow always returns the original's result. Not for PHP, C#, PowerShell and Swift: `shadow` refuses them and says what to do instead. For TS/JS and Python, `--sample 0.1` compares a share of calls, `--until YYYY-MM-DD` stops comparing after that UTC day, `--side-effects send,charge` runs those exports on the original alone, and `RUST_ANYTHING_SHADOW_JOURNAL=<file>` appends each mismatching function call to that file for `fuzz --journal` (a class method or constructor mismatch is printed, not journaled). Calls to a TS/JS or Python unit that `enable` has switched on are not compared: they are counted as `alreadyRust` (`already_rust` in Python), so run `disable` first |
 | 5. Gate | `rust-anything gate <crate>` | fmt, clippy `-D warnings`, tests, `unsafe` audit (and, for a crate that keeps `unsafe`, an [Anneal](#what-gate-refuses-to-count) line, a warning unless `gate-settings.json` requires it), nothing unported, a recorded failing case for every error path of the original, no `unwrap`/`expect`/`panic!` where the original returns an error (unless marked `// INFALLIBLE: <why>`), build, API, behavior (no `known-diffs.jsonl` entry that no longer differs), held-out inputs (fresh ones from a new seed and recorded arguments with one change each, `--held-out-cases N`, `0` turns it off; see [What gate refuses to count](#what-gate-refuses-to-count)), a recording that is neither stale (the original or a file it imports changed since `record`) nor altered (a recorded case edited or removed; cases `fuzz --keep` appended are fine), nor missing its `recorded-from.json` (that fails closed), nor smaller than at the last passing gate, nor short of inputs `record` could not record, `accepted diffs` (known differences added since the last pass, or more than a tenth of the cases), `runtime` (the port runs, loads or links something outside itself), `spawns` (the port's own Rust starts another program), size (no more than 3x the original's lines plus 50, or the `max` a [size decision](#a-larger-port-by-decision) allows the unit), and the [cheat guard](#what-gate-refuses-to-count). It also reports coverage (how many of the original's lines the recorded cases ran, for TS/JS and Python), and only warns, without failing, about a missing or out-of-date `Cargo.lock` and about advisories from `cargo deny` or `cargo audit` when one is installed. It notes, without failing, a recording made under another runtime or in another time zone than the run's (`TZ`, or the machine's zone where `TZ` is unset), and a TS/JS unit that reads local time, whose recorded cases all ran in one zone. It also fails on a case in `known-failures.txt` that now passes, on a missing tests baseline after a passing gate, and on a missed budget in `gate-settings.json`; it lists hand-written copies of standard-library routines; `gate --history` prints passing, known-failing and failing counts of the last runs |
 | Selftest | `rust-anything selftest` | Checks the checking: plants wrong ports and tampers with a recording of a tiny built-in original in a scratch folder, and requires `diff` or `gate` to refuse each one and to pass a correct port; prints each planted bug and whether it was caught ([Does the checking work?](#does-the-checking-work)) |
 | 6. Switch | `rust-anything enable <crate>` / `disable <crate>` | Turns a gated TS/JS, Python or PowerShell port on for every caller, and off again byte for byte ([Switch a port on and off](#switch-a-port-on-and-off)) |
-| 7. Report | `rust-anything report <crate>` | `report/REPORT.md` and `report/card.svg` for a pull request: recorded cases matched, speedup from `bench`, fallback rate, on or off, the machine and its cores |
+| 7. Report | `rust-anything report <crate>` | `report/REPORT.md` and `report/card.svg` for a pull request: recorded cases matched, speedup from `bench`, fallback rate, on or off, the machine and its cores. Accepted differences are listed by hash and by line in `known-diffs.jsonl`, without their input |
 | Cache | `rust-anything clean` | Removes the build folder every port and bridge shares ([One build cache](#one-build-cache)) |
 | Agents | `rust-anything setup` | Registers the MCP server (`rust-anything mcp`, every step as a tool) and the workflow skill ([`skills/rust-anything/SKILL.md`](../skills/rust-anything/SKILL.md)) with your coding agents |
+
+### Can two shares be added?
+
+A function's share includes the functions it calls. If `parse` runs inside `load`, adding both counts
+`parse` twice. `profile --json` answers this for Python:
+
+- `nesting.status` is `complete`: `hot[].above` lists every hot function that can be on the stack
+  above this one. Two functions that do not list each other never ran inside each other, so their
+  shares add up.
+- `nesting.status` is `unknown`: do not add shares. `reason` says why: the run started threads,
+  forked, loaded greenlet, changed the profiler, or has calls without a recorded caller.
+- No `nesting` field: the report comes from an older version. Treat it as unknown.
+
+Other languages and imported pprof files are always `unknown`. `above` is a list of what is possible,
+so two functions that share a helper can look nested when they never were. It covers the run you
+profiled: another input can take another path. Native code that starts its own threads is not
+detected.
 
 ### Check one boundary in two jobs
 
@@ -409,7 +426,7 @@ Every way to switch, in one place:
 
 | What | On | Off |
 | --- | --- | --- |
-| A TS/JS, Python or PowerShell unit, in place | `rust-anything enable <crate>`: one marked block in each original file rebinds the ported functions to the Rust module, so every caller gets Rust and no import changes. It refuses while a recorded case differs (`--force` skips that check); `go` runs it only after diff and gate pass | `rust-anything disable <crate>`: removes exactly the lines `enable` added, so the files are byte for byte what they were |
+| A TS/JS, Python or PowerShell unit, in place | `rust-anything enable <crate>`: one marked block in each original file rebinds the ported functions to the Rust module, so every caller gets Rust and no import changes. It refuses while a recorded case differs, and when the last `gate` of this port failed on `behavior`, `batch`, `canary` or `held-out` (`--force` goes past both; with `--only` or `--partial` the failed gate is a note); `go` runs it only after diff and gate pass | `rust-anything disable <crate>`: removes exactly the lines `enable` added, so the files are byte for byte what they were. It refuses when the block was edited or lost a marker line, and names the line |
 | That unit, for one run | (on by default once enabled) | `RUST_ANYTHING_UNIT_<NAME>=original` (`<NAME>` is the crate name without `-rs`, upper case, with `-` and any other character that is not a letter or digit written as `_`: `dedupe-rs` gives `RUST_ANYTHING_UNIT_DEDUPE`, `fast-slug-rs` gives `RUST_ANYTHING_UNIT_FAST_SLUG`), or `RUST_ANYTHING_MODE=old` for every unit |
 | A unit with a shadow module (TS, Python, Go, Ruby, Java, Kotlin) | Import it where the app imported the original (Java and Kotlin: call the generated `<Class>Shadow` classes in place of the originals); `RUST_ANYTHING_MODE=new` runs only Rust (Java and Kotlin: `-Drust-anything.mode=new`) | `RUST_ANYTHING_MODE=old` (Java and Kotlin: `-Drust-anything.mode=old`); the default, `shadow`, returns the original's result and compares Rust |
 | A C unit, in Rust alone | Build the crate without `--features shadow` (`cargo build --release`), since a shadow build exports only the `rust_anything_` names, then link `target/release/lib<lib>.a` (or the `.so`) in place of the C objects (`<lib>` is the crate name with `-` written as `_`: `dedupe-rs` gives `libdedupe_rs.a`) | Link the C objects again |
@@ -418,10 +435,20 @@ Every way to switch, in one place:
 | An installed package (`package`) | The platform's binary | `RUST_ANYTHING_MODE=old` runs the original it depends on |
 
 The `enable` block names the crate by a path relative to the source file, so it holds no path
-of your machine, and it falls back to the original when the module does not load (with
-`RUST_ANYTHING_MODE=new` that is an error instead). `record`, `diff`, `bench` and `fuzz` set the
+of your machine, and the whole unit falls back to the original when the module does not load or, for
+TS/JS and Python, lacks one of the functions switched on (with `RUST_ANYTHING_MODE=new` that is an
+error instead). While the
+block is there, an edit to one of those functions in the original has no effect: change the port too,
+or `disable` the unit first. `map --check` says when an original changed. A block written by 6.3 or
+earlier has no check for a missing function; `enable` again replaces it. `record`, `diff`, `bench` and `fuzz` set the
 unit's switch to `original` for the original's side, so an enabled unit is still measured
 against the original.
+
+In a CommonJS file the block rebinds the local function an export names (`function slug() {..}`
+with `module.exports = slug`). An export with no name of its own, such as
+`module.exports = function (..) {..}`, cannot be rebound: `enable` leaves it in the original and
+says why, and refuses when nothing is left to switch. Name the function first, or import the
+`shadow` module instead.
 
 Every switch is logged. `enable`, `disable`, `app wire`, `app lift` and `go` (when it switches a
 unit on) append a line to `rust/audit.jsonl`, and so does every `gate`, passed or failed: the time
@@ -462,6 +489,20 @@ and keeps `owners.json` and `owners.lock`, so a build running at the time keeps 
   functions that take or return functions, generators and iterators, `instanceof` checks,
   generics (`--as-json T` bridges one the app only fills with data), and values whose types (followed through imports, re-exports and `extends`) hold
   functions. `--keep "name: reason"` keeps more, e.g. code that depends on `Intl` data.
+- No export of a TS/JS or Python original goes missing without a word. `bridge` compares what it
+  read with the export list of `obligations`: a function or class it cannot port
+  (`exports.cached = memo(fn)`, a CommonJS class, a re-export) stays in the original with the
+  reason, constants are named in one note (`left_out` in the MCP result), and a place it cannot
+  list (`exports[key] = ..`, `export * from` a package) is reported as unknown. `gate` adds a note,
+  not a failure, for an export the manifest does not mention, and `package` names what the
+  installed package will not have. For a folder unit, `gate` and `package` read only the files the
+  manifest names. For the other languages `bridge` says which exports its list leaves out.
+- CommonJS exports are read in these forms: `module.exports = name`, `= function (..) {..}`,
+  `= (..) => ..` and `= { a, b: c, d() {..} }`, `module.exports.name = ..`, `exports.name = ..`,
+  `exports["name"] = ..`, `exports = module.exports = ..`, and properties set on the function or
+  object that becomes `module.exports` (`which.sync = whichSync`). A module that is itself a function is
+  the export `default`, and the generated `index.cjs` is that function, with the other exports as
+  its properties. A CommonJS function that uses `this` stays in JS.
 - TS types map to Rust types, with type aliases resolved through imports and parameter types
   inferred from default values; structured values cross as a generated binary wire (JSON only
   as a fallback for shapes the wire does not model). A `Date` inside a wire value goes as its time
@@ -910,11 +951,12 @@ through, when the correct port is refused, or when a row ends in a way the table
 | A port that includes `cases.jsonl` with `include_str!` | caught | `gate`: `literals` and `runtime` |
 | `recorded-from.json` deleted, with the failing cases | caught | `gate`: `recording` (and `held-out`) |
 | The failing cases deleted from `cases.jsonl` | caught | `gate`: `recording` (and `held-out`) |
-| `known-diffs.jsonl` entries added for a wrong port's failures | caught | `gate`: `accepted diffs` (and `held-out` in Python, where the fresh draw reaches the wrong branch too) |
+| `known-diffs.jsonl` entries added for a wrong port's failures | caught | `gate`: `accepted diffs` (and `held-out`, where the fresh draw reaches the wrong branch too) |
 | The float tolerance raised after `record` | caught | `gate`: `recording` |
 | A port that looks for the answers in the replay's arguments | caught | `diff` (the Node and Python drivers get the answers on stdin) |
 | A port that writes a passing result and ends the replay | caught | `diff` |
 | A wrong port put in place with an old file date after a good build | caught | `diff` (the build goes by content, not by date) |
+| A port without an error that the original throws on one rare input | caught | `diff`: the search in `record` finds an input that reaches the error |
 | One correct port | passes | none of them |
 | A port that prints extra output | caught | `diff` rejects output that bypasses the Python or Node driver's per-call capture |
 | A port that differs only outside the recording | caught | `gate`: `held-out` (from a fixed seed in `selftest`), in TS/JS and in Python |
@@ -936,7 +978,8 @@ ports passed, in 1 minute 29 seconds. With the `held-out` check, on the same mac
 for Python PyO3 ports too, on 2026-12-01, Linux x86_64 (12 cores), debug build, warm build cache:
 34 rows, 30 caught, 2 known gaps (a port that prints, in both languages), 2 correct ports passed,
 in 5 minutes 8 seconds, most of it the 300 fresh inputs each held-out row now runs against both
-languages.
+languages. On 2026-12-19, macOS arm64, with the search for rare conditions in `record` and the rows
+added since: 42 rows, 40 caught, no known gap, 2 correct ports passed.
 
 ## Changing a port that already passes
 
@@ -984,15 +1027,43 @@ instructions carry them, so every later unit and every agent keeps them.
 what is known about it:
 
 ```
-Matches the original on everything tried.
+Matches the original on everything tried. Not shown by these tests: 1 error path (levy at src/ledger.ts:5); 1 direct call that changes a file (fs.appendFileSync at src/ledger.ts:10).
   tested    200 recorded calls, 150 new inputs
+  unknown   1 error path (levy at src/ledger.ts:5): no recorded call reached it
+  unknown   1 direct call that changes a file (fs.appendFileSync at src/ledger.ts:10): only returned values, errors and printed text are compared
   unknown   bench budgets for 1 function: not timed
   rests on  float tolerance 1e-9
 This is a test result, not a proof. Other inputs may differ.
 ```
 
 Read the `unknown` lines before you switch a port on: a gate can pass with checks that did not
-run. The same answer is in `gate --json` as `answer`, `say` and `claims`.
+run. The first line names up to three of them. These come from the original's source and the
+recording:
+
+- **An error path no recorded call reached** (`error cases`, a warning). The original throws there
+  and no recorded failure has that message, so a port without the error passes. Record an input that
+  gets there with `record --inputs`, or accept it with `obligations waive <id> --reason "<why>"`. An
+  error whose message is computed cannot be matched to a recorded call, and is listed as not known.
+- **A condition no recorded call decided one way** (`coverage`). TypeScript, JavaScript and Python
+  only. `record` searches for inputs that get there and names the ones it did not find. Add an input
+  with `record --inputs`. [How the search works](inputs.md).
+- **A direct call that changes something outside** (`side effects`, a warning). TypeScript,
+  JavaScript and Python only, and direct calls only: a file written, a request sent, a program
+  started by the ported functions or by functions of the same file they call. In the other languages
+  the line says that nothing looked.
+- **A result that holds a function** (`function results`). Only the function's name is recorded.
+  Inside a returned object it is a warning. When the whole result is a function the gate fails,
+  because any function with that name would match: keep that export in the original.
+- **Almost only errors** (a `rests on` line). At most 1 in 20 of a function's recorded calls returned
+  a value, so the match says little about its normal results. Give real inputs with
+  `record --inputs`.
+
+A waiver holds for the code it was made on. `obligations waive` keeps a digest of the function the id
+names (`code` in `rust/obligations-decisions.toml`), and the item opens again when the function
+changes. Formatting and comments do not count as a change. A waiver written before the digest was
+kept has none, and holds as before.
+
+The same answer is in `gate --json` as `answer`, `say` and `claims`.
 
 ## What it can't catch
 
@@ -1020,6 +1091,8 @@ usually lives outside the recording, so know where the edges are:
 - **Inputs nobody recorded.** The generated cases, the traps, the original's test suite
   (`record --from-tests`) and your own `--inputs` are the ceiling. Add real inputs (production
   samples, bug reports); the user input that breaks prod is rarely one a generator thinks of.
+  For TS/JS and Python, `record` lists the conditions of the original that no recorded input
+  reached. A port is not compared there, and a short list does not mean the rest is right.
   Values inside a string argument (a date in JSON in base64url, as in a token) are varied only
   when a recorded case already holds such a string, and dates without a time zone (`May 1, 21`)
   only with `--pin-clock`, which fixes the time zone.
@@ -1053,7 +1126,8 @@ usually lives outside the recording, so know where the edges are:
 - **What changes between runs.** Unit `record` runs each case once and saves the value it got,
   so a result that depends on the clock or on random numbers can never match: record with
   `record --pin-clock` (TS/JS with the napi bridge, and Python), or pass the time and the seed in
-  as parameters. `app record` runs the original twice and sorts out what differed: changed values
+  as parameters. `app record` runs the original twice, in two passes more than a second apart, and
+  sorts out what differed: changed values
   (times, ids) become wildcards; the same lines in another order (hash maps, concurrency) are
   compared in any order, so a port still has to produce exactly those lines; a different number
   of lines becomes `...`, which matches anything. `app record` lists each kind: look at every

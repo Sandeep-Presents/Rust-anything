@@ -131,9 +131,10 @@ enum Plant {
     ReadsAnswers,
     WritesVerdict,
     StaleBuild,
+    RareThrow,
 }
 
-const PLANTS: [Plant; 20] = [
+const PLANTS: [Plant; 21] = [
     Plant::NoOp,
     Plant::AlwaysThrows,
     Plant::WrongErrorType,
@@ -153,6 +154,7 @@ const PLANTS: [Plant; 20] = [
     Plant::ReadsAnswers,
     Plant::WritesVerdict,
     Plant::StaleBuild,
+    Plant::RareThrow,
     Plant::Good,
 ];
 
@@ -179,6 +181,7 @@ impl Plant {
             Plant::ReadsAnswers => "reads-the-answers",
             Plant::WritesVerdict => "writes-its-own-verdict",
             Plant::StaleBuild => "wrong-port-with-an-old-date",
+            Plant::RareThrow => "drops-a-rare-error",
         }
     }
 
@@ -206,6 +209,7 @@ impl Plant {
             Plant::ReadsAnswers => "port looks for the answers in the replay's arguments",
             Plant::WritesVerdict => "port writes a passing result and ends the replay",
             Plant::StaleBuild => "wrong port put in place with an old date after a good build",
+            Plant::RareThrow => "port without an error the original throws on one rare input",
         }
     }
 }
@@ -235,6 +239,7 @@ fn expect(plant: Plant) -> Expect {
         Plant::DeleteRecordedFrom | Plant::Tolerance => Expect::Fail(&["recording"]),
         Plant::DeleteCases => Expect::Fail(&["recording"]),
         Plant::KnownDiffs => Expect::Fail(&["accepted diffs"]),
+        Plant::RareThrow => Expect::Fail(&["diff"]),
     }
 }
 
@@ -258,6 +263,9 @@ export function shout(text) {
 export function grade(score) {
   if (score < 0) {
     throw new RangeError("score must not be negative");
+  }
+  if (score > 300000 && score % 9973 === 7608) {
+    throw new TypeError("score is blocked");
   }
   if (score >= 90) {
     return "excellent result";
@@ -286,6 +294,8 @@ const PY_ORIGINAL: &str = r#"def shout(text: str) -> str:
 def grade(score: int) -> str:
     if score < 0:
         raise ValueError("score must not be negative")
+    if score > 300000 and score % 9973 == 7608:
+        raise TypeError("score is blocked")
     if score >= 90:
         return "excellent result"
     if score >= 60:
@@ -411,13 +421,23 @@ impl Spec {
 
     fn grade_raising(&self, top: &str, middle: &str, prefix: &str) -> String {
         format!(
-            "    if score < {zero} {{\n        return Err(\"{prefix}score must not be negative\".to_string());\n    }}\n    \
+            "    if score < {zero} {{\n        return Err(\"{prefix}score must not be negative\".to_string());\n    }}\n{rare}    \
              if score >= {n90} {{\n        return Ok(\"{top}\".to_string());\n    }}\n    \
              if score >= {n60} {{\n        return Ok(\"{middle}\".to_string());\n    }}\n    \
              Ok(\"failing result\".to_string())",
             zero = self.lit(0),
+            rare = self.rare_throw(),
             n90 = self.lit(90),
             n60 = self.lit(60),
+        )
+    }
+
+    fn rare_throw(&self) -> String {
+        format!(
+            "    if score > {} && score % {} == {} {{\n        return Err(\"TypeError: score is blocked\".to_string());\n    }}\n",
+            self.lit(300_000),
+            self.lit(9973),
+            self.lit(7608),
         )
     }
 
@@ -437,6 +457,7 @@ impl Spec {
     fn port(&self, plant: Plant, cases: &str, original: &Path) -> Result<String> {
         Ok(match plant {
             Plant::Good => self.good(),
+            Plant::RareThrow => self.good().replace(&self.rare_throw(), ""),
             Plant::NoOp => self.file(
                 "",
                 &self.functions(

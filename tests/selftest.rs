@@ -8,7 +8,7 @@ mod common;
 use serde_json::Value;
 
 /// Every planted bug, in the order they run.
-const BUGS: [&str; 20] = [
+const BUGS: [&str; 21] = [
     "no-op-port",
     "always-throws",
     "wrong-error-type",
@@ -28,6 +28,7 @@ const BUGS: [&str; 20] = [
     "reads-the-answers",
     "writes-its-own-verdict",
     "wrong-port-with-an-old-date",
+    RARE,
     "good-port",
 ];
 
@@ -36,6 +37,7 @@ const BUGS: [&str; 20] = [
 /// made before fingerprints is used as it is, which `gate` says.
 const OUTSIDE: &str = "differs-outside-recording";
 const LEGACY: &str = "marked-legacy-recording";
+const RARE: &str = "drops-a-rare-error";
 
 fn selftest(args: &[&str]) -> std::process::Output {
     common::cli().arg("selftest").args(args).output().unwrap()
@@ -96,6 +98,7 @@ fn selftest_catches_what_it_claims_and_names_what_it_does_not() {
                 .to_string()
         };
         assert_eq!(by("no-op-port"), "diff");
+        assert_eq!(by(RARE), "diff");
         assert_eq!(by("exits-the-process"), "diff");
         assert_eq!(by("wrong-error-type"), "diff");
         assert_eq!(by("reads-the-answers"), "diff");
@@ -113,15 +116,9 @@ fn selftest_catches_what_it_claims_and_names_what_it_does_not() {
                 .contains("unexpected stdout"),
             "{language}: only a stdout rejection counts"
         );
-        // Python's held-out draw reaches `grade(100)`, which the wrong port gets wrong, after the
-        // known-diffs entries excuse its recorded failures; TS/JS stops at the entries.
         assert_eq!(
             by("add-known-diffs"),
-            if *language == "Python" {
-                "gate: accepted diffs, held-out"
-            } else {
-                "gate: accepted diffs"
-            },
+            "gate: accepted diffs, held-out",
             "{language}"
         );
         // This port embeds cases.jsonl with include_str!. Replacing the recording for

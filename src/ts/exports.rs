@@ -70,6 +70,8 @@ pub struct ExportedFn {
     /// The declaration as written (C: `int word_count(const char *text)`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prototype: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub whole_module: bool,
 }
 
 /// An exported class: its constructor and public instance methods, or why it must stay in TS.
@@ -729,9 +731,6 @@ fn functions(path: &str, source: &str, declarations: bool) -> Vec<ExportedFn> {
                     }
                 }
             }
-            Statement::ExpressionStatement(e) if !declarations => {
-                listed.extend(commonjs_exports(&e.expression));
-            }
             Statement::FunctionDeclaration(f) if f.body.is_some() => {
                 if let Some(id) = &f.id {
                     local.insert(id.name.as_str().to_string(), (Local::Function(f), doc));
@@ -756,7 +755,60 @@ fn functions(path: &str, source: &str, declarations: bool) -> Vec<ExportedFn> {
             None => {}
         }
     }
+    let commonjs = if declarations {
+        Vec::new()
+    } else {
+        commonjs_of(&ret.program)
+    };
+    for export in commonjs {
+        let name = Some(export.name.clone());
+        let declared = match export.value {
+            Expression::Identifier(id) => match local.get(id.name.as_str()) {
+                Some(found) => Some(found),
+                None => continue,
+            },
+            _ => None,
+        };
+        let found = match declared {
+            Some((Local::Function(f), doc)) => {
+                function_entry(f, doc, name).map(|entry| (entry, function_uses_this(f)))
+            }
+            Some((Local::Declarator(d), doc)) => declarator_entry(d, doc, name)
+                .map(|entry| (entry, d.init.as_ref().is_some_and(uses_this))),
+            None => {
+                let doc = jsdoc::leading(source, export.at as usize).unwrap_or_default();
+                expr_entry(export.name.clone(), Some(export.value), &doc, name)
+                    .map(|entry| (entry, uses_this(export.value)))
+            }
+        };
+        if let Some((mut entry, on_itself)) = found {
+            if on_itself && entry.blocker.is_none() {
+                entry.blocker = Some("uses `this`, the object it is called on".into());
+            }
+            entry.whole_module = export.whole;
+            out.push(entry);
+        }
+    }
+    for entry in &mut out {
+        if entry.blocker.is_none() && !oxc_syntax::identifier::is_identifier_name(&entry.name) {
+            entry.blocker = Some("its export name is not a JavaScript identifier".into());
+        }
+    }
     out
+}
+
+/// The exported name and the local name of each CommonJS export that has one.
+pub(crate) fn commonjs_locals(path: &str, source: &str) -> Vec<(String, String)> {
+    let source_type = SourceType::from_path(path).unwrap_or_else(|_| SourceType::ts());
+    let allocator = Allocator::default();
+    let ret = Parser::new(&allocator, source, source_type).parse();
+    commonjs_of(&ret.program)
+        .into_iter()
+        .filter_map(|e| match e.value {
+            Expression::Identifier(id) => Some((e.name, id.name.to_string())),
+            _ => None,
+        })
+        .collect()
 }
 
 fn is_module_exports(e: &Expression) -> bool {
@@ -765,58 +817,369 @@ fn is_module_exports(e: &Expression) -> bool {
             && matches!(&m.object, Expression::Identifier(o) if o.name == "module"))
 }
 
+fn is_exports(e: &Expression) -> bool {
+    is_module_exports(e) || matches!(e, Expression::Identifier(o) if o.name == "exports")
+}
+
+fn names_exports(value: &Expression) -> bool {
+    struct Find(bool);
+    impl<'a> oxc_ast_visit::Visit<'a> for Find {
+        fn visit_identifier_reference(&mut self, id: &oxc_ast::ast::IdentifierReference<'a>) {
+            self.0 |= id.name == "exports" || id.name == "module";
+        }
+    }
+    let mut find = Find(false);
+    oxc_ast_visit::Visit::visit_expression(&mut find, value);
+    find.0
+}
+
 /// What a CommonJS assignment targets: `Some(None)` for `module.exports = ...`,
 /// `Some(Some(name))` for `exports.name = ...`, `None` when it is not one.
 fn commonjs_target(left: &oxc_ast::ast::AssignmentTarget) -> Option<Option<String>> {
-    let oxc_ast::ast::AssignmentTarget::StaticMemberExpression(m) = left else {
-        return None;
-    };
-    if m.property.name == "exports"
-        && matches!(&m.object, Expression::Identifier(o) if o.name == "module")
-    {
-        Some(None)
-    } else if is_module_exports(&m.object)
-        || matches!(&m.object, Expression::Identifier(o) if o.name == "exports")
-    {
-        Some(Some(m.property.name.to_string()))
-    } else {
-        None
+    use oxc_ast::ast::AssignmentTarget;
+    match left {
+        AssignmentTarget::StaticMemberExpression(m)
+            if m.property.name == "exports"
+                && matches!(&m.object, Expression::Identifier(o) if o.name == "module") =>
+        {
+            Some(None)
+        }
+        AssignmentTarget::StaticMemberExpression(m) if is_exports(&m.object) => {
+            Some(Some(m.property.name.to_string()))
+        }
+        AssignmentTarget::ComputedMemberExpression(m) if is_exports(&m.object) => {
+            match &m.expression {
+                Expression::StringLiteral(key) => Some(Some(key.value.as_str()?.to_string())),
+                _ => None,
+            }
+        }
+        _ => None,
     }
 }
 
-fn commonjs_exports(expression: &Expression) -> Vec<(String, String)> {
-    let Expression::AssignmentExpression(assign) = expression else {
-        return Vec::new();
+fn through_exports(left: &oxc_ast::ast::AssignmentTarget) -> bool {
+    use oxc_ast::ast::AssignmentTarget;
+    let object = match left {
+        AssignmentTarget::StaticMemberExpression(m) => &m.object,
+        AssignmentTarget::ComputedMemberExpression(m) => &m.object,
+        _ => return false,
     };
-    let Some(target) = commonjs_target(&assign.left) else {
-        return Vec::new();
-    };
-    match (target, &assign.right) {
-        (Some(exported), Expression::Identifier(local)) => {
-            vec![(local.name.to_string(), exported)]
+    matches!(object, Expression::Identifier(id) if id.name == "exports")
+}
+
+pub(crate) struct CommonJs<'b, 'a> {
+    pub(crate) name: String,
+    pub(crate) value: &'b Expression<'a>,
+    pub(crate) at: u32,
+    whole: bool,
+}
+
+fn assign_commonjs<'b, 'a>(
+    out: &mut Vec<CommonJs<'b, 'a>>,
+    expression: &'b Expression<'a>,
+    attached: &mut bool,
+) {
+    use oxc_ast::ast::AssignmentTarget;
+    let mut targets = Vec::new();
+    let mut whole = false;
+    let mut again = false;
+    let mut value = expression.get_inner_expression();
+    while let Expression::AssignmentExpression(assign) = value {
+        if assign.operator != oxc_syntax::operator::AssignmentOperator::Assign {
+            return;
         }
-        (None, Expression::ObjectExpression(object)) => object
-            .properties
-            .iter()
-            .filter_map(|p| match p {
-                oxc_ast::ast::ObjectPropertyKind::ObjectProperty(prop) if !prop.computed => {
-                    let exported = match &prop.key {
-                        oxc_ast::ast::PropertyKey::StaticIdentifier(id) => id.name.to_string(),
-                        oxc_ast::ast::PropertyKey::StringLiteral(s) => {
-                            s.value.as_str()?.to_string()
-                        }
-                        _ => return None,
-                    };
-                    match &prop.value {
-                        Expression::Identifier(local) => Some((local.name.to_string(), exported)),
-                        _ => None,
-                    }
-                }
-                _ => None,
-            })
-            .collect(),
-        _ => Vec::new(),
+        let target = commonjs_target(&assign.left);
+        whole |= target == Some(None);
+        again |= matches!(&assign.left,
+            AssignmentTarget::AssignmentTargetIdentifier(id) if id.name == "exports");
+        if *attached || !through_exports(&assign.left) {
+            targets.extend(target.map(|t| (t, assign.span.start)));
+        }
+        value = assign.right.get_inner_expression();
     }
+    if whole && !is_exports(value) {
+        *attached = again;
+    } else if again {
+        *attached = whole || is_module_exports(value);
+    }
+    for (target, at) in targets {
+        let Some(name) = target else {
+            if is_exports(value) {
+                continue;
+            }
+            match value {
+                Expression::ObjectExpression(object) => assign_object(out, object),
+                Expression::Identifier(_)
+                | Expression::FunctionExpression(_)
+                | Expression::ArrowFunctionExpression(_)
+                | Expression::ClassExpression(_) => {
+                    out.clear();
+                    out.push(CommonJs {
+                        name: "default".into(),
+                        value,
+                        at,
+                        whole: true,
+                    });
+                }
+                _ => {
+                    if names_exports(value) {
+                        out.retain(|e| e.name != "default");
+                    } else {
+                        out.clear();
+                    }
+                    out.push(CommonJs {
+                        name: "default".into(),
+                        value,
+                        at,
+                        whole: true,
+                    });
+                }
+            }
+            continue;
+        };
+        assign_name(out, name, value, at);
+    }
+}
+
+fn assign_name<'b, 'a>(
+    out: &mut Vec<CommonJs<'b, 'a>>,
+    name: String,
+    value: &'b Expression<'a>,
+    at: u32,
+) {
+    if out.iter().any(|e| e.whole && e.name == name) {
+        return;
+    }
+    out.retain(|e| e.name != name);
+    out.push(CommonJs {
+        name,
+        value,
+        at,
+        whole: false,
+    });
+}
+
+fn assign_object<'b, 'a>(
+    out: &mut Vec<CommonJs<'b, 'a>>,
+    object: &'b oxc_ast::ast::ObjectExpression<'a>,
+) {
+    use oxc_ast::ast::{ObjectPropertyKind, PropertyKind};
+    if !object
+        .properties
+        .iter()
+        .any(|p| matches!(p, ObjectPropertyKind::SpreadProperty(_)))
+    {
+        out.clear();
+    }
+    for property in &object.properties {
+        let ObjectPropertyKind::ObjectProperty(property) = property else {
+            continue;
+        };
+        let Some(name) = property
+            .key
+            .static_name()
+            .and_then(|n| n.as_str().map(str::to_string))
+        else {
+            continue;
+        };
+        out.retain(|e| e.name != name);
+        if property.kind == PropertyKind::Init {
+            out.push(CommonJs {
+                name,
+                value: property.value.get_inner_expression(),
+                at: property.span.start,
+                whole: false,
+            });
+        }
+    }
+}
+
+pub(crate) fn commonjs_of<'b, 'a>(program: &'b Program<'a>) -> Vec<CommonJs<'b, 'a>> {
+    let statements = || {
+        program.body.iter().filter_map(|statement| match statement {
+            Statement::ExpressionStatement(e) => Some(&e.expression),
+            _ => None,
+        })
+    };
+    let mut out = Vec::new();
+    let mut attached = true;
+    for expression in statements() {
+        assign_commonjs(&mut out, expression, &mut attached);
+    }
+    let Some(local) = whole_name(&out) else {
+        return out;
+    };
+    if let Some(object) = object_named(program, local) {
+        let later = std::mem::take(&mut out);
+        assign_object(&mut out, object);
+        for export in later.into_iter().filter(|e| !e.whole) {
+            assign_name(&mut out, export.name, export.value, export.at);
+        }
+    }
+    for expression in statements() {
+        let mut value = expression.get_inner_expression();
+        let mut names = Vec::new();
+        while let Expression::AssignmentExpression(assign) = value {
+            names.extend(property_of(&assign.left, local).map(|n| (n, assign.span.start)));
+            value = assign.right.get_inner_expression();
+        }
+        for (name, at) in names {
+            assign_name(&mut out, name, value, at);
+        }
+    }
+    out
+}
+
+pub(crate) fn replaced_exports(program: &Program) -> Vec<String> {
+    let kept = commonjs_of(program);
+    let mut names = Vec::new();
+    for statement in &program.body {
+        let Statement::ExpressionStatement(e) = statement else {
+            continue;
+        };
+        let mut value = e.expression.get_inner_expression();
+        while let Expression::AssignmentExpression(assign) = value {
+            names.extend(commonjs_target(&assign.left).flatten());
+            value = assign.right.get_inner_expression();
+        }
+    }
+    names.retain(|name| !kept.iter().any(|e| e.name == *name));
+    names
+}
+
+pub(crate) fn exports_a_named_object(program: &Program) -> bool {
+    let mut out = Vec::new();
+    let mut attached = true;
+    for statement in &program.body {
+        if let Statement::ExpressionStatement(e) = statement {
+            assign_commonjs(&mut out, &e.expression, &mut attached);
+        }
+    }
+    whole_name(&out).is_some_and(|name| object_named(program, name).is_some())
+}
+
+fn whole_name<'b>(exports: &[CommonJs<'b, '_>]) -> Option<&'b str> {
+    exports.iter().find_map(|e| match e.value {
+        Expression::Identifier(id) if e.whole => Some(id.name.as_str()),
+        _ => None,
+    })
+}
+
+fn object_named<'b, 'a>(
+    program: &'b Program<'a>,
+    name: &str,
+) -> Option<&'b oxc_ast::ast::ObjectExpression<'a>> {
+    program.body.iter().find_map(|statement| {
+        let Statement::VariableDeclaration(vars) = statement else {
+            return None;
+        };
+        let found = vars
+            .declarations
+            .iter()
+            .find(|d| binding_name(&d.id).as_deref() == Some(name))?;
+        match found.init.as_ref()?.get_inner_expression() {
+            Expression::ObjectExpression(object) => Some(&**object),
+            _ => None,
+        }
+    })
+}
+
+fn property_of(target: &oxc_ast::ast::AssignmentTarget, name: &str) -> Option<String> {
+    use oxc_ast::ast::AssignmentTarget;
+    let named = |e: &Expression| matches!(e, Expression::Identifier(id) if id.name == name);
+    let key = match target {
+        AssignmentTarget::StaticMemberExpression(m) if named(&m.object) => {
+            m.property.name.to_string()
+        }
+        AssignmentTarget::ComputedMemberExpression(m) if named(&m.object) => match &m.expression {
+            Expression::StringLiteral(key) => key.value.as_str()?.to_string(),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    (key != "prototype").then_some(key)
+}
+
+pub(crate) fn is_commonjs(path: &str, source: &str) -> bool {
+    if !source.contains("exports") {
+        return false;
+    }
+    let source_type = SourceType::from_path(path).unwrap_or_else(|_| SourceType::ts());
+    let allocator = Allocator::default();
+    let ret = Parser::new(&allocator, source, source_type).parse();
+    ret.program.body.iter().any(|statement| {
+        let Statement::ExpressionStatement(e) = statement else {
+            return false;
+        };
+        let mut value = e.expression.get_inner_expression();
+        while let Expression::AssignmentExpression(assign) = value {
+            if commonjs_target(&assign.left).is_some() {
+                return true;
+            }
+            value = assign.right.get_inner_expression();
+        }
+        false
+    })
+}
+
+pub(crate) fn commonjs_binding(
+    path: &str,
+    source: &str,
+    exported: &str,
+) -> Option<Result<String, String>> {
+    let source_type = SourceType::from_path(path).unwrap_or_else(|_| SourceType::ts());
+    let allocator = Allocator::default();
+    let ret = Parser::new(&allocator, source, source_type).parse();
+    let export = commonjs_of(&ret.program)
+        .into_iter()
+        .find(|e| e.name == exported)?;
+    let form = if export.whole {
+        "module.exports".to_string()
+    } else {
+        format!("exports.{exported}")
+    };
+    Some(match export.value {
+        Expression::Identifier(id) => Ok(id.name.to_string()),
+        _ => Err(format!(
+            "{path} gives the function straight to `{form}`, so the file has no name for it that \
+             the switch could change. Declare it (`function name(..) {{..}}`), then write \
+             `{form} = name`, or import the module `rust-anything shadow` writes"
+        )),
+    })
+}
+
+#[derive(Default)]
+struct OwnThis(bool);
+
+impl<'a> oxc_ast_visit::Visit<'a> for OwnThis {
+    fn visit_this_expression(&mut self, _: &oxc_ast::ast::ThisExpression) {
+        self.0 = true;
+    }
+
+    fn visit_function(&mut self, _: &oxc_ast::ast::Function<'a>, _: oxc_syntax::scope::ScopeFlags) {
+    }
+
+    fn visit_class(&mut self, _: &oxc_ast::ast::Class<'a>) {}
+}
+
+fn function_uses_this(f: &oxc_ast::ast::Function) -> bool {
+    use oxc_ast_visit::Visit;
+    let mut own = OwnThis::default();
+    own.visit_formal_parameters(&f.params);
+    if let Some(body) = &f.body {
+        own.visit_function_body(body);
+    }
+    own.0
+}
+
+fn uses_this(value: &Expression) -> bool {
+    use oxc_ast_visit::Visit;
+    if let Expression::FunctionExpression(f) = value {
+        return function_uses_this(f);
+    }
+    let mut own = OwnThis::default();
+    own.visit_expression(value);
+    own.0
 }
 
 enum Local<'b, 'a> {
@@ -1595,12 +1958,123 @@ mod tests {
              module.exports.helper = helper;\n",
         );
         let names: Vec<&str> = found.iter().map(|f| f.name.as_str()).collect();
-        assert_eq!(names, ["lintText", "getWidth", "helper"]);
+        assert_eq!(names, ["lintText", "getWidth", "other", "helper"]);
         assert!(found[0].is_async);
         assert_eq!(found[0].params.len(), 2);
         let exported = exported_functions("b.js", "function f(a) {}\nexports.f = f;\n");
         assert_eq!(exported.len(), 1);
         assert!(exported_functions("c.js", "function f() {}\nfoo.exports = { f };\n").is_empty());
+    }
+
+    #[test]
+    fn reads_every_common_commonjs_form() {
+        let names = |source: &str| -> Vec<(String, bool)> {
+            exported_functions("a.js", source)
+                .into_iter()
+                .map(|f| (f.name, f.whole_module))
+                .collect()
+        };
+        for (source, want) in [
+            (
+                "function slug(s) { return s }\nmodule.exports = slug;\n",
+                vec![("default", true)],
+            ),
+            (
+                "module.exports = function (s) { return s }\n",
+                vec![("default", true)],
+            ),
+            ("module.exports = (s) => s\n", vec![("default", true)]),
+            (
+                "exports.two = function (s) { return s }\nexports.three = (s) => s\n",
+                vec![("two", false), ("three", false)],
+            ),
+            ("module.exports.x = (s) => s\n", vec![("x", false)]),
+            ("exports[\"y\"] = (s) => s\n", vec![("y", false)]),
+            (
+                "module.exports = { a: (s) => s, b(s) { return s }, 'c': function (s) { return s } }\n",
+                vec![("a", false), ("b", false), ("c", false)],
+            ),
+            (
+                "function slug(s) { return s }\nexports = module.exports = slug\nexports.other = (s) => s\n",
+                vec![("default", true), ("other", false)],
+            ),
+            (
+                "function slug(s) { return s }\nexports.default = slug\n",
+                vec![("default", false)],
+            ),
+            (
+                "function which(s) { return s }\nconst sync = (s) => s\nwhich.sync = sync\nmodule.exports = which\nwhich.other = (s) => s\nwhich.prototype = {}\n",
+                vec![("default", true), ("sync", false), ("other", false)],
+            ),
+            (
+                "const a = (s) => s\nconst api = { a, b(s) { return s } }\napi.c = (s) => s\nmodule.exports = api\n",
+                vec![("a", false), ("b", false), ("c", false)],
+            ),
+            (
+                "const env = (s) => s\nmodule.exports = env\nmodule.exports.default = env\n",
+                vec![("default", true)],
+            ),
+            (
+                "const f = (s) => s\nmodule.exports = Object.assign(f, { g: f })\n",
+                vec![],
+            ),
+            (
+                "exports.a = (s) => s\nexports.a = (s) => s + 1\n",
+                vec![("a", false)],
+            ),
+            (
+                "exports.gone = (s) => s\nmodule.exports = (s) => s\n",
+                vec![("default", true)],
+            ),
+            (
+                "exports.gone = (s) => s\nmodule.exports = make((s) => s)\n",
+                vec![],
+            ),
+            (
+                "module.exports = (s) => s\nexports.lost = (s) => s\nmodule.exports.kept = (s) => s\n",
+                vec![("default", true), ("kept", false)],
+            ),
+            (
+                "module.exports = (s) => s\nexports = module.exports\nexports.back = (s) => s\n",
+                vec![("default", true), ("back", false)],
+            ),
+            (
+                "exports.a = (s) => s\nmodule.exports = Object.assign(exports, { b: 1 })\n",
+                vec![("a", false)],
+            ),
+            (
+                "const lib = require('lib')\nmodule.exports = lib\nexports.n = 1\n",
+                vec![],
+            ),
+            (
+                "module.exports = { get a() { return 1 }, ...rest, b: 1 }\n",
+                vec![],
+            ),
+        ] {
+            let want: Vec<(String, bool)> =
+                want.into_iter().map(|(n, w)| (n.to_string(), w)).collect();
+            assert_eq!(names(source), want, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_commonjs_function_keeps_its_types_and_one_that_uses_this_stays() {
+        let found = exported_functions(
+            "a.js",
+            "/** @param {string} s\n * @returns {number} */\nexports.size = function (s) { return s.length }\n\
+             module.exports.of = {}\n\
+             exports.own = function () { return this.size('a') }\n\
+             exports.inner = function (s) { return [s].map(function () { return this }) }\n\
+             function Old(x) { this.x = x }\nexports.Old = Old\n",
+        );
+        let by = |n: &str| found.iter().find(|f| f.name == n).unwrap();
+        assert_eq!(by("size").params[0].ts_type, "string");
+        assert_eq!(by("size").returns, "number");
+        assert_eq!(by("size").line, 3);
+        for name in ["own", "Old"] {
+            assert!(by(name).blocker.as_deref().unwrap().contains("`this`"));
+        }
+        assert_eq!(by("inner").blocker, None);
     }
 
     #[test]

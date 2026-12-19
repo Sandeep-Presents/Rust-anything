@@ -115,6 +115,7 @@ pub(crate) fn list(root: &Path, rel: &str) -> Result<Vec<String>, String> {
 }
 
 /// A case of a unit crate: its line (from 1) in `cases.jsonl` and its content.
+#[derive(Clone)]
 pub(crate) struct UnitCase {
     pub line: usize,
     pub value: Value,

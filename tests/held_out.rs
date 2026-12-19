@@ -7,6 +7,7 @@ mod common;
 use std::path::{Path, PathBuf};
 
 use rust_anything::bridge::{self, Kind};
+use rust_anything::enable;
 use rust_anything::fuzz::{self, HeldOutOptions};
 use rust_anything::gate::{self, Check, GateOptions};
 use rust_anything::harness::{self, RecordOptions};
@@ -205,6 +206,52 @@ fn a_port_that_matches_every_recorded_case_but_not_other_inputs_fails_gate() {
         "{fix}"
     );
 
+    let manifest = bridge::Manifest::load(&dir).unwrap();
+    let refused = enable::guard(&dir, &manifest, false, true).unwrap_err();
+    let refused = format!("{refused:#}");
+    assert!(
+        refused.contains("the last `gate` of this port failed on held-out"),
+        "{refused}"
+    );
+    assert!(
+        refused.contains("shortest: sum3(") && refused.contains("`--force`"),
+        "{refused}"
+    );
+    let forced = enable::guard(&dir, &manifest, true, true).unwrap();
+    assert!(
+        forced
+            .iter()
+            .any(|n| n.starts_with("FORCED past a failing check: the last `gate`")),
+        "{forced:?}"
+    );
+    assert!(
+        !forced.iter().any(|n| n.contains("sum3(")),
+        "the audit log keeps no input: {forced:?}"
+    );
+    let some = enable::guard(&dir, &manifest, false, false).unwrap();
+    assert!(
+        some.iter()
+            .any(|n| n.starts_with("the last `gate` of this port failed on held-out")),
+        "{some:?}"
+    );
+    assert!(!some.iter().any(|n| n.contains("sum3(")), "{some:?}");
+
+    let source = std::fs::read(repo.join("src/calc.ts")).unwrap();
+    let gated = common::cli()
+        .args(["gate", "--held-out-seed", &SEED.to_string()])
+        .arg(&dir)
+        .output()
+        .unwrap();
+    assert!(!gated.status.success(), "{gated:?}");
+    let out = common::cli().arg("enable").arg(&dir).output().unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(!out.status.success(), "{out:?}");
+    assert!(
+        stderr.contains("the last `gate` of this port failed on held-out"),
+        "{stderr}"
+    );
+    assert_eq!(std::fs::read(repo.join("src/calc.ts")).unwrap(), source);
+
     // Turned off, the same port passes that check, and the verdict says it is off.
     let outcome = gate::gate_with(
         &dir,
@@ -277,6 +324,9 @@ fn a_correct_port_passes_the_held_out_check_and_says_what_it_tried() {
         );
         assert!(!detail.starts_with("0 fresh and 0 perturbed"), "{detail}");
     }
+    let manifest = bridge::Manifest::load(&dir).unwrap();
+    let notes = enable::guard(&dir, &manifest, false, true).unwrap();
+    assert!(!notes.iter().any(|n| n.contains("`gate`")), "{notes:?}");
     assert_eq!(
         std::fs::read_to_string(dir.join(harness::CASES)).unwrap(),
         before

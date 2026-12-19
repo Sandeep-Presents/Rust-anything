@@ -243,6 +243,7 @@ mod tests {
             calls: None,
             ns_per_call: None,
             callers: Vec::new(),
+            above: None,
             advice: String::new(),
             portable: true,
             js_only: None,
@@ -267,6 +268,7 @@ mod tests {
             child_pct: 0.0,
             child_processes: Vec::new(),
             source_maps: Vec::new(),
+            nesting: crate::profile::nesting::Nesting::unproven(Lang::Python),
         }
     }
 

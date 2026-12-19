@@ -21,6 +21,8 @@ to read `src/harness.rs` or `src/fuzz.rs` to learn them.
 4. **Your inputs**: `--inputs` lines and `--from-tests` calls. A string argument of an `--inputs`
    line that holds JSON (or base64 JSON) also gets calls with its inner values changed.
 5. **Classes**: every state the class reaches (`explore`).
+6. **Inputs for the conditions nobody reached** (TS/JS and Python): see
+   [below](#inputs-for-conditions-no-input-reached).
 
 What a type draws (TypeScript names; `explain types <lang>` maps another language's types):
 
@@ -54,11 +56,64 @@ string replaced, a number's sign flipped, a boolean negated, list items swapped,
 A parameter whose type holds a string literal is never changed. It has no `--generator`: the
 declared types are its domain.
 
+**Keep real people out of your inputs.** `cases.jsonl` is meant to be committed and holds every
+input as given. `record` warns when the inputs you supplied hold what looks like an email address, a
+card number, a private key or an access key, by kind and number of cases and never by value. It
+looks for those four only, so no warning is no proof that there is nothing. Use made-up values, with
+addresses at `example.com`, and record again.
+
 **Narrow the domain in the types.** A `string` parameter that reaches `new RegExp` or a parser gets
 emoji, separators and half-strings, and the port must then match the original's parser on all of
 them (the maskito port re-created V8's regex parser this way). Where the real domain is smaller,
 declare it: a string-literal union (`mode: 'dd/mm/yyyy' | 'mm/dd/yyyy'`), or a small object type in
 an adapter. Then add real data with `record --inputs`, and more of it with `fuzz --generator`.
+
+## Inputs for conditions no input reached
+
+A mistake in a port shows only on an input that gets to it. A line can count as covered while half
+of it never ran: in `if (amount > 500000 && amount % 9973 === 5) throw ...` the line runs on every
+call and the `throw` on almost none.
+
+For TS/JS and Python, `record` looks below the line. It runs the inputs above once more on copies of
+the unit's files that note what each condition did: each side of `&&`, `||`, `and` and `or`, each
+`case`, `default`, `catch` and `except`. For an outcome that fewer than three inputs gave, it takes
+the inputs that came closest and changes them with what the condition compared: the other side's
+value and its neighbours, the prefix or suffix, a text the regular expression accepts, an item of
+the set or the list, the length, the value of another argument. It also tries the source's
+constants and small changes. An input that gives a rare outcome is recorded, marked
+`"from": {"source": "search"}`. The recording itself is still made by your original file. The
+copies are only used to choose.
+
+`record` then prints what is left, with its place, and keeps the list in `recorded-from.json`
+(`reach`):
+
+```
+conditions: the recorded inputs reached 7 of 8 outcomes of the original's conditions; a search tried 480 more inputs and kept 6
+not reached by any recorded input, so no port is compared there (add an input with `record --inputs`):
+  src/half.ts:2:16 `n < 2` was never true
+```
+
+In `reach`, `unreached` lists the conditions that went one way only and the branches that never
+ran, and `never_evaluated` the conditions no recorded input got to at all.
+
+The condition is copied from the source, so a text in it that looks like a secret is shown as
+`[hidden]`: one compared with a name such as `password` or `token`, one of 20 characters or more
+without a space, or an access key. A short secret under another name is still shown.
+
+Some of these can never happen (a check for a wrong type, for example). The tool cannot tell, so it
+names them. Reaching every outcome is not a proof either. A port can still be wrong when two
+outcomes come together (the search looks for each one alone), for one value among those that take
+the same way, or somewhere the original has no condition.
+
+- The same source and the same options give the same inputs on every run, unless the search runs out
+  of time, and then the output says so. It stops after 12 rounds, 6,000 inputs, or
+  `RUST_ANYTHING_SEARCH_TIME` seconds (20 by default, 0 turns it off).
+- A text from the source becomes an input, alone or inside a list or an object, only in a unit that
+  just computes. In a unit that imports
+  a package, or reaches files, the network or processes, a text could be a path or a command.
+- Keyword-only arguments, and parameters with a list of values in `domain`, keep their values. With
+  `--count 0` or a domain generator nothing is added and the conditions are still counted.
+- A file that did not parse, or whose copy did not run, is listed as unknown.
 
 ## What `record --messages` costs
 

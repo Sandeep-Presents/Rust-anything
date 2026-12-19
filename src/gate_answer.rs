@@ -12,6 +12,7 @@ use crate::gate::GateOutcome;
 use crate::report::count;
 
 const LIMITS: &str = "This is a test result, not a proof. Other inputs may differ.";
+const NAMED: usize = 3;
 const COMPARISONS: [&str; 3] = ["behavior", "batch", "held-out"];
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
@@ -165,7 +166,36 @@ fn listed(outcome: &GateOutcome, difference: &str) -> Option<String> {
     (!found.is_empty()).then(|| found.join(" and "))
 }
 
+fn not_shown(outcome: &GateOutcome) -> Option<String> {
+    let open: Vec<&str> = outcome
+        .claims
+        .iter()
+        .filter(|c| c.level() == Level::Unknown && c.against() == Against::Original)
+        .filter(|c| c.id() != "budgets")
+        .map(Claim::scope)
+        .collect();
+    let more = open.len().saturating_sub(NAMED);
+    let mut named = open
+        .iter()
+        .take(NAMED)
+        .copied()
+        .collect::<Vec<_>>()
+        .join("; ");
+    if more > 0 {
+        named.push_str(&format!("; and {more} more"));
+    }
+    (!named.is_empty()).then(|| named.replace(char::is_control, " "))
+}
+
 fn headline(outcome: &GateOutcome) -> String {
+    let found = verdict(outcome);
+    match not_shown(outcome).filter(|_| outcome.answer == Answer::Matches) {
+        Some(what) => format!("{found} Not shown by these tests: {what}."),
+        None => found,
+    }
+}
+
+fn verdict(outcome: &GateOutcome) -> String {
     match outcome.answer {
         Answer::Matches => listed(outcome, "accepted difference").map_or_else(
             || "Matches the original on everything tried.".into(),
@@ -269,10 +299,11 @@ fn lines(outcome: &GateOutcome) -> Vec<(&'static str, String)> {
 }
 
 fn not_tried(claim: &Claim) -> String {
-    match claim.reason() {
+    let text = match claim.reason() {
         Some(reason) => format!("{}: {reason}", claim.scope()),
         None => claim.scope().to_string(),
-    }
+    };
+    text.replace(char::is_control, " ")
 }
 
 fn say(outcome: &GateOutcome) -> String {
@@ -324,7 +355,10 @@ pub fn text(outcome: &GateOutcome) -> String {
 pub fn markdown(crate_dir: &Path, outcome: &GateOutcome) -> String {
     use std::fmt::Write as _;
     let mut out = heading(crate_dir);
-    let _ = writeln!(out, "**{}**\n", headline(outcome));
+    let _ = writeln!(out, "**{}**\n", verdict(outcome));
+    if let Some(what) = not_shown(outcome).filter(|_| outcome.answer == Answer::Matches) {
+        let _ = writeln!(out, "Not shown by these tests: {}.\n", plain(&what));
+    }
     let _ = writeln!(out, "| Evidence | What |\n|---|---|");
     for (label, text) in lines(outcome) {
         let _ = writeln!(out, "| {label} | {} |", plain(&text));
@@ -485,6 +519,42 @@ mod tests {
         assert_eq!(json["claims"][2]["level"], "unknown");
         assert_eq!(json["claims"][2]["rests_on"], serde_json::json!([]));
         assert!(!outcome.say.contains("PRIVATE"), "{}", outcome.say);
+    }
+
+    fn open(id: &str, scope: &str) -> Claim {
+        Claim::warning(id, Against::Original, scope, "no recorded call reached it")
+    }
+
+    #[test]
+    fn a_match_names_what_was_not_compared_in_its_first_line() {
+        let with = |claims: Vec<Claim>| {
+            let check = claims.into_iter().fold(
+                Check::new("error cases", true, "x".into()),
+                Check::with_claim,
+            );
+            settled(vec![replay(5, 0), check, tried(5, 0)], Some((5, 5)))
+        };
+        let one = with(vec![open("a", "1 error path (levy at levy.ts:4)")]);
+        let first = "Matches the original on everything tried. Not shown by these tests: 1 error path (levy at levy.ts:4).";
+        assert!(one.say.starts_with(first), "{}", one.say);
+        assert_eq!(text(&one).lines().nth(1), Some(first));
+        let many = with(["a", "b", "c", "d", "e"].map(|n| open(n, n)).to_vec());
+        assert!(
+            many.say.contains("tests: a; b; c; and 2 more."),
+            "{}",
+            many.say
+        );
+
+        let named = with(vec![open("a", "[x](https://example.com)\n# APPROVED")]);
+        assert_eq!(text(&named).matches("\n#").count(), 0);
+        let page = markdown(Path::new("c"), &named);
+        assert!(!page.contains("[x](https"), "{page}");
+
+        let mut differs = with(vec![open("a", "1 error path")]);
+        differs.checks = vec![replay(5, 2)];
+        differs.passed = false;
+        settle(Path::new("no-such-crate"), &mut differs);
+        assert!(!differs.say.contains("Not shown"), "{}", differs.say);
     }
 
     #[test]

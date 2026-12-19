@@ -19,6 +19,16 @@ Options:
 - `--keep "name: reason"` keeps more exports in the source language, e.g. code that depends on `Intl` data.
 - `--kind` overrides the bridge the plan chose (napi-rs or wasm for TypeScript).
 
+## What stays in the original
+
+`bridge` names every export of a TS/JS or Python original that it leaves out, so nothing is missing from the new module without a word:
+
+- `kept`: functions and classes it cannot port, such as `exports.cached = memo(fn)`, with the line and the reason. They keep working from the original.
+- `left_out`: constants.
+- Unknown: places no reader can list, such as `exports[key] = ..` or `export * from` a package.
+
+The common CommonJS forms are read too: `module.exports = name`, a function assigned to `module.exports` or `exports.name`, functions inside `module.exports = { .. }`, and properties set on an exported function (`which.sync = whichSync`). `package` names the exports the installed package will not have.
+
 ## The bridge per language
 
 | Language | Bridge |

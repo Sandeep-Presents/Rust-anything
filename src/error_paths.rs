@@ -313,6 +313,14 @@ fn outside_block_comments(lang: Lang, lines: &[&str]) -> Vec<String> {
     lines.iter().map(|line| scan.line(line, false)).collect()
 }
 
+pub(crate) fn function_bytes(lang: Lang, text: &str, line: u32) -> (usize, usize) {
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let plain: Vec<&str> = text.lines().collect();
+    let range = body(lang, &plain, (line as usize).saturating_sub(1));
+    let bytes = |until: usize| lines.iter().take(until).map(|l| l.len()).sum();
+    (bytes(range.start), bytes(range.end))
+}
+
 /// Keyword that raises an error (`throw`, `raise`), compiled once.
 static THROW: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bthrow\b").expect("valid regex"));
 static RAISE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\braise\b").expect("valid regex"));

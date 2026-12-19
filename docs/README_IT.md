@@ -119,7 +119,7 @@ Gate passed.
 
 [Esegui l'esempio da zero](examples/first-port.md) senza un agente. Gli estratti qui sopra mostrano le due chiamate registrate e i 100 confronti aggiuntivi di un'esecuzione di gate.
 
-**Cosa significa un successo.** `diff` confronta il port con la registrazione secondo le regole scelte. Un `gate` superato significa che il port ha passato i controlli configurati su comportamento, qualità della build e test. Dove supportato, `gate` prova anche input nuovi. Controlla nel report le [differenze accettate, i fallimenti noti e gli input saltati](how-it-works.md#what-loosens-a-verdict). Gli input non testati possono ancora comportarsi diversamente.
+**Cosa significa un successo.** `diff` confronta il port con la registrazione secondo le regole scelte. Un `gate` superato significa che il port ha passato i controlli configurati su comportamento, qualità della build e test. Dove supportato, `gate` prova anche input nuovi. Controlla nel report le [differenze accettate, i fallimenti noti e gli input saltati](how-it-works.md#what-loosens-a-verdict). Quando passa, la prima riga indica ciò che questi test non hanno mostrato, per esempio un percorso di errore che nessuna chiamata registrata ha raggiunto. Gli input non testati possono ancora comportarsi diversamente.
 
 [Controlla cosa è sfuggito alla registrazione](verification-confidence.md) con `rust-anything coverage rust/check-rs`. Esegui `rust-anything confidence rust/check-rs` per rivedere le prove.
 

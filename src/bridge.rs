@@ -1277,6 +1277,8 @@ pub struct Outcome {
     /// The exports that stay in the original, each with where it is and why, as facts a caller
     /// can read without parsing `notes` (which say the same in sentences).
     pub kept: Vec<JsOnly>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<crate::export_gaps::LeftOut>,
     pub notes: Vec<String>,
 }
 
@@ -2509,7 +2511,8 @@ pub(crate) fn loader_file(m: &Manifest, api: &codegen::PortApi) -> (String, Stri
                 )
                 + &adapter_guard(m).map_or_else(String::new, |file| {
                     codegen::adapter_guard_cjs(api, &guard_require(m, &file))
-                }),
+                })
+                + codegen::whole_module_cjs(m),
         ),
     }
 }
@@ -3241,6 +3244,13 @@ fn bridge_selected(
             reason: MULTI_DEFAULT_REASON.to_string(),
         }));
     }
+    let named: Vec<(&str, &str)> = exports
+        .iter()
+        .map(|f| (f.file.as_str(), f.name.as_str()))
+        .chain(classes.iter().map(|c| (c.file.as_str(), c.name.as_str())))
+        .chain(js_only.iter().map(|j| (j.file.as_str(), j.name.as_str())))
+        .collect();
+    let mut gaps = crate::export_gaps::account(&root, lang, &named, &unit.files);
     let mut defined: Vec<(&str, String)> = exports
         .iter()
         .map(|f| (f.name.as_str(), format!("{}:{}", f.file, f.line)))
@@ -3258,7 +3268,11 @@ fn bridge_selected(
     defined.sort();
     check_keep(
         &opts.keep,
-        &defined.iter().map(|(name, _)| *name).collect::<Vec<_>>(),
+        &defined
+            .iter()
+            .map(|(name, _)| *name)
+            .chain(gaps.functions().map(|l| l.name.as_str()))
+            .collect::<Vec<_>>(),
         &unit.id,
     )?;
     if lang != crate::lang::Lang::Ts && !opts.as_json.is_empty() {
@@ -3288,6 +3302,26 @@ fn bridge_selected(
             pair[1].1
         );
     }
+    let taken: std::collections::HashSet<String> =
+        defined.iter().map(|(name, _)| name.to_string()).collect();
+    let mut rows = Vec::new();
+    gaps.left_out.retain(|l| {
+        let kept = !l.constant
+            && !l.conditional
+            && !taken.contains(&l.name)
+            && !rows.iter().any(|r: &JsOnly| r.name == l.name);
+        if kept {
+            rows.push(JsOnly {
+                name: l.name.clone(),
+                file: l.file.clone(),
+                line: l.line,
+                reason: keep_reason(&opts.keep, &l.name)
+                    .unwrap_or_else(|| crate::export_gaps::kept_reason(l)),
+            });
+        }
+        !kept
+    });
+    js_only.extend(rows);
     // The C ABI keeps the C names; every other kind names the port function `snake_case(name)`.
     if kind != Kind::CAbi
         && let Some((a, b)) = rust_name_clash(&exports)
@@ -3321,8 +3355,12 @@ fn bridge_selected(
     }
     if exports.is_empty() && classes.is_empty() {
         bail!(
-            "unit `{}` exports no functions; bridge a unit with an exported function API",
-            unit.id
+            "unit `{}` exports no functions; bridge a unit with an exported function API{}",
+            unit.id,
+            gaps.notes(lang)
+                .iter()
+                .map(|note| format!(". {}", note.trim_end_matches('.')))
+                .collect::<String>()
         );
     }
 
@@ -3387,11 +3425,14 @@ fn bridge_selected(
         manifest.root_written = Some(relative);
     }
     if kind == Kind::CAbi {
-        return bridge_c(&manifest, &on_disk, &crate_dir, &js_only)
-            .map(|outcome| with_parse_warning(outcome, unit.parse_errors));
+        return bridge_c(&manifest, &on_disk, &crate_dir, &js_only).map(|mut outcome| {
+            outcome.notes.extend(gaps.notes(lang));
+            with_parse_warning(outcome, unit.parse_errors)
+        });
     }
     if kind == Kind::Ffi {
         let mut outcome = bridge_ffi(&manifest, &on_disk, &crate_dir, &js_only)?;
+        outcome.notes.extend(gaps.notes(lang));
         outcome.notes.extend(skipped_go);
         return Ok(with_parse_warning(outcome, unit.parse_errors));
     }
@@ -3468,6 +3509,7 @@ fn bridge_selected(
             j.reason
         ));
     }
+    notes.extend(gaps.notes(lang));
     for f in &exports {
         notes.extend(
             f.warnings
@@ -3501,6 +3543,7 @@ fn bridge_selected(
             .chain(classes.iter().map(|c| format!("class {}", c.name)))
             .collect(),
         kept: js_only,
+        left_out: gaps.left_out,
         notes,
     })
 }
@@ -3871,6 +3914,7 @@ fn bridge_ffi(
         files: files.into_iter().map(|(p, _)| p).collect(),
         exports: manifest.exports.iter().map(|f| f.name.clone()).collect(),
         kept: kept.to_vec(),
+        left_out: Vec::new(),
         notes,
     })
 }
@@ -3976,6 +4020,7 @@ fn bridge_c(
         files: files.into_iter().map(|(p, _)| p).collect(),
         exports: manifest.exports.iter().map(|f| f.name.clone()).collect(),
         kept: kept.to_vec(),
+        left_out: Vec::new(),
         notes,
     })
 }

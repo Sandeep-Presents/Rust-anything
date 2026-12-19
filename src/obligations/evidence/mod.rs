@@ -36,8 +36,10 @@ pub(in crate::obligations) mod sources;
 mod unit;
 
 pub(crate) use lens::{CliProbe, Digest, HttpProbe, Lens};
-pub(crate) use sources::{Opened, OpenedBytes, Sources, list, open, open_bytes, parse_cases};
-pub(crate) use unit::exports_without_case;
+pub(crate) use sources::{
+    Opened, OpenedBytes, Sources, UnitCase, list, open, open_bytes, parse_cases,
+};
+pub(crate) use unit::{Reach, exports_without_case, reach};
 
 /// Version of the evidence format.
 pub const EVIDENCE_SCHEMA: &str = "rust-anything/evidence@1";

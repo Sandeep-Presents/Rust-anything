@@ -119,7 +119,7 @@ Gate passed.
 
 [Das Beispiel von Grund auf ausführen](examples/first-port.md), ohne Agenten. Die Ausschnitte oben zeigen die zwei aufgezeichneten Aufrufe und die 100 zusätzlichen Vergleiche aus einem gate-Lauf.
 
-**Was ein Bestehen bedeutet.** `diff` vergleicht die Portierung mit der Aufzeichnung nach den gewählten Regeln. Ein bestandenes `gate` heißt, dass die Portierung die eingestellten Prüfungen für Verhalten, Build-Qualität und Tests erfüllt hat. Wo unterstützt, probiert `gate` auch neue Eingaben aus. Prüfe im Bericht [akzeptierte Abweichungen, bekannte Fehler und übersprungene Eingaben](how-it-works.md#what-loosens-a-verdict). Nicht getestete Eingaben können sich weiterhin anders verhalten.
+**Was ein Bestehen bedeutet.** `diff` vergleicht die Portierung mit der Aufzeichnung nach den gewählten Regeln. Ein bestandenes `gate` heißt, dass die Portierung die eingestellten Prüfungen für Verhalten, Build-Qualität und Tests erfüllt hat. Wo unterstützt, probiert `gate` auch neue Eingaben aus. Prüfe im Bericht [akzeptierte Abweichungen, bekannte Fehler und übersprungene Eingaben](how-it-works.md#what-loosens-a-verdict). Besteht der Port, nennt die erste Zeile, was diese Tests nicht gezeigt haben, zum Beispiel einen Fehlerpfad, den kein aufgezeichneter Aufruf erreicht hat. Nicht getestete Eingaben können sich weiterhin anders verhalten.
 
 [Prüfe, was die Aufzeichnung verpasst hat](verification-confidence.md), mit `rust-anything coverage rust/check-rs`. Führe `rust-anything confidence rust/check-rs` aus, um die Belege zu prüfen.
 

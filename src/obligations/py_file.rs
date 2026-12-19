@@ -851,6 +851,7 @@ fn failures(root: Node, source: &str, facts: &mut FileFacts) {
         /// The scope stack: (is a class, name).
         scopes: Vec<(bool, String)>,
         out: Vec<Raise>,
+        bodies: Vec<(String, (usize, usize))>,
         deep: Option<u32>,
     }
 
@@ -886,8 +887,19 @@ fn failures(root: Node, source: &str, facts: &mut FileFacts) {
                 statement: collapse(text(node, scan.source)),
             });
         }
+        let class = scope.as_ref().filter(|(class, _)| *class);
+        let class = class.map(|(_, name)| name.clone());
         let pushed = scope.is_some();
         scan.scopes.extend(scope);
+        if pushed {
+            let whole = node
+                .parent()
+                .filter(|p| p.kind() == "decorated_definition")
+                .unwrap_or(node);
+            let name = class.unwrap_or_else(|| owner(&scan.scopes));
+            scan.bodies
+                .push((name, (whole.start_byte(), whole.end_byte())));
+        }
         for child in named_children(node) {
             go(child, scan, depth + 1);
         }
@@ -901,10 +913,12 @@ fn failures(root: Node, source: &str, facts: &mut FileFacts) {
         parsers: argparse_parsers(root, source),
         scopes: Vec::new(),
         out: Vec::new(),
+        bodies: Vec::new(),
         deep: None,
     };
     go(root, &mut scan, 0);
     facts.raises.extend(scan.out);
+    facts.bodies.extend(scan.bodies);
     if let Some(at) = scan.deep
         && !facts
             .unreadable
