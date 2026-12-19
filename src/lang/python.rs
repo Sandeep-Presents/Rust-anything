@@ -184,6 +184,14 @@ fn read_package(root: &Path, dir: &str) -> Package {
     }
     if let Ok(text) = std::fs::read_to_string(root.join(join("setup.cfg"))) {
         deps.extend(setup_cfg_requirements(&text));
+        if let Ok(canon) = root.canonicalize() {
+            let mut seen = BTreeSet::new();
+            for path in setup_cfg_requirement_files(&text) {
+                if !Path::new(&path).is_absolute() {
+                    requirements_from(&canon, &root.join(dir).join(path), &mut deps, &mut seen);
+                }
+            }
+        }
     }
     if let Ok(text) = std::fs::read_to_string(root.join(join("setup.py"))) {
         deps.extend(setup_py_requirements(&text));
@@ -266,6 +274,27 @@ fn requirement_name(spec: &str) -> Option<String> {
 /// indented continuation lines, or both. Comments (`#` or `;`) and blank lines inside the block
 /// do not end it; `[options.extras_require]` and other sections are ignored.
 fn setup_cfg_requirements(text: &str) -> Vec<String> {
+    setup_cfg_install_requires(text)
+        .iter()
+        .filter_map(|value| requirement_name(value))
+        .collect()
+}
+
+/// The files of `install_requires = file: a.txt, b.txt`, which setuptools reads the requirements
+/// from.
+fn setup_cfg_requirement_files(text: &str) -> Vec<String> {
+    setup_cfg_install_requires(text)
+        .first()
+        .and_then(|value| value.strip_prefix("file:"))
+        .into_iter()
+        .flat_map(|files| files.split(','))
+        .map(|file| file.trim().to_string())
+        .filter(|file| !file.is_empty())
+        .collect()
+}
+
+/// The lines of the `install_requires` value, without its comments and blank lines.
+fn setup_cfg_install_requires(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut in_options = false;
     let mut option = None;
@@ -279,7 +308,7 @@ fn setup_cfg_requirements(text: &str) -> Vec<String> {
             && indent > start
         {
             if is_install_requires {
-                out.extend(requirement_name(trimmed));
+                out.push(trimmed.to_string());
             }
             continue;
         }
@@ -294,8 +323,8 @@ fn setup_cfg_requirements(text: &str) -> Vec<String> {
             let is_install_requires = in_options && key.trim() == "install_requires";
             option = Some((indent, is_install_requires));
             let value = value.trim();
-            if is_install_requires && !value.starts_with(['#', ';']) {
-                out.extend(requirement_name(value));
+            if is_install_requires && !value.is_empty() && !value.starts_with(['#', ';']) {
+                out.push(value.to_string());
             }
         } else {
             option = None;
@@ -371,12 +400,17 @@ fn requirements_from(
     };
     let dir = key.parent().unwrap_or(Path::new(""));
     let mut continued = String::new();
-    for physical in super::without_bom(&text).lines() {
+    let mut lines = super::without_bom(&text).lines().peekable();
+    while let Some(mut physical) = lines.next() {
         if !physical.trim_start().starts_with('#')
             && let Some(prefix) = physical.strip_suffix('\\')
         {
-            continued.push_str(prefix);
-            continue;
+            if lines.peek().is_some() {
+                continued.push_str(prefix);
+                continue;
+            }
+            // With no line left to join, pip reads what it has.
+            physical = prefix;
         }
         let joined;
         let line = if continued.is_empty() {
@@ -5174,7 +5208,20 @@ fn split_top(text: &str, sep: char) -> Vec<String> {
     let mut out = Vec::new();
     let mut depth = 0i32;
     let mut current = String::new();
-    for c in text.chars() {
+    let mut skip_to = 0;
+    for (at, c) in text.char_indices() {
+        if at < skip_to {
+            continue;
+        }
+        // The strings of a `Literal[...]` may hold brackets, so it is taken whole.
+        if c == '['
+            && current.trim_end().ends_with("Literal")
+            && let Some(close) = delimiter(&text[at + 1..], ']')
+        {
+            skip_to = at + 1 + close + 1;
+            current.push_str(&text[at..skip_to]);
+            continue;
+        }
         match c {
             '[' | '(' => depth += 1,
             ']' | ')' => depth -= 1,
@@ -9869,5 +9916,57 @@ def nested_shadow() -> str:
 
         assert_eq!(pkg.name, "demo");
         assert_eq!(pkg.deps, vec!["requests", "httpx", "click"]);
+    }
+
+    #[test]
+    fn a_trailing_backslash_at_the_end_of_requirements_drops_nothing() {
+        let root = crate::app::temp_dir("requirements-backslash").unwrap();
+        for text in [
+            "flask\nrequests \\",
+            "flask\nrequests \\\n",
+            "flask\nreq\\\nuests\\",
+        ] {
+            std::fs::write(root.join("requirements.txt"), text).unwrap();
+            assert_eq!(
+                read_package(&root, "").deps,
+                ["flask", "requests"],
+                "{text:?}"
+            );
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn setup_cfg_reads_install_requires_from_files() {
+        let root = crate::app::temp_dir("setup-cfg-file").unwrap();
+        std::fs::write(root.join("base.txt"), "requests>=2\n# note\nflask\n").unwrap();
+        std::fs::write(root.join("more.txt"), "click\n").unwrap();
+        for (value, deps) in [
+            ("file: base.txt", &["requests", "flask"][..]),
+            ("file: base.txt, more.txt", &["requests", "flask", "click"]),
+            ("file: missing.txt", &[]),
+        ] {
+            std::fs::write(
+                root.join("setup.cfg"),
+                format!("[options]\ninstall_requires = {value}\n"),
+            )
+            .unwrap();
+            assert_eq!(read_package(&root, "").deps, deps, "{value}");
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_bracket_in_a_literal_string_does_not_split_the_hint() {
+        assert_eq!(to_ts_type(r#"Literal["["] | None"#), "'[' | undefined");
+        assert_eq!(
+            to_ts_type(r#"Optional[Literal["]", ","]]"#),
+            "']' | ',' | undefined"
+        );
+        assert_eq!(
+            to_ts_type(r#"dict[str, Literal["(", ")"]]"#),
+            "Record<string, '(' | ')'>"
+        );
+        assert_eq!(to_ts_type("\"int\" | \"str\""), "int | string");
     }
 }
