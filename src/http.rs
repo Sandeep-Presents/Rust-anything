@@ -621,6 +621,41 @@ fn read_response(
     let mut trailers = BTreeMap::new();
     let body = if head_only || status == 204 || status == 304 || (100..200).contains(&status) {
         Vec::new()
+    } else if status == 205 {
+        if chunked {
+            let (body, parsed_trailers) = read_chunked(stream, rest, deadline)?;
+            trailers = parsed_trailers;
+            ensure!(
+                body.is_empty(),
+                "205 Reset Content responses must not contain content"
+            );
+            body
+        } else if let Some(lengths) = headers.get("content-length") {
+            for length in lengths.split(',') {
+                let length = length.trim();
+                ensure!(
+                    !length.is_empty() && length.bytes().all(|b| b.is_ascii_digit()),
+                    "invalid Content-Length"
+                );
+                ensure!(
+                    length.parse::<usize>().context("invalid Content-Length")? == 0,
+                    "205 Reset Content responses must not contain content"
+                );
+            }
+            ensure!(
+                rest.is_empty(),
+                "205 Reset Content responses must not contain content"
+            );
+            Vec::new()
+        } else {
+            // A 205 has no content. Do not wait for EOF when the peer leaves a
+            // close-delimited connection open; any bytes already read are invalid.
+            ensure!(
+                rest.is_empty(),
+                "205 Reset Content responses must not contain content"
+            );
+            Vec::new()
+        }
     } else if chunked {
         let (body, parsed_trailers) = read_chunked(stream, rest, deadline)?;
         trailers = parsed_trailers;
@@ -661,10 +696,6 @@ fn read_response(
         }
         rest
     };
-    ensure!(
-        status != 205 || body.is_empty(),
-        "205 Reset Content responses must not contain content"
-    );
     for (name, value) in trailers {
         headers
             .entry(name)
@@ -4108,6 +4139,14 @@ binary = true
         let close = b"HTTP/1.0 205 Reset Content\r\n\r\n";
         assert!(
             read_response(&mut &close[..], false, None)
+                .unwrap()
+                .body
+                .is_empty()
+        );
+
+        let bare = b"HTTP/1.1 205 Reset Content\r\n\r\n";
+        assert!(
+            read_response(&mut &bare[..], false, None)
                 .unwrap()
                 .body
                 .is_empty()
